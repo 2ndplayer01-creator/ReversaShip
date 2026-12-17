@@ -1,0 +1,23 @@
+# Documentação, respostas e site · Verificações de manutenção
+
+🟡 Ordem sugerida para testes com dados sintéticos e adaptadores simulados. Os itens não indicam execução.
+
+## 1 · R07
+
+- [ ] 🟢 Reproduzir o contrato de desktop/documentation-review.cjs · fillDocumentationAnswers. Gravar respostas somente na revisão correspondente.
+- [ ] 🟢 Conferir o caso de recusa ou exceção. Dado uma revisão alterada, quando a pessoa envia respostas antigas, então a gravação é rejeitada.
+- 🟢 Critério de pronto · Dado um ID pendente e texto preenchido, quando a revisão coincide, então a resposta entra como citação.
+
+## 2 · R08
+
+- [ ] 🟢 Reproduzir o contrato de desktop/projects.cjs · applyDocuments. Preservar documentos existentes ao aplicar cópia.
+- [ ] 🟢 Conferir o caso de recusa ou exceção. Dado um nome ocupado, quando a escrita exclusiva encontra EEXIST, então o existente é preservado e conta em preserved.
+- 🟢 Critério de pronto · Dado um nome livre, quando a cópia é solicitada, então o arquivo novo conta em copied.
+
+## 3 · R15
+
+- [ ] 🟢 Reproduzir o contrato de app/documentation.js · resolveLink. Separar a referência de arquivo da posição citada.
+- [ ] 🟢 Conferir o caso de recusa ou exceção. Dado um caminho absoluto Windows de outro projeto, quando o link é resolvido, então a navegação é recusada.
+- 🟢 Critério de pronto · Dado um destino interno com linha, quando o link é resolvido, então arquivo e linha são retornados separadamente.
+
+[Cenários completos](requirements.md)

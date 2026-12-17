@@ -1,0 +1,499 @@
+const { app, BrowserWindow, ipcMain, dialog, shell, clipboard, Tray, Menu, nativeImage, session, protocol } = require('electron');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const { pathToFileURL, fileURLToPath } = require('node:url');
+const { randomUUID, createHash } = require('node:crypto');
+const { Store } = require('./store.cjs');
+const storage = require('./storage.cjs');
+let startupStorage;
+const { readPolicy, savePolicy, createFolder } = require('./edit-policy.cjs');
+const { Sessions } = require('./sessions.cjs');
+const { AnswerHelp } = require('./answer-help.cjs');
+const { saveAssistantModel } = require('./assistant-models.cjs');
+const { GitHub } = require('./github.cjs');
+const { identityOf, singleLogin } = require('./account-login.cjs');
+const { driverFor } = require('./providers.cjs');
+const { exists, folderAt, discover, remoteSpec, confirmRemote, outputFolder, readState, projectFile, collectDocuments, applyDocuments } = require('./projects.cjs');
+const { openWorkResult } = require('./work-artifacts.cjs');
+const { environmentSource, startEnvironment, testEnvironment, workingCopyPath, bindWorkingCopy, reviewDelivery, deliverRevision } = require('./delivery.cjs');
+const { shutdownProcesses } = require('./process.cjs');
+const updateProfiles = require('./update-profile.cjs');
+const { rememberKey } = require('./ssh-agent.cjs');
+
+const rootFolder = process.env.REVERSASHIP_PROJECTS_FOLDER || 'C:\\Projetos';
+const index = path.join(__dirname, '..', 'app', 'index.html');
+const preload = path.join(__dirname, 'preload.cjs');
+const rendererUrl = pathToFileURL(index).href;
+const iconPath = path.join(__dirname, '..', 'app', 'icon.png');
+let store, sessions, github, window, tray, exiting = false;
+
+if (process.env.REVERSASHIP_DATA_FOLDER) app.setPath('userData', process.env.REVERSASHIP_DATA_FOLDER);
+app.setName('ReversaShip');
+app.setAppUserModelId('br.reversaship.desktop');
+protocol.registerSchemesAsPrivileged([{scheme:'rs-diagram',privileges:{standard:true,secure:true}}]);
+
+// The sandbox has an opaque origin. It can only load these three bundled resources.
+function registerDiagrams(){
+  const resources=new Map([
+    ['rs-diagram://local/diagram.html','app/diagram.html'],
+    ['rs-diagram://local/diagram.js','app/diagram.js'],
+    ['rs-diagram://local/mermaid.min.js','node_modules/mermaid/dist/mermaid.min.js']
+  ]);
+  protocol.handle('rs-diagram',async ({url})=>{
+    const resource=resources.get(url);
+    if(!resource)return new Response(null,{status:404});
+    const body=await fs.readFile(path.join(__dirname,'..',resource));
+    const type=resource.endsWith('.html')?'text/html':'text/javascript';
+    return new Response(body,{headers:{'Content-Type':type+'; charset=utf-8'}});
+  });
+}
+
+function openMain() {
+  if (!sessions) return;
+  if (window && !window.isDestroyed()) {
+    window.show();window.focus();return;
+  }
+  window = new BrowserWindow({
+    title: 'ReversaShip', width: 1260, height: 860, minWidth: 730, minHeight: 590,
+    backgroundColor: '#eef2f9', autoHideMenuBar: true, icon: iconPath, show: false,
+    webPreferences: { preload, contextIsolation: true, nodeIntegration: false, sandbox: true }
+  });
+  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  const current = window;
+  current.webContents.on('render-process-gone', async (_, details) => {
+    if (exiting || current.isDestroyed() || details.reason === 'clean-exit') return;
+    const choice = await dialog.showMessageBox(current, {
+      type:'warning', title:'ReversaShip', message:'A janela parou de responder.',
+      detail:'Reabrir a tela recupera o último estado salvo e consulta as sessões em andamento sem iniciar outra tarefa.',
+      buttons:['Reabrir tela','Agora não'], defaultId:0, cancelId:1
+    });
+    if (!exiting && !current.isDestroyed() && choice.response === 0) current.reload();
+  });
+  window.webContents.on('will-navigate', (event, url) => {
+    if (url.split('#')[0] !== rendererUrl) event.preventDefault();
+  });
+  window.once('ready-to-show', () => window.show());
+  window.on('close', event => {
+    if (!exiting && sessions.running.size && tray) { event.preventDefault();window.hide(); }
+  });
+  window.on('closed', () => { window = null; });
+  window.loadFile(index);
+}
+
+function notify(message) {
+  if (window && !window.isDestroyed() && !window.webContents.isCrashed()) window.webContents.send('reversaship:event', message);
+  if (tray && message.kind === 'session') tray.setToolTip('ReversaShip' + (sessions.running.size ? ' · ' + sessions.running.size + ' em andamento' : ''));
+}
+
+function handle(name, callback) {
+  ipcMain.handle('reversaship:' + name, async (event, payload) => {
+    if (event.sender !== window?.webContents || event.senderFrame.url.split('#')[0] !== rendererUrl) throw Error('Origem de comando inválida.');
+    try { return { value: await callback(payload) }; }
+    catch (error) {
+      if (error.code === 'ENOSPC') return { error:'Não há espaço disponível no disco. Libere espaço e tente novamente.' };
+      if (['edit-policy','save-edit-policy','register'].includes(name) && ['EPERM','EACCES','EBUSY'].includes(error.code)) {
+        return { error:'O Windows não permitiu o acesso. Verifique se a pasta está disponível e se o arquivo está em uso.' };
+      }
+      return { error: error.message || 'A operação ficou indisponível.' };
+    }
+  });
+}
+
+function projectAt(key) {
+  if (typeof key !== 'string' || !Object.hasOwn(store.data.projects, key)) throw Error('Abra um projeto primeiro.');
+  return store.data.projects[key];
+}
+
+function publicAccount({ secret, ...account }) { return account; }
+
+async function accountAt(id) {
+  if (typeof id !== 'string' || !Object.hasOwn(store.data.accounts, id)) return null;
+  const account = store.data.accounts[id];
+  return account.disconnected ? null : publicAccount(account);
+}
+
+async function authorize(url) {
+  const target = new URL(url);
+  const approved = /^(?:auth\.openai\.com|chatgpt\.com|openrouter\.ai|accounts\.google\.com|github\.com)$/i;
+  if (target.protocol !== 'https:' || !approved.test(target.hostname)) throw Error('O provedor devolveu um endereço de autenticação inválido.');
+  await shell.openExternal(target.href);
+}
+
+async function openDocumentation(project) {
+  if (!await projectFile(project, '_reversa_docs/index.html')) throw Error('Gere o site de documentação na pasta deste projeto antes de abrir.');
+  return openLocalSite(path.join(project.folder, '_reversa_docs'));
+}
+
+async function openLocalSite(folder, entry = 'index.html') {
+  const base = await fs.realpath(folder).catch(() => null);
+  if (!base || !(await exists(path.join(base, entry)))) throw Error('O arquivo de documentação ficou indisponível.');
+  const partition = session.fromPartition('documentation-' + randomUUID());
+  function permitted(url) {
+    try {
+      const file = fileURLToPath(url);
+      const relative = path.relative(base, file);
+      return !path.isAbsolute(relative) && relative !== '..' && !relative.startsWith('..' + path.sep);
+    } catch { return false; }
+  }
+  partition.setPermissionRequestHandler((_sender, _permission, reply) => reply(false));
+  partition.webRequest.onBeforeRequest(async (details, callback) => {
+    if (details.url.startsWith('data:')) return callback({ cancel: false });
+    if (!permitted(details.url)) return callback({ cancel: true });
+    const file = await fs.realpath(fileURLToPath(details.url)).catch(() => null);
+    callback({ cancel: !file || !permitted(pathToFileURL(file).href) });
+  });
+  const viewer = new BrowserWindow({ width: 1120, height: 810, title: 'Documentação · ReversaShip', icon: iconPath,
+    parent: window, autoHideMenuBar: true, webPreferences: { session: partition, sandbox: true, contextIsolation: true, nodeIntegration: false } });
+  viewer.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  viewer.webContents.on('will-navigate', (event, url) => { if (!permitted(url)) event.preventDefault(); });
+  await viewer.loadFile(path.join(base, entry));
+  return true;
+}
+
+function authSignals() {
+  return { message() {}, stage() {}, ask() { throw Error('Finalize o login antes de iniciar uma tarefa.'); } };
+}
+
+function registerHandlers() {
+  const updates = sessions.updates;
+  const local = process.env.REVERSASHIP_DATA_FOLDER ? path.dirname(store.folder) : process.env.LOCALAPPDATA;
+  const backupRoot = local && path.join(local, 'ReversaShip-Backups');
+  const storageBusy = () => sessions.running.size > 0 || storage.busy(store.data);
+  let reviewing = false;
+  handle('storage', async key => {
+    projectAt(key);
+    const disk = await fs.statfs(store.folder);
+    const backups = backupRoot ? await storage.inventory(backupRoot) : [];
+    const cache = await session.defaultSession.getCacheSize().catch(()=>null);
+    return {cache, backups, free:disk.bavail * disk.bsize, previous:startupStorage, blocked:storageBusy()};
+  });
+  handle('storage-review', async ({key,name}) => {
+    projectAt(key);
+    if (!backupRoot || reviewing) throw Error('Revisão indisponível.');
+    reviewing = true;
+    try {
+      return await storage.recycle(backupRoot, name, storageBusy, async (item,keep) => {
+        const choice = await dialog.showMessageBox(window, {
+          type:'warning', title:'Backup compartilhado', buttons:['Cancelar','Mover para a Lixeira'],
+          defaultId:0, cancelId:0, message:'Mover '+item.name+' para a Lixeira?',
+          detail:'Este backup abrange todos os projetos. Conferimos os hashes do programa e do perfil. A cópia '+keep.name+' será preservada.',
+          checkboxLabel:'Já confirmei que consigo restaurar a cópia preservada', checkboxChecked:false
+        });
+        return choice.response===1 && choice.checkboxChecked;
+      }, file=>shell.trashItem(file));
+    } catch { throw Error('Cópia preservada ou operação sem confirmação. Confira novamente a lista e a integridade dos backups.'); }
+    finally { reviewing=false; }
+  });
+  async function requireSimpleDelivery(project) {
+    if (await updateProfiles.configured(project)) throw Error('Use o plano de atualização em Ambiente e produção para esta revisão.');
+  }
+  handle('update-review', key => {
+    const project = projectAt(key);
+    return sessions.exclusive(project, () => updates.review(project));
+  });
+  handle('update-step', ({ key, ...input }) => {
+    const project = projectAt(key);
+    return sessions.exclusive(project, () => updates.perform(project, input));
+  });
+  handle('boot', () => ({ rootFolder, projects: Object.values(store.data.projects), accounts: Object.values(store.data.accounts)
+    .filter(account => !account.disconnected).map(publicAccount),
+    view: store.data.view, assistantModels: store.data.assistantModels || {} }));
+  handle('assistant-model', request => saveAssistantModel(sessions,request));
+  handle('save-view', async (view) => { store.data.view = view;await store.save();return true; });
+  handle('scan', async () => await exists(rootFolder) ? (await discover(rootFolder)).children : []);
+  handle('pick-folder', async key => {
+    const project = key ? projectAt(key) : null;
+    const result = await dialog.showOpenDialog(window, project
+      ? { title:'Escolher uma pasta dentro do projeto',defaultPath:project.folder,properties:['openDirectory'] }
+      : { title:'Escolher pasta do projeto',defaultPath:rootFolder,properties:['openDirectory','createDirectory'] });
+    if (project && !result.canceled) {
+      const relative = path.relative(project.folder, await folderAt(result.filePaths[0]));
+      if (!relative || path.isAbsolute(relative) || relative.split(path.sep).includes('..')) {
+        throw Error('Escolha uma subpasta deste projeto. Para liberar a pasta inteira, selecione “Toda a pasta do projeto”.');
+      }
+      return relative.split(path.sep).join('/') + '/**';
+    }
+    return result.canceled ? null : folderAt(result.filePaths[0]);
+  });
+  handle('ssh-remember', file => rememberKey(file));
+  handle('pick-ssh-key', async () => {
+    const result = await dialog.showOpenDialog(window, { title: 'Escolher a chave privada SSH', properties: ['openFile'] });
+    return result.canceled ? null : result.filePaths[0];
+  });
+  function validProjectKey(key) {
+    if (typeof key !== 'string' || !key || key.length > 1400 || key.includes('\0') || ['__proto__','prototype','constructor'].includes(key)) {
+      throw Error('Identificador de projeto inválido.');
+    }
+  }
+  handle('register', async ({ key, name, folder, create, allowCode }) => {
+    validProjectKey(key);
+    async function register(normalized) {
+      const prior = store.data.projects[key];
+      if (prior && (create || (prior.folder && prior.folder.toLowerCase() !== normalized.toLowerCase()))) {
+        throw Error('Essa identidade de projeto já foi associada a outra pasta.');
+      }
+      const project = Object.assign(prior || {}, { key, name: String(name || path.basename(normalized)).slice(0, 240), folder: normalized });
+      store.data.projects[key] = project;
+      try { await store.save(); }
+      catch (error) {
+        if (!prior && store.data.projects[key] === project) delete store.data.projects[key];
+        throw error;
+      }
+      return project;
+    }
+    if (create) {
+      if (typeof folder !== 'string' || !path.isAbsolute(folder)) throw Error('Informe a pasta do novo projeto.');
+      return sessions.exclusive({folder}, () => createFolder(folder, allowCode, async target => register(await folderAt(target))));
+    }
+    return register(await folderAt(folder));
+  });
+  handle('edit-policy', key => readPolicy(projectAt(key).folder));
+  handle('save-edit-policy', ({key, ...choice}) => {
+    const project = projectAt(key);
+    return sessions.exclusive(project, async () => {
+      if (Object.values(store.data.sessions).some(job => job.project === key &&
+          (job.running || job.awaitingApproval || job.activeApprovals?.length))) {
+        throw Error('Aguarde o fim da operação em andamento antes de alterar a permissão.');
+      }
+      return savePolicy(project.folder, choice);
+    });
+  });
+  handle('project', key => sessions.status(projectAt(key)));
+  handle('production-save', async ({ key, name, folder, target }) => {
+    if (key) validProjectKey(key);
+    const production = remoteSpec(target.host, target.folder, target.port, target.identityFile);
+    production.folder = await confirmRemote(production);
+    const candidate = await workingCopyPath(folder, rootFolder, production);
+    const samePath = value => value?.toLowerCase() === candidate.toLowerCase();
+    key ||= Object.values(store.data.projects).find(project => samePath(project.folder))?.key || 'pasta/' + candidate.toLowerCase();
+    validProjectKey(key);
+    return sessions.exclusive({ folder: candidate }, async () => {
+      const prior = store.data.projects[key];
+      if (prior?.folder && !samePath(prior.folder)) throw Error('Escolha a pasta local já vinculada a este projeto.');
+      const normalized = await bindWorkingCopy(candidate, production, prior);
+      const project = Object.assign(prior || {}, { key, name: String(name || path.basename(normalized)).slice(0, 240), folder: normalized, production });
+      store.data.projects[key] = project;
+      await store.save();
+      const environment = { notice:'Cópia local pronta. Confira a receita em Ambiente e produção antes de executar.' };
+      return { project, environment };
+    });
+  });
+  handle('production-check', async key => {
+    const { production } = projectAt(key);
+    return !!production && await confirmRemote(production) === production.folder;
+  });
+  handle('environment', async key => {
+    const project = projectAt(key);
+    return { source: await environmentSource(project), managed:await updateProfiles.configured(project),
+      lastTest: project.localTest || null, lastDelivery: project.lastDelivery || null };
+  });
+  handle('environment-start', async key => {
+    const project = projectAt(key);
+    const result = await sessions.exclusive(project, async () => {
+      if (await updateProfiles.configured(project)) {
+        const plans = await updateProfiles.plans(project);
+        if (!plans.some(p=>p.methods.test==='compose' && project.updateRuns?.[p.id])) throw Error('Confira e aprove o plano com Docker Compose antes de abrir o ambiente.');
+        return startEnvironment(project).catch(()=>{throw Error('O ambiente local não iniciou. Confira o Docker e a receita aprovada.');});
+      }
+      return startEnvironment(project);
+    });
+    if (result.url) await shell.openExternal(result.url);
+    return result;
+  });
+  handle('environment-test', key => {
+    const project = projectAt(key);
+    return sessions.exclusive(project, async () => {
+      await requireSimpleDelivery(project);
+      delete project.localTest;
+      await store.save();
+      try { project.localTest = await testEnvironment(project); }
+      catch (error) {
+        project.localTest = { at: Date.now(), error: error.message };
+        await store.save();
+        throw error;
+      }
+      await store.save();
+      return project.localTest;
+    });
+  });
+  handle('production-review', async key => {
+    const project = projectAt(key);
+    await requireSimpleDelivery(project);
+    return reviewDelivery(project);
+  });
+  handle('production-send', ({ key, ...expected }) => {
+    const project = projectAt(key);
+    return sessions.exclusive(project, async () => {
+      await requireSimpleDelivery(project);
+      const result = await deliverRevision(project, expected);
+      project.lastDelivery = result;
+      await store.save();
+      return result;
+    });
+  });
+  const help = new AnswerHelp(sessions);
+  handle('answer-help', request => help.suggest(request));
+  handle('cancel-answer-help', id => help.cancel(id));
+  handle('session', message => sessions.dispatch(message));
+  handle('work-files', request => sessions.pickAttachments(request, async (filters, multiple) => {
+    const choice = await dialog.showOpenDialog(window, { title: 'Escolher arquivos para o Reversa', filters,
+      properties: multiple ? ['openFile', 'multiSelections'] : ['openFile'] });
+    return choice.canceled ? [] : choice.filePaths;
+  }));
+  handle('account-state',async id=>{
+    const account=await accountAt(id);
+    if (!account || account.type!=='ai' || account.provider!=='openai') throw Error('Confira a conta vinculada.');
+    if (!account.profileId) return {connected:false};
+    const driver=new driverFor.openai({folder:store.folder},authSignals(),account,store.folder);
+    try {
+      await driver.connect();
+      return {connected:!!identityOf(await driver.accountInfo(),account.identity)};
+    } finally { driver.close(); }
+  });
+  const connectAccount=singleLogin(async ({ provider, name, existingId }) => {
+    const existing = existingId && store.data.accounts[existingId];
+    if (existingId && (!existing || existing.type !== 'ai' || existing.provider !== provider || existing.disconnected)) {
+      throw Error('Esta conta mudou. Abra Contas conectadas novamente.');
+    }
+    if (!(typeof name === 'string' && name.trim()) || !Object.hasOwn(driverFor, provider)) throw Error('Informe um nome e um provedor de IA.');
+    const account = { id: existing?.id || randomUUID(), profileId: existing?.profileId || randomUUID(),
+      provider, name: existing?.name || name.trim().slice(0, 120), type: 'ai', identity:existing?.identity };
+    const driver = new driverFor[provider]({ folder: store.folder }, authSignals(), account, store.folder);
+    try {
+      await driver.connect();
+      const verified = await driver.login(async url=>{
+        await authorize(url);
+        notify({kind:'login-pending',account:existingId});
+      });
+      account.identity = verified.email || verified.name || '';
+    } finally { driver.close(); }
+    const previous = account.identity && Object.values(store.data.accounts)
+      .find(saved => saved.type === 'ai' && saved.provider === provider && saved.identity === account.identity);
+    if (!account.identity || existing && (!existing.identity || account.identity !== existing.identity ||
+        store.data.accounts[existingId] !== existing || existing.disconnected)) {
+      throw Error('A conta conectada não corresponde ao perfil escolhido. Confira o login antes de continuar.');
+    }
+    if (existing && existing.profileId===account.profileId) return publicAccount(existing);
+    if (previous) {
+      if (previous.profileId && previous.profileId !== account.profileId && !previous.disconnected) {
+        throw Error('Esta conta já está vinculada. Confira o estado dela em Contas conectadas.');
+      }
+      account.id = previous.id;
+      if (previous.disconnected && previous.profileId) account.profileId = previous.profileId;
+    }
+    store.data.accounts[account.id] = account;
+    try { await store.save(); }
+    catch(error) {
+      if (previous) store.data.accounts[account.id]=previous;
+      else delete store.data.accounts[account.id];
+      throw error;
+    }
+    return publicAccount(account);
+  });
+  handle('connect-account',connectAccount);
+  sessions.recovery.connect=account=>connectAccount({existingId:account.id,provider:account.provider,name:account.name});
+  handle('catalog', async ({ account: id }) => {
+    const connected = await accountAt(id);
+    if (!connected || connected.type !== 'ai' || !Object.hasOwn(driverFor, connected.provider)) {
+      throw Error('Vincule uma conta de IA disponível para consultar os modelos.');
+    }
+    const driver = new driverFor[connected.provider]({ folder: store.folder }, authSignals(), connected, store.folder);
+    try { await driver.connect();return await driver.catalog(); }
+    finally { driver.close(); }
+  });
+  handle('disconnect-account', async id => {
+    const account = await accountAt(id);
+    if (!account) return true;
+    if (Object.values(store.data.sessions).some(job => job.running && job.settings?.acct === id)) throw Error('Esta conta está em uso em uma tarefa.');
+    if (account.type === 'ai') store.data.accounts[id].disconnected = true;
+    else {
+      delete store.data.accounts[id];
+      for (const project of Object.values(store.data.projects)) if (project.github === id) {
+        delete project.github;
+        delete project.githubAsked;
+        delete project.githubDestination;
+        github.first.forget(project);
+      }
+    }
+    await store.save();
+    return true;
+  });
+  handle('github-link', ({ host }) => github.connect(host));
+  handle('github-code', async id => {
+    const { host, code } = github.deviceLogin(id);
+    clipboard.writeText(code);
+    await shell.openExternal('https://' + host + '/login/device');
+    return true;
+  });
+  handle('github-info', key => github.inspect(projectAt(key)));
+  handle('github-select', ({ key, id }) => github.select(projectAt(key), id));
+  handle('github-first', ({ key, ...input }) => {
+    const project = projectAt(key);
+    return sessions.exclusive(project, () => github.first.run(project, input));
+  });
+  handle('github-push', ({ key, ...expected }) => {
+    const project = projectAt(key);
+    return sessions.exclusive(project, () => github.push(project, expected));
+  });
+  handle('site', key => openDocumentation(projectAt(key)));
+  handle('work-result', ({ project: key, file }) => openWorkResult(projectAt(key), file, openLocalSite));
+  handle('docs-link', async href => {
+    const url = new URL(href);
+    if (url.protocol !== 'https:' || url.username || url.password) throw Error('O endereço deve usar uma conexão HTTPS.');
+    await shell.openExternal(url.href);
+    return true;
+  });
+  handle('open-source', async raw => {
+    const url=new URL(raw);
+    if(url.protocol!=='https:'||!['github.com','learn.chatgpt.com','docs.github.com','antigravity.google','openrouter.ai','opencode.ai','agentclientprotocol.com'].includes(url.hostname)){
+      throw Error('A referência externa está indisponível.');
+    }
+    await shell.openExternal(url.href);
+    return true;
+  });
+  handle('docs-copy', async key => {
+    const project = projectAt(key);
+    const archive = await collectDocuments(project, outputFolder(await readState(project)), store.folder);
+    return applyDocuments(project, archive.documents);
+  });
+  handle('clipboard', value => {
+    if (typeof value !== 'string' || value.length > 16000) throw Error('Valor inválido.');
+    clipboard.writeText(value);return true;
+  });
+}
+
+if (!app.requestSingleInstanceLock()) app.quit();
+else {
+  app.on('second-instance', openMain);
+  app.whenReady().then(async () => {
+    registerDiagrams();
+    store = await new Store(app.getPath('userData')).open();
+    startupStorage = await storage.startupCache(session.defaultSession, store);
+    github = new GitHub(store, notify);
+    const service = new Sessions(store, notify, accountAt, github);
+    await service.recoverInterrupted();
+    sessions = service;
+    registerHandlers();
+    openMain();
+    const icon = nativeImage.createFromPath(iconPath);
+    if (!icon.isEmpty()) {
+      tray = new Tray(icon.resize({ width: 16, height: 16 }));
+      tray.setToolTip('ReversaShip');
+      tray.on('double-click', openMain);
+      tray.setContextMenu(Menu.buildFromTemplate([
+        { label: 'Abrir ReversaShip', click: openMain },
+        { label: 'Encerrar ReversaShip', click: async () => {
+          if (sessions.running.size) {
+            const result = await dialog.showMessageBox({ type: 'question', buttons: ['Continuar trabalhando', 'Encerrar o app'],
+              defaultId: 0, cancelId: 0, message: 'Há trabalhos em execução. Encerrar agora interrompe suas conexões.' });
+            if (result.response !== 1) return;
+          }
+          app.quit();
+        }}
+      ]));
+    }
+  }).catch(error => { dialog.showErrorBox('ReversaShip', error.message);app.quit(); });
+  app.on('activate', openMain);
+  app.on('window-all-closed', () => { if (!tray) app.quit(); });
+  app.on('before-quit', () => { exiting = true;sessions?.close();shutdownProcesses(); });
+}

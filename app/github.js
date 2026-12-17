@@ -1,0 +1,173 @@
+// The desktop owns every GitHub operation. The dialog only presents its next decision.
+window.reversaGitHub = function ({ dlg, h, btn, info, project, key, desktop, link, saveIdentity }) {
+  dlg.classList.add('github-dialog');
+  dlg.append(h('small', project.name));
+  const label = (parent, caption, field) => {
+    const wrap = h('label', undefined, 'rr-label');
+    field.setAttribute('aria-label', caption);
+    wrap.append(h('span', caption), field);
+    parent.append(wrap);
+    return field;
+  };
+  const account = label(dlg, 'Conta GitHub', h('select'));
+  account.add(new Option('Escolher depois', ''));
+  for (const item of info.accounts) account.add(new Option(item.login + ' · ' + item.host, item.id));
+  account.value = info.accounts.find(item => item.id === project.github)?.id || info.suggested || '';
+  const selected = () => info.accounts.find(item => item.id === account.value);
+  const controls = h('div', undefined, 'cm-model-actions');
+  const panel = h('section', undefined, 'gh-publication');
+  dlg.append(controls, panel);
+  btn(controls, 'Vincular conta GitHub', link);
+  btn(controls, 'Salvar', () => run('Salvando conta…', async () => {
+    await saveIdentity(account.value || null);
+    dlg.close();
+  }));
+  const status = h('p', '', 'gh-status');
+  status.setAttribute('role', 'status');
+  const actions = h('div', undefined, 'gh-actions');
+  const row = (title, text) => {
+    const line = h('div', undefined, 'gh-detail');
+    line.append(h('small', title), h('span', text));
+    return line;
+  };
+  let busy = false;
+  async function run(message, task, retry) {
+    if (busy) return;
+    busy = true;
+    const enabled = [...dlg.querySelectorAll('button:enabled,input:enabled,select:enabled')];
+    for (const element of enabled) element.disabled = true;
+    status.textContent = message;
+    try { await task(); }
+    catch (error) {
+      status.textContent = error.message;
+      if (retry) retry();
+    } finally {
+      for (const element of enabled) element.disabled = false;
+      busy = false;
+      if (dlg.open) status.scrollIntoView({ block: 'nearest' });
+    }
+  }
+  dlg.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
+  dlg.addEventListener('click', event => { if (busy && event.target === dlg) event.stopImmediatePropagation(); }, true);
+
+  function existing(entry) {
+    const { target, revision } = info;
+    panel.append(h('h4', 'Enviar alterações'), row('Destino', target.url));
+    if (revision) panel.append(row('Origem local', project.path + ' · ' + revision.branch), row('Commit', revision.commit),
+      row('Branch de destino', 'refs/heads/' + revision.branch));
+    panel.append(status, actions);
+    if (!entry?.push) {
+      status.textContent = entry?.reason || 'Escolha uma conta com permissão de escrita neste repositório.';
+      return;
+    }
+    if (!revision) {
+      status.textContent = 'Confira se a branch local tem um commit antes de enviar.';
+      return;
+    }
+    status.textContent = 'O envio inclui o histórico da branch acima. Confira a conta, a origem e o destino.';
+    btn(actions, 'Enviar alterações para o GitHub', () => {
+      actions.replaceChildren();
+      btn(actions, 'Cancelar', render);
+      btn(actions, 'Confirmar envio', () => run('Enviando…', async () => {
+        await saveIdentity(entry.id);
+        const sent = await desktop['github-push']({ key, account: entry.id, url: target.url, ...revision });
+        actions.replaceChildren();
+        status.textContent = 'Envio concluído por ' + sent.account + ' na branch ' + sent.branch + '.';
+      }, () => actions.replaceChildren()), 'rr-primary');
+    });
+  }
+
+  function first(entry) {
+    const local = info.initial;
+    panel.append(h('h4', 'Primeiro envio privado'));
+    if (!local || local.state === 'blocked' || !entry) {
+      status.textContent = local?.message || 'Este projeto ainda não tem um destino GitHub. Escolha a conta proprietária para preparar o envio.';
+      panel.append(status);
+      return;
+    }
+    panel.append(h('small', 'Este projeto ainda não tem um destino padrão. A preparação preserva a pasta local e não envia arquivos.'));
+    const restriction = local.pinned && row('Única versão permitida para o primeiro envio', local.pinned);
+    if (restriction) panel.append(restriction);
+    const repository = label(panel, 'Nome do repositório privado', h('input'));
+    repository.maxLength = 100;
+    repository.value = (entry.id === project.github && local.repository) || project.name.replace(/[^\w.-]+/g, '-').slice(0, 100);
+    const destination = h('small');
+    const details = h('div');
+    panel.append(destination, status, details, actions);
+    const payload = () => ({ key, account: entry.id, host: entry.host, owner: entry.login, repository: repository.value.trim() });
+    function verify() {
+      if (restriction) restriction.hidden = false;
+      actions.replaceChildren();
+      details.replaceChildren();
+      btn(actions, 'Verificar destino', () => request('check'), 'rr-primary');
+    }
+    function reset() {
+      destination.textContent = entry.host + '/' + entry.login + '/' + repository.value.trim();
+      status.textContent = (entry.id === project.github ? '' : 'Ao verificar, você salva essa conta no projeto. ') +
+        'Verifique um repositório existente ou consulte o nome antes de criar um novo.';
+      verify();
+    }
+    function request(action, ticket, revision) {
+      const loading = { check: 'Verificando destino…', create: 'Criando repositório privado…',
+        disable: 'Desativando Actions…', review: 'Conferindo o envio…', send: 'Conferindo novamente e enviando…' };
+      return run(loading[action], async () => {
+        if (action === 'check' && project.github !== entry.id) await saveIdentity(entry.id);
+        const reply = await desktop['github-first']({ ...payload(), action, ticket, ...revision });
+        present(reply);
+        if (dlg.open) actions.lastElementChild?.scrollIntoView({ block: 'nearest' });
+      }, verify);
+    }
+    function present(reply) {
+      const { state, ticket, revision } = reply;
+      verify();
+      status.textContent = reply.message;
+      if (state === 'blocked') return;
+      actions.replaceChildren();
+      if (state === 'sent') return;
+      btn(actions, 'Voltar', reset);
+      if (state === 'unknown' || state === 'enabled') {
+        const create = state === 'unknown';
+        details.append(row(create ? 'Criar vazio e privado' : 'Desativar Actions somente neste repositório', reply.url));
+        btn(actions, create ? 'Criar repositório privado' : 'Desativar GitHub Actions', () =>
+          request(create ? 'create' : 'disable', ticket), 'rr-primary');
+      } else if (state === 'ready') {
+        if (!local.candidates.length) {
+          details.append(h('p', 'Falta uma branch local com um único commit sem histórico anterior. Peça ao Reversa para preparar essa versão e reabra esta janela.'));
+          return;
+        }
+        const candidate = label(details, 'Versão local', h('select'));
+        candidate.add(new Option('Escolha o commit revisado', ''));
+        local.candidates.forEach(({ source, commit }, i) => candidate.add(new Option(source + ' · ' + commit.slice(0, 12), String(i))));
+        const sha = h('small');
+        details.append(sha);
+        const branch = label(details, 'Branch de destino no GitHub', h('input'));
+        branch.value = 'main';
+        const review = btn(actions, 'Revisar envio', () => request('review', ticket,
+          { ...local.candidates[candidate.value], branch: branch.value.trim() }), 'rr-primary');
+        candidate.onchange = branch.oninput = () => {
+          sha.textContent = local.candidates[candidate.value]?.commit || '';
+          review.disabled = !sha.textContent || !branch.value.trim();
+        };
+        review.disabled = true;
+      } else if (state === 'review') {
+        if (restriction) restriction.hidden = true;
+        details.append(row('Origem local', reply.folder + ' · refs/heads/' + revision.source),
+          row('Único commit', revision.commit), row('Destino privado', reply.url + ' · refs/heads/' + revision.branch),
+          h('small', 'O envio inclui os arquivos desse commit. Nenhuma outra branch, tag ou alteração pendente será enviada.'));
+        btn(actions, 'Confirmar envio', () => request('send', ticket, revision), 'rr-primary');
+      }
+    }
+    repository.oninput = reset;
+    reset();
+  }
+  function render() {
+    panel.replaceChildren();
+    actions.replaceChildren();
+    status.textContent = '';
+    if (info.target) existing(selected());
+    else first(selected());
+  }
+  account.onchange = render;
+  render();
+  return account;
+};
