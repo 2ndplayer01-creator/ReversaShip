@@ -28,6 +28,7 @@ const { rememberKey } = require('./ssh-agent.cjs');
 
 const { projectBase } = require('./project-base.cjs');
 const { mcpConfiguration, startMcp } = require('./mcp-server.cjs');
+const { readInstalledMcp } = require('./mcp-install.cjs');
 const { createMcpDesktop } = require('./mcp-desktop.cjs');
 const { answerHelpTarget } = require('./mcp-handoff.cjs');
 let mcpServer, mcpConfig, mcpConfigError;
@@ -616,6 +617,10 @@ else {
   app.whenReady().then(async () => {
     registerDiagrams();
     store = await new Store(app.getPath('userData')).open();
+    if (process.env.REVERSASHIP_MCP === undefined) {
+      try { mcpConfig = await readInstalledMcp(store.folder); }
+      catch (error) { mcpConfigError = error; }
+    }
     firstUse = !store.data.projectBase && !store.data.view && [store.data.projects,store.data.accounts,store.data.sessions].every(values => !Object.keys(values).length);
     rootFolder = await projectBase(store, chooseProjectBase, process.env.REVERSASHIP_PROJECTS_FOLDER || undefined);
     if (!rootFolder) { app.quit(); return; }

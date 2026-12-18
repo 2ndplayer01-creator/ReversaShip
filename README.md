@@ -19,8 +19,8 @@ Na primeira abertura, o padrão de projetos é `C:\Projetos` no Windows e `~/Pro
 No Linux, se preferir abrir pelo terminal:
 
 ```bash
-chmod +x ReversaShip-0.2.1-linux-x64.AppImage
-./ReversaShip-0.2.1-linux-x64.AppImage
+chmod +x ReversaShip-0.2.2-linux-x64.AppImage
+./ReversaShip-0.2.2-linux-x64.AppImage
 ```
 
 ## O que dá pra fazer
@@ -29,13 +29,17 @@ chmod +x ReversaShip-0.2.1-linux-x64.AppImage
 - **Ver o trabalho dos agentes.** Escolha um fluxo, como corrigir um bug ou criar uma função, e acompanhe as etapas e decisões pela Casa de Máquinas.
 - **Preparar a entrega.** Revise o que será enviado por SSH antes de ativar uma versão. A [produção local com túnel](producao-local-publica.md) é uma função separada, experimental e desligada por padrão.
 
-**Primeira vez?** Abra **Ajuda → Tutorial**. A calculadora de exemplo passa por documentação, correção, nova função e deploy sem tocar nos teus projetos. Acompanha os agentes na Casa de Máquinas e vê a calculadora ser testada em dois mini navegadores do tutorial, um local e um de servidor fictício. Quando quiser trabalhar com arquivos reais, vá em **Iniciar projeto** e conecte tua conta de IA em **Contas conectadas**.
+**Primeira vez?** Abra **Ajuda → Tutorial**. A calculadora de exemplo passa por documentação, correção, nova função e deploy sem tocar nos teus projetos. Acompanha os agentes na Casa de Máquinas e vê o cursor abrir a calculadora numa janela menor, sem sair da tela. Os testes local e no servidor são fictícios. Quando quiser trabalhar com arquivos reais, vá em **Iniciar projeto** e conecte tua conta de IA em **Contas conectadas**.
 
 ## Conectar uma IA por MCP
 
-Um cliente MCP local compatível pode descobrir rotas, encaminhar pedidos e acompanhar o estado das tarefas no projeto que tu autorizou. **Documentar projeto** pode iniciar após confirmação no ReversaShip. Revisão, correção e nova função abrem a preparação sem pôr o executor pra rodar. Quando tu inicia uma correção ou função, o pedido pode seguir para o relato editável, sem precisar copiar de novo. O Reversa continua conduzindo os agentes internos. A conexão vem desligada e não expõe arquivos, comandos de terminal nem publicação.
+**Peça ao seu agente pra instalar o MCP do ReversaShip.**
 
-[**Veja como conectar o Codex e outros clientes locais →**](mcp-local.md)
+> Instale o MCP local do ReversaShip no meu cliente de IA, só pro projeto **[nome]**. Confirme comigo a pasta e teste consultando o projeto, sem iniciar tarefas.
+
+O agente precisa ter acesso a este computador e a um cliente MCP local compatível. [**Guia de instalação para o agente →**](mcp-local.md)
+
+Um cliente MCP local compatível pode descobrir rotas, encaminhar pedidos e acompanhar o estado das tarefas no projeto que tu autorizou. **Documentar projeto** pode iniciar após confirmação no ReversaShip. Revisão, correção e nova função abrem a preparação sem pôr o executor pra rodar. Quando tu inicia uma correção ou função, o pedido pode seguir para o relato editável, sem precisar copiar de novo. O Reversa continua conduzindo os agentes internos. A conexão vem desligada e não expõe arquivos, comandos de terminal nem publicação.
 
 ## Rodar pelo código
 
@@ -48,7 +52,7 @@ npm ci
 npm start
 ```
 
-A mesma base de código usa `npm run dist` nos dois sistemas. Na 0.2.1, a release inclui o instalador NSIS x64 (`.exe`) e o AppImage Linux x64 (`.AppImage`). Consulte o [guia de empacotamento](manutencao.md) para requisitos. Para rodar a suíte completa no Windows, use `npm test`.
+A mesma base de código usa `npm run dist` nos dois sistemas. Na 0.2.2, a release inclui o instalador NSIS x64 (`.exe`) e o AppImage Linux x64 (`.AppImage`). Consulte o [guia de empacotamento](manutencao.md) para requisitos. Para rodar a suíte completa no Windows, use `npm test`.
 
 ## Créditos e comunidade
 

@@ -7,6 +7,11 @@ const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const { randomBytes, randomUUID } = require('node:crypto');
+const { execFile } = require('node:child_process');
+const run= require('node:util').promisify(execFile);
+const { StdioClientTransport } = require('@modelcontextprotocol/sdk/client/stdio.js');
+const { readInstalledMcp } = require('../desktop/mcp-install.cjs');
+const setupPath=path.join(__dirname,'..','desktop','mcp-install.cjs');
 const { Client } = require('@modelcontextprotocol/sdk/client/index.js');
 const { StreamableHTTPClientTransport } = require('@modelcontextprotocol/sdk/client/streamableHttp.js');
 const { mcpConfiguration, startMcp, documentationStatus } = require('../desktop/mcp-server.cjs');
@@ -175,6 +180,56 @@ test('MCP help never exposes protected text, stale, file, command, or approval q
   assert.equal(answerHelpTarget({events:[safe],awaitingApproval:true}),null);
 });
 
+test('owner confirms one project; installer connects through STDIO without putting token in client config', async t=>{
+  const root=await fs.mkdtemp(path.join(os.tmpdir(),'rs-mcp-install-'));
+  t.after(()=>fs.rm(root,{recursive:true,force:true}));
+  const profile=path.join(root,'perfil'), folder=path.join(root,'app com espaços'), other=path.join(root,'outro');
+  const p={key:'app',name:'Calculadora',folder}, q={key:'other',name:'Privado',folder:other};
+  await Promise.all([profile,folder,other].map(dir=>fs.mkdir(dir)));
+  await fs.writeFile(path.join(profile,'workspace.json'),JSON.stringify({projects:{app:p,other:q}}));
+  const probe=http.createServer();
+  await new Promise(resolve=>probe.listen(0,'127.0.0.1',resolve));
+  const port=probe.address().port;
+  await new Promise((resolve,reject)=>probe.close(err=>err?reject(err):resolve()));
+  const cli=(...args)=>run(process.execPath,[setupPath,...args,'--profile',profile],{windowsHide:true});
+  const options=['install','--project',folder,'--port',String(port)];
+  assert.equal(await readInstalledMcp(profile),null);
+  await assert.rejects(cli(...options,'--confirm-project',other),/mesmo caminho/);
+  assert.equal(await readInstalledMcp(profile),null);
+  const output=await cli(...options,'--confirm-project',folder);
+  const install=JSON.parse(output.stdout), config=await readInstalledMcp(profile);
+  assert.equal(install.status,'instalado');
+  assert.equal(install.client.transport,'stdio');
+  assert.equal(config.project,folder);
+  assert(!output.stdout.includes(config.token));
+  if(process.platform!=='win32') assert.equal((await fs.stat(path.join(profile,'mcp-local.json'))).mode&0o077,0);
+  const repeat=JSON.parse((await cli(...options,'--confirm-project',folder)).stdout);
+  assert.equal(repeat.status,'ja_instalado');
+  await assert.rejects(cli('install','--project',other,'--confirm-project',other,'--port',String(port)),/Não foi substituída/);
+  assert.equal((await readInstalledMcp(profile)).token,config.token);
+  const server=await startMcp(config,{projects:()=>[p,q],job:()=>null});
+  t.after(()=>server.stop());
+  const client=new Client({name:'reversaship-install-test',version:'1'});
+  t.after(()=>client.close());
+  await client.connect(new StdioClientTransport({command:install.client.command,args:install.client.args,stderr:'pipe'}));
+  assert((await client.listTools()).tools.some(tool=>tool.name==='reversaship_projeto'));
+  assert.deepEqual((await client.callTool({name:'reversaship_projeto',arguments:{}})).structuredContent,{projeto:'Calculadora'});
+  const codexPackage=require.resolve('@openai/codex/package.json');
+  const codex=path.join(path.dirname(codexPackage),require(codexPackage).bin.codex);
+  const codexHome=path.join(root,'codex');
+  await fs.mkdir(codexHome);
+  const codexEnv={...process.env,CODEX_HOME:codexHome};
+  const codexCli=(...args)=>run(process.execPath,[codex,...args],{env:codexEnv,windowsHide:true});
+  await codexCli('mcp','add','reversaship','--',install.client.command,...install.client.args);
+  const saved=await fs.readFile(path.join(codexHome,'config.toml'),'utf8');
+  assert.match(saved,/[mcp_servers.reversaship]/);
+  assert(!saved.includes(config.token));
+  assert.match((await codexCli('mcp','list')).stdout,/reversaship/);
+  await assert.rejects(cli('disable','--confirm-project',other),/caminho exato/);
+  assert.equal(JSON.parse((await cli('disable','--confirm-project',folder)).stdout).status,'desligado_no_proximo_inicio');
+  assert.equal(await readInstalledMcp(profile),null);
+});
+
 test('Windows routes calculator report, keeps approval native, and correlates handoff', {
   timeout:35000,skip:process.platform !== 'win32'
 }, async t => {
@@ -196,7 +251,9 @@ test('Windows routes calculator report, keeps approval native, and correlates ha
   await new Promise(resolve=>portProbe.listen(0,'127.0.0.1',resolve));
   const port=portProbe.address().port;
   await new Promise(resolve=>portProbe.close(resolve));
-  const token=randomBytes(32).toString('base64url');
+  const install=JSON.parse((await run(process.execPath,[setupPath,'install','--profile',data,'--project',folder,
+    '--confirm-project',folder,'--port',String(port)],{windowsHide:true})).stdout);
+  const appEnv=Object.fromEntries(Object.entries(process.env).filter(([name])=>!name.startsWith('REVERSASHIP_MCP')));
   let app,client;
   t.after(async()=>{
     await client?.close();
@@ -208,9 +265,7 @@ test('Windows routes calculator report, keeps approval native, and correlates ha
   });
   app=await _electron.launch({
     executablePath:require('electron'),args:[path.join(__dirname,'..')],
-    env:{...process.env,REVERSASHIP_DATA_FOLDER:data,REVERSASHIP_PROJECTS_FOLDER:projects,
-      REVERSASHIP_MCP:'1',REVERSASHIP_MCP_PROJECT:folder,REVERSASHIP_MCP_PORT:String(port),
-      REVERSASHIP_MCP_TOKEN:token},timeout:15000
+    env:{...appEnv,REVERSASHIP_DATA_FOLDER:data,REVERSASHIP_PROJECTS_FOLDER:projects},timeout:15000
   });
   const page=await app.firstWindow();
   await page.waitForFunction(()=>document.querySelector('#rr-sessions')?.inert===false);
@@ -273,9 +328,7 @@ test('Windows routes calculator report, keeps approval native, and correlates ha
     };
   });
   client=new Client({name:'reversaship-electron-test',version:'1'});
-  await client.connect(new StreamableHTTPClientTransport(new URL('http://127.0.0.1:'+port+'/mcp'),{
-    requestInit:{headers:{Authorization:'Bearer '+token}}
-  }));
+  await client.connect(new StdioClientTransport({command:install.client.command,args:install.client.args,stderr:'pipe'}));
   const call=(name,args)=>client.callTool({name,arguments:args});
   assert.deepEqual((await call('reversaship_projeto',{})).structuredContent,{projeto:'CalculadoraMcp'});
   const denied=await call('reversaship_documentar',{});

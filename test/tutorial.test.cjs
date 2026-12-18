@@ -56,9 +56,10 @@ test('conta, projeto, conexões, panorama, três exercícios e dois destinos de 
     assert.notEqual(cursor,-1,name);
   }
   assert.equal(tape.at(-1).frame,'managed-result');
-  assert.deepEqual(tape.filter(s=>s.browser).map(s=>[s.frame,s.browser]),[['reference','local'],['managed-result','remote']]);
+  assert.deepEqual(tape.filter(s=>s.browser).map(s=>[s.frame,s.browser]),[['sum','bug'],['reference','local'],['percentual-resultado','percentage'],['managed-result','remote']]);
   assert.match(html('ssh-form'), /aluno@servidor-exemplo\.invalid/);
   assert.match(html('sent'), /A versão em uso não foi trocada pelo app/);
+  for(const [frame] of Object.entries(parts).filter(([id])=>html(id).includes('film-calc')))assert.ok(tape.filter(s=>s.frame===frame).every(s=>s.browser),frame+' never renders fullscreen');
   assert.match(html('sum'), /value="6"/);
   assert.match(html('reference'), /value="5"/);
   assert.match(html('request-feature'), /200 × 10%/);

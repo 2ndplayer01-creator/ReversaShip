@@ -87,11 +87,13 @@
   const isScrollable=()=>description.scrollHeight>description.clientHeight;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let index=0,last='',target,marked=[],oldPoint=null,stopped=false,graph=null,browser=null;
+  let sweep=null,scrollFrame=null;
   const stopMotion=()=>{for(const a of cursor.getAnimations({subtree:true}))a.cancel()};
+  const stopSweep=()=>{clearTimeout(sweep);sweep=null};
   function leave(){
    if(stopped)return;
    stopped=true;
-   stopMotion();
+   stopSweep();cancelAnimationFrame(scrollFrame);stopMotion();
    window.removeEventListener('resize',layout);
    window.removeEventListener('keydown',keys,true);
    reduced.removeEventListener('change',motionPreference);
@@ -114,7 +116,8 @@
     stops[destination].focus({preventScroll:true});
    }else if(marked.length&&['PageDown','PageUp'].includes(event.key)&&screen.activeElement!==description){
     event.preventDefault();
-    scene.scrollBy({top:scene.clientHeight*.75*(event.key==='PageDown'?1:-1)});
+    const {scroller,clip}=flowViewport();
+    scroller.scrollBy({top:(clip.bottom-clip.top)*.75*(event.key==='PageDown'?1:-1),behavior:'instant'});
    }else if(event.key==='ArrowRight'||event.key==='ArrowLeft'){
     event.preventDefault();
     if(!event.repeat)go(index+(event.key==='ArrowRight'?1:-1));
@@ -122,26 +125,27 @@
   }
   function point(x,y,play){
    const final='translate3d('+x+'px,'+y+'px,0)';
-   const previous=oldPoint||'translate3d('+Math.floor(innerWidth*.45)+'px,'+Math.floor(innerHeight*.52)+'px,0)';
+   const basis=getComputedStyle(cursor).transform;
+   const previous=basis!=='none'?basis:oldPoint||'translate3d('+Math.floor(innerWidth*.45)+'px,'+Math.floor(innerHeight*.52)+'px,0)';
    stopMotion();cursor.style.transform=final;
-   const duration=reduced.matches||!play?0:390;
-   if(duration)cursor.animate([{transform:previous},{transform:final}],{duration,easing:'cubic-bezier(.2,.8,.25,1)'});
-   if(play)cursor.lastElementChild.animate(reduced.matches?
-    [{opacity:1},{opacity:.55},{opacity:1}]:
-    [{scale:1},{scale:.76},{scale:1}],{duration:235,delay:duration});
-   if(play)cursor.firstElementChild.animate(reduced.matches?[{opacity:0},{opacity:1},{opacity:0}]:
-    [{opacity:0,transform:'scale(.3)'},{opacity:1,offset:.27},{opacity:0,transform:'scale(1)'}],
-    {duration:reduced.matches?260:410,delay:duration});
+   const duration=reduced.matches||!play?0:380;
+   if(duration)cursor.animate([{transform:previous},{transform:final}],{duration,easing:'cubic-bezier(.23,.72,.29,1)'});
+   if(play&&!reduced.matches){
+    cursor.lastElementChild.animate([{scale:1},{scale:.82},{scale:1}],{duration:180,delay:duration});
+    cursor.firstElementChild.animate([{opacity:0,transform:'scale(.3)'},{opacity:.85,offset:.2},{opacity:0,transform:'scale(1)'}],{duration:300,delay:duration});
+   }
    oldPoint=final;
   }
   function motionPreference(event){
-   if(reduced.matches)browser?.finish();
+   if(reduced.matches){browser?.finish();stopSweep();}
    layout(event);
   }
   function layoutBrowser(){
    const area=target.closest('.film-browser-stage');
    const W=host.clientWidth,H=host.clientHeight,pad=12;
-   ring.hidden=false;cursor.hidden=true;
+   const waiting=target.dataset.entrance==='waiting',opening=target.dataset.entrance==='opening';
+   area.toggleAttribute('data-opening',opening);
+   ring.hidden=opening;cursor.hidden=!waiting||reduced.matches;
    box.style.removeProperty('--height');
    const w=box.offsetWidth,h=box.offsetHeight;
    if(W>=w+460){
@@ -156,8 +160,11 @@
    box.dataset.edge='pinned';
    description.tabIndex=isScrollable()?0:-1;
    area.style.setProperty('--browser-scale',Math.min(1,Math.max(.3,(area.clientHeight-16)/target.offsetHeight)));
-   const b=target.getBoundingClientRect(),v=area.getBoundingClientRect();
-   const left=Math.max(v.left,b.left),right=Math.min(v.right,b.right),top=Math.max(v.top,b.top),bottom=Math.min(v.bottom,b.bottom);
+   if(opening)return;
+   const anchor=scene.querySelector('.film-browser-origin');
+   const b=(waiting?anchor:target).getBoundingClientRect(),v=area.getBoundingClientRect();
+   const left=Math.max(waiting?0:v.left,b.left),right=Math.min(waiting?W:v.right,b.right),
+    top=Math.max(waiting?0:v.top,b.top),bottom=Math.min(waiting?H:v.bottom,b.bottom);
    Object.assign(ring.style,{left:(left-3)+'px',top:(top-3)+'px',width:(right-left+6)+'px',height:(bottom-top+6)+'px'});
   }
   function layout(event){
@@ -165,11 +172,23 @@
    const play=!event;
    if(browser){layoutBrowser();return}
    if(marked.length){layoutGroup(event);return}
-   target.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
-   const rects=(marked.length?marked:[target]).map(node=>node.getBoundingClientRect());
-   const r={left:Math.min(...rects.map(rect=>rect.left)),top:Math.min(...rects.map(rect=>rect.top)),
-    right:Math.max(...rects.map(rect=>rect.right)),bottom:Math.max(...rects.map(rect=>rect.bottom))};
+   const openingMore=scene.dataset.panorama==='open';
+   if(!openingMore)target.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
    const W=host.clientWidth,H=host.clientHeight;
+   let r=target.getBoundingClientRect();
+   if(openingMore){
+    const {scroller,clip}=flowViewport();
+    if(play&&(r.top<clip.top||r.bottom>clip.bottom)){
+     const top=r.top-(clip.top+clip.bottom-r.height)/2;
+     scroller.scrollBy({top,behavior:reduced.matches?'instant':'smooth'});
+     r=target.getBoundingClientRect();
+    }
+    const visibleTop=Math.max(clip.top,r.top),visibleBottom=Math.min(clip.bottom,r.bottom);
+    ring.hidden=visibleTop>=visibleBottom;
+    // Keep the cursor at the visible edge during native scrolling until the row arrives.
+    const t=clamp(r.top,Math.max(6,clip.top),Math.min(H-17,clip.bottom-12));
+    r={left:r.left,right:r.right,top:t,bottom:Math.max(t+11,Math.min(clip.bottom,r.bottom))};
+   }
    const l=Math.max(5,r.left),t=Math.max(5,r.top),b=Math.min(H-5,r.bottom),right=Math.min(W-5,r.right);
    if(l>=right||t>=b){fail();return}
    Object.assign(ring.style,{left:(l-4)+'px',top:(t-4)+'px',width:(right-l+8)+'px',height:(b-t+8)+'px'});
@@ -198,31 +217,63 @@
    const py=b-Math.min(8,(b-t)/4);
    point(Math.round(px)-2,Math.round(py)-2,play);
   }
+  function flowViewport(){
+   const main=scene.querySelector('.shell-main');
+   const scroller=main&&/auto|scroll/.test(getComputedStyle(main).overflowY)?main:scene;
+   const sceneRect=scene.getBoundingClientRect(),rect=scroller.getBoundingClientRect();
+   return {scroller,clip:{left:Math.max(sceneRect.left,rect.left),right:Math.min(sceneRect.right,rect.right),
+    top:Math.max(sceneRect.top,rect.top),bottom:Math.min(sceneRect.bottom,rect.bottom)}};
+  }
+  function visibleFlowCards(){
+   const {clip}=flowViewport(),note=box.getBoundingClientRect();
+   const xOverlap=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>0;
+   return marked.filter(node=>{
+    const b=node.getBoundingClientRect(),bottom=xOverlap(b,note)?Math.min(clip.bottom,note.top-6):clip.bottom;
+    return b.width>0&&b.height>0&&xOverlap(b,clip)&&b.top>=clip.top&&b.bottom<=bottom;
+   });
+  }
+  function pointToCard(card,animate){
+   const b=card.getBoundingClientRect(),{clip}=flowViewport(),note=box.getBoundingClientRect();
+   const edge=Math.min(b.bottom,clip.bottom,b.left<note.right&&b.right>note.left?note.top-4:clip.bottom);
+   const left=Math.max(b.left,clip.left),right=Math.min(b.right,clip.right);
+   point(Math.round(left+Math.min(34,(right-left)*.45)),Math.round((Math.max(b.top,clip.top)+edge)/2),animate);
+  }
   function layoutGroup(event){
-   const W=host.clientWidth,H=host.clientHeight,pad=12,gap=14;
+   const W=host.clientWidth,H=host.clientHeight,pad=12;
    if(event?.type!=='scroll'){
-    scene.style.bottom='0px';
     box.style.removeProperty('--height');
+    box.style.setProperty('--height',Math.min(H-24,Math.max(146,Math.floor(H*.42)))+'px');
     const h=box.offsetHeight,w=box.offsetWidth;
-    const rects=marked.map(node=>node.getBoundingClientRect());
-    const extent=rects.at(-1).bottom-rects[0].top;
-    const start=Math.max(0,scene.scrollTop+rects[0].top-pad);
-    const split=extent+gap+h+pad>H;
-    if(split)scene.style.bottom=(h+8)+'px';
-    scene.scrollTop=start;
-    const b=Math.min(scene.clientHeight,marked.at(-1).getBoundingClientRect().bottom);
-    box.style.left=clamp((W-w)/2,pad,W-w-pad)+'px';
-    box.style.top=(split?H-h-4:Math.min(H-h-pad,Math.max(pad,b+gap)))+'px';
+    box.style.left=Math.max(pad,W-w-pad)+'px';
+    box.style.top=Math.max(pad,H-h-pad)+'px';
     box.dataset.edge='pinned';
     description.tabIndex=isScrollable()?0:-1;
+    const {scroller,clip}=flowViewport(),first=marked[0].getBoundingClientRect();
+    // Only reveal the first full-size card if the native opening position hides it.
+    if(!event&&!visibleFlowCards().length){
+     scroller.scrollBy({top:first.top-clip.top-pad,behavior:'instant'});
+    }
    }
-   const shown=marked.map(node=>node.getBoundingClientRect()).filter(r=>r.bottom>4&&r.top<scene.clientHeight-4);
-   ring.hidden=!shown.length;cursor.hidden=!shown.length;
+   const shown=visibleFlowCards();
+   marked.forEach(node=>node.toggleAttribute('data-film-mark',shown.includes(node)));
+   ring.hidden=true;
+   if(event?.type==='scroll'){
+    stopSweep();
+    if(shown.length){cursor.hidden=false;pointToCard(shown[0],false)}
+    return;
+   }
+   stopSweep();
    if(!shown.length)return;
-   const l=Math.max(5,Math.min(...shown.map(r=>r.left))),t=Math.max(5,shown[0].top);
-   const r=Math.min(W-5,Math.max(...shown.map(r=>r.right))),b=Math.min(scene.clientHeight-5,shown.at(-1).bottom);
-   Object.assign(ring.style,{left:(l-4)+'px',top:(t-4)+'px',width:(r-l+8)+'px',height:(b-t+8)+'px'});
-   point(Math.round(l+(r-l)*.82)-2,Math.round(b)-8,!event);
+   cursor.hidden=false;
+   let pass=0;
+   const advance=()=>{
+    if(stopped||!marked.length||pass>=shown.length)return;
+    const row=shown[pass++];
+    if(!visibleFlowCards().includes(row))return;
+    pointToCard(row,!event);
+    if(!reduced.matches&&!event&&pass<shown.length)sweep=setTimeout(advance,510);
+   };
+   advance();
   }
   function fail(){
    stopMotion();target=null;marked=marked.filter(Boolean);
@@ -235,13 +286,13 @@
   }
   function go(to){
    if(stopped||to<0||to>tape.length)return;
-   stopMotion();
+   stopSweep();
    const reverse=to<index;
    index=to;
    if(index===tape.length){
     target=null;
     ring.hidden=box.hidden=cursor.hidden=true;
-    graph?.dispose();graph=null;browser?.dispose();browser=null;scene.replaceChildren();last='';
+    stopMotion();graph?.dispose();graph=null;browser?.dispose();browser=null;scene.replaceChildren();last='';
     end.hidden=false;
     end.querySelector('strong').textContent=draft?'Prévia do tutorial':'ReversaShip';
     end.querySelector('p').textContent=draft?'As gravações do Reversa ainda estão pendentes. Você pode rever esta prévia em Ajuda → Tutorial.':'Para rever, abra Ajuda → Tutorial.';
@@ -254,20 +305,52 @@
    if(last!==frameKey){
     // Only pre-rendered, audited frames bundled with this release.
     const template=document.createElement('template');
-    const backdrop=item.browser==='local'?'request-bug':item.frame;
+    const backdrop=({bug:'enter-bug',local:'request-bug',percentage:'request-feature'})[item.browser]||item.frame;
     template.innerHTML=parts[backdrop].map(i=>chunks[i]).join('');
     for(const node of template.content.children)node.inert=true;
     graph?.dispose();
     browser?.dispose();browser=null;
-    scene.replaceChildren(template.content);
+    const samePicker=item.panorama&&scene.dataset.panorama;
+    const nextBody=samePicker&&template.content.querySelector('.work-body'),currentBody=samePicker&&scene.querySelector('.work-body');
+    const continueBackdrop=item.browser&&last===backdrop+':';
+    if(nextBody&&currentBody){
+     currentBody.replaceWith(nextBody);
+     const {scroller}=flowViewport();scroller.scrollTop=0;
+    }else if(!continueBackdrop)scene.replaceChildren(template.content);
     graph=replayMachine(scene,item.frame);
     if(item.frame==='pending')replayDocumentation(scene);
     if(item.browser){
      const calc=document.createElement("template"),stage=document.createElement("div");
-     calc.innerHTML=parts.reference.map(i=>chunks[i]).join("");
+     calc.innerHTML=parts[item.browser==="remote"?"reference":item.frame].map(i=>chunks[i]).join("");
      stage.className="film-browser-stage";
+     const origin=document.createElement('button');
+     origin.className='rr-back film-browser-origin';
+     origin.type='button';
+     origin.innerHTML='<i data-lucide="external-link"></i>Abrir calculadora';
+     const initialAnswer=scene.querySelector('#rr-actions [data-film="16"]');
+     const serverProof=scene.querySelector('.film-modal .update-summary');
+     if(initialAnswer){
+      initialAnswer.textContent='Resposta enviada';
+      initialAnswer.className='rr-back';
+      initialAnswer.disabled=true;
+      scene.querySelector('#rs-run-state').textContent='Teste pronto para conferir';
+      scene.querySelector('.rail-project[aria-current] .rail-status')?.remove();
+      initialAnswer.after(origin);
+     }else if(serverProof)serverProof.after(origin);
+     else scene.querySelector('.workspace-head').append(origin);
+     origin.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
      stage.append(calc.content);scene.append(stage);
-     browser=window.reversaTourBrowser.mount(stage.firstElementChild,item.browser,{reduced:reduced.matches});
+     browser=window.reversaTourBrowser.mount(stage.firstElementChild,item.browser,{
+      reduced:reduced.matches,origin,
+      guide(button){
+       const r=button.getBoundingClientRect();
+       cursor.hidden=false;point(Math.round((r.left+r.right)/2),Math.round((r.top+r.bottom)/2),true);
+      },
+      onEntrance(){
+       if(!browser)return;
+       stopMotion();layoutBrowser();
+      }
+     });
     }
     window.lucide.createIcons({root:scene,attrs:{width:16,height:16,'stroke-width':1.65}});
     last=frameKey;
@@ -278,7 +361,6 @@
    target=browser?scene.querySelector('.film-browser'):byFilm(item.at);
    marked=(item.together||[]).map(byFilm);
    if(!target||marked.some(node=>!node))return fail();
-   for(const node of marked)node.setAttribute('data-film-mark','');
    scene.toggleAttribute('data-grouped',!!marked.length);
    ring.toggleAttribute('data-grouped',!!marked.length);
    scene.style.bottom='';
@@ -299,7 +381,11 @@
   next.onclick=ring.onclick=()=>go(index+1);
   back.onclick=()=>go(index-1);
   window.addEventListener('keydown',keys,true);
-  scene.addEventListener('scroll',event=>{if(marked.length)layout(event)},{passive:true});
+  scene.addEventListener('scroll',event=>{
+   if(!marked.length&&scene.dataset.panorama!=='open')return;
+   cancelAnimationFrame(scrollFrame);
+   scrollFrame=requestAnimationFrame(()=>layout(event));
+  },{capture:true,passive:true});
   window.addEventListener('resize',layout);
   reduced.addEventListener('change',motionPreference);
   document.body.append(host);

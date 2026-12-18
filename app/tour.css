@@ -61,5 +61,6 @@ body:has(>#rs-film){overflow:hidden}
 .film-calc .key--clear{color:#e5484d;background:#fff1f1}
 
 /* The overview uses the product layout. Only the tour indicators are added. */
+@media(max-width:650px){.film-scene[data-panorama]:not([data-panorama=""]){padding:0}}
 .film-scene[data-grouped] #rr-sessions [data-film-mark]{outline:2px solid var(--gold);outline-offset:1px}
 .film-ring[data-grouped]{pointer-events:none;clip-path:inset(0 round 9px);box-shadow:none}

@@ -1,0 +1,76 @@
+{
+  "schema": "reversaship.mcp.agent-setup.v1",
+  "minimum_reversaship_version": "0.2.2",
+  "description": "Install the local ReversaShip MCP for one already-registered project with the owner's exact-project permission.",
+  "requires": {
+    "same_local_computer": true,
+    "node": "24 (tested)",
+    "client_transport": "stdio",
+    "owner_confirm_exact_project": true,
+    "owner_confirm_app_restart_if_open": true,
+    "local_reversaship_profile": true
+  },
+  "helper": {
+    "relative_to_application_package": "desktop/mcp-install.cjs",
+    "windows_installed_location": "<ReversaShip installation>\\resources\\app\\desktop\\mcp-install.cjs",
+    "linux_location": "desktop/mcp-install.cjs in the trusted source tree or resources/app/desktop/mcp-install.cjs in the verified AppImage extraction",
+    "invocation": [
+      "node",
+      "<helper>",
+      "install",
+      "--project",
+      "<authorized absolute project folder>",
+      "--confirm-project",
+      "<same authorized absolute project folder>"
+    ],
+    "optional_profile_flag": "--profile <actual absolute ReversaShip user-data folder>",
+    "optional_port_flag": "--port <1024-65535>; leave unset unless the default local port is unavailable",
+    "output": "JSON with project, status, and a standard stdio client descriptor. No tokens."
+  },
+  "client": {
+    "capture_install_json": true,
+    "apply_only_to_selected_client_profile": true,
+    "never_replace_existing_different_connection": true,
+    "codex_register": [
+      "codex",
+      "mcp",
+      "add",
+      "reversaship",
+      "--",
+      "<client.command>",
+      "<copy each client.args entry as its own argument>"
+    ],
+    "then": "Reload the client MCP connection; create a fresh client session if necessary."
+  },
+  "verify": {
+    "steps": [
+      "Start ReversaShip normally, or reopen it after owner authorizes closing it.",
+      "Keep the exact authorized project open in the ReversaShip window.",
+      "Enumerate the MCP tools through the selected client.",
+      "Call only reversaship_projeto using the selected client and compare to the authorized project. Do not start a task to test the connection."
+    ],
+    "report_only_confirmed": true
+  },
+  "disable": {
+    "invocation": [
+      "node",
+      "<helper>",
+      "disable",
+      "--confirm-project",
+      "<same authorized absolute project folder>"
+    ],
+    "restart_required": true,
+    "remove_client_entry_only_if_verified_same_connection_and_authorized": true
+  },
+  "limits": {
+    "local_only": true,
+    "project_limit": 1,
+    "no_global_install": true,
+    "no_mcp_config_override": true,
+    "no_public_access": true,
+    "no_tunnel": true,
+    "no_secret_to_client": true,
+    "requires_local_access": true,
+    "personal_dot_cloud_not_verified": true
+  }
+}

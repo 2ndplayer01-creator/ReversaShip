@@ -39,36 +39,57 @@ async function run(){
     label:r?.querySelector('.film-note h2').textContent,
     ring:!!r&&!r.querySelector('.film-ring').hidden};
   });
+  const cardSizes=()=>act(()=>{
+   const root=document.querySelector('#rs-film')?.shadowRoot||document;
+   return Array.from(root.querySelectorAll('#rr-content :is(.doc-action,.task-row)')).map(row=>{
+    const {width,height}=row.getBoundingClientRect();
+    return [row.getAttribute('aria-label'),[width,height,getComputedStyle(row).display]];
+   });
+  });
+  const nativeMain=new Map(await cardSizes());
+  await act(()=>document.querySelector('#rr-content [aria-label="Mais fluxos"]').click());
+  const nativeExtra=new Map(await cardSizes());
+  await act(()=>document.querySelector('#rs-back-flows').click());
   a(await open());
   const first=await state();
   const flow=()=>act(()=>{
    const r=document.querySelector('#rs-film').shadowRoot,q=s=>r.querySelector(s);
-   return {phase:q('.film-scene').dataset.panorama,marked:r.querySelectorAll('[data-film-mark]').length,
+   const scene=q('.film-scene'),note=q('.film-note').getBoundingClientRect();
+   const cards=Array.from(r.querySelectorAll('[data-film-mark]'));
+   const shown=cards.every(card=>{const x=card.getBoundingClientRect();return x.top>=0&&x.bottom<=innerHeight&&
+    !(x.bottom>note.top&&x.top<note.bottom&&x.right>note.left&&x.left<note.right)});
+   return {phase:scene.dataset.panorama,marked:cards.length,shown,full:scene.clientHeight===innerHeight,
     action:q('.film-note footer button:last-child').textContent};
   });
-  await act(()=>{
+  const compareSizes=async(native,label)=>{
+   const shared=(await cardSizes()).filter(([key])=>native.has(key));a(shared.length>=5,label);
+   for(const [key,size] of shared)a.deepEqual(size,native.get(key),label+' · '+key);
+  };
+  const jumpToFlows=()=>act(()=>{
    const r=document.querySelector('#rs-film').shadowRoot;
    for(const item of window.reversaFilm.tape){
     if(item.panorama==='main')break;
     r.querySelector('.film-note footer button:last-child').click();
    }
   });
-  a.deepEqual(await flow(),{phase:'main',marked:8,action:'Próximo'});
-  const main=await act(()=>{
-   const r=document.querySelector('#rs-film').shadowRoot;
-   const cards=Array.from(r.querySelectorAll('[data-film-mark]'));
-   return {
-    title:getComputedStyle(cards[0]).display,
-    order:cards.every((card,i)=>!i||card.getBoundingClientRect().top>=cards[i-1].getBoundingClientRect().bottom-1),
-    descriptions:cards.every(card=>card.querySelector('.action-copy,small').getBoundingClientRect().height>0),
-    illustration:cards[0].querySelector('.paper-stack').getBoundingClientRect().height>0
-   };
-  });
-  a.deepEqual(main,{title:'grid',order:true,descriptions:true,illustration:true},'overview preserves the app card layout and descriptions');
+  await jumpToFlows();
+  const main=await flow();
+  a(main.phase==='main'&&main.marked>0&&main.marked<8&&main.shown&&main.full,'only fully visible rows receive outlines; the native viewport stays full-size');
+  a.equal(main.action,'Próximo');
+  await compareSizes(nativeMain,'native flow dimensions');
+  await act(()=>{window.tourShelf=document.querySelector('#rs-film').shadowRoot.querySelector('.shell-main')});
+  const wasMoving=await act(()=>!!document.querySelector('#rs-film').shadowRoot.querySelector('.film-cursor').getAnimations().length);
+  a(wasMoving,'the persistent cursor is animated when the main flows arrive');
   await key('ArrowRight',39);
-  a.deepEqual(await flow(),{phase:'open',marked:0,action:'Abrir Mais fluxos'});
+  a.deepEqual(await flow(),{phase:'open',marked:0,shown:true,full:true,action:'Abrir Mais fluxos'});
+  await delay(480);
+  a((await state()).ring,'a rolagem nativa revela o controle Mais fluxos antes do clique');
   await act(()=>document.querySelector('#rs-film').shadowRoot.querySelector('.film-ring').click());
-  a.deepEqual(await flow(),{phase:'extra',marked:5,action:'Próximo'});
+  const extra=await flow();
+  a(extra.phase==='extra'&&extra.marked>0&&extra.marked<5&&extra.shown&&extra.full,'additional routes retain native full-size layout');
+  a.equal(extra.action,'Próximo');
+  await compareSizes(nativeExtra,'native additional flow dimensions');
+  a(await act(()=>{const same=window.tourShelf===document.querySelector('#rs-film').shadowRoot.querySelector('.shell-main');delete window.tourShelf;return same}),'the same native-sized shell remains mounted when the tutorial operates Mais fluxos');
   await key('ArrowLeft',37);
   a.equal((await flow()).phase,'open');
   await key('Escape',27);
@@ -112,41 +133,79 @@ async function run(){
    const r=document.querySelector('#rs-film').shadowRoot, b=r.querySelector('.film-browser');
    if(!b)return null;
    const pane=b.getBoundingClientRect(),scene=r.querySelector('.film-scene').getBoundingClientRect();
+   const origin=r.querySelector('#rr-sessions .film-browser-origin');
+   const motion=b.getAnimations().find(a=>a.effect?.getKeyframes().some(frame=>frame.scale==='0.14'));
    return {phase:b.dataset.phase,kind:b.dataset.kind,address:b.querySelector('.film-browser-address').textContent,
+    origin:origin?.textContent.trim(),originShown:!!origin?.getClientRects().length,
+    startsFromButton:motion?motion.effect.getKeyframes()[0].translate!=='0px':false,
     display:b.querySelector('#display').value,proof:b.querySelector('.film-browser-footer strong').textContent,
     backdrop:!!r.querySelector('.film-scene #rr-sessions'),inside:pane.width<scene.width&&pane.height<scene.height&&pane.left>=scene.left&&pane.right<=scene.right};
   });
   const jumpToBrowser=kind=>act(kind=>{
    const r=document.querySelector('#rs-film').shadowRoot,n=r.querySelector('.film-note footer button:last-child');
-   for(const step of window.reversaFilm.tape){if(step.browser===kind)break;n.click()}
+   for(const [i,step] of window.reversaFilm.tape.entries()){
+    if(step.browser===kind)break;
+    const finishedAnswer=window.reversaFilm.tape[i+1]?.browser===kind&&kind==='percentage';
+    if(finishedAnswer){
+     const old=r.querySelector('.film-scene #rr-sessions'),answer=old.querySelector('#rr-actions [data-film="16"]');
+     const text=answer.textContent;n.click();
+     return {kept:old===r.querySelector('.film-scene #rr-sessions'),text,after:answer.textContent};
+    }
+    n.click();
+   }
   },kind);
-  for(const [kind,address] of [['local','127.0.0.1:3000'],['remote','calculadora.example']]){
+  const cases=[
+   ['bug','127.0.0.1:3000','6',/esperado 5/,['2','3']],
+   ['local','127.0.0.1:3000','5',/2 \+ 3 = 5/,['2','3']],
+   ['percentage','127.0.0.1:3000','20',/200 × 10% = 20/,['200','10']],
+   ['remote','calculadora.example','5',/2 \+ 3 = 5/,['2','3']]
+  ];
+  win.setContentSize(1180,680);await delay(180);
+  for(const [kind,address,expected,proof,operands] of cases){
    a(await open());
-   await jumpToBrowser(kind);
-   const stages=new Set(),results=new Set();
-   for(let i=0;i<180;i++){
+   const handoff=await jumpToBrowser(kind);
+   if(kind==='percentage')a.deepEqual(handoff,{kept:true,text:'Enviar resposta',after:'Resposta enviada'});
+   const stages=new Set(),results=new Set();let grewFromButton=false;
+   for(let i=0;i<220;i++){
     const state=await browserState();
-    a(state?.inside&&state.backdrop&&state.kind===kind,'fictional browser is a compact popup above the recorded native screen');
+    a(state?.backdrop&&state.kind===kind&&state.originShown&&state.origin==='Abrir calculadora');
+    if(state.phase!=='opening')a(state.inside,'fictional browser is a compact popup above the recorded native screen');
+    grewFromButton ||= state.startsFromButton;
     stages.add(state.phase);
     if(state.phase==='calculating')results.add(state.display);
-    if(state.phase==='verified'){a.equal(state.address,address);a.equal(state.display,'5');a.match(state.proof,/2 \+ 3 = 5/);break}
+    if(state.phase==='verified'){a.equal(state.address,address);a.equal(state.display,expected);a.match(state.proof,proof);break}
     await delay(36);
    }
-   for(const p of ['typing','loading','calculating','verified'])a(stages.has(p),kind+' '+p);
-   a(results.has('2')&&results.has('3'),kind+' clicks operands in sequence');
+   for(const p of ['launch','opening','typing','loading','calculating','verified'])a(stages.has(p),kind+' '+p);
+   a(grewFromButton,kind+' expands from the labelled native-scene button');
+   a(operands.every(n=>results.has(n)),kind+' clicks operands in sequence');
    await key('ArrowLeft',37);
    a.equal(await browserState(),null,'leaving a browser scene removes the popup');
    await key('ArrowRight',39);
-   a.equal((await browserState()).phase,'blank','returning replays from a new blank tab');
+   a.equal((await browserState()).phase,'launch','returning replays from its labelled launcher');
    await act(()=>{const r=document.querySelector('#rs-film').shadowRoot;window.discardedTourPopup=r.querySelector('.film-browser')});
    await key('ArrowLeft',37);
    await delay(420);
-   a.equal(await act(()=>{const phase=window.discardedTourPopup.dataset.phase;delete window.discardedTourPopup;return phase}),'blank','leaving cancels the pending replay');
+   a.equal(await act(()=>{const phase=window.discardedTourPopup.dataset.phase;delete window.discardedTourPopup;return phase}),'launch','leaving cancels the pending replay');
    await key('Escape',27);
   }
   await wc.debugger.sendCommand('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
-  a(await open());await jumpToBrowser('local');a.equal((await browserState()).phase,'verified');
-  a.equal((await browserState()).display,'5');await key('Escape',27);
+  win.setContentSize(398,711);await delay(180);
+
+  a(await open());
+  await jumpToFlows();
+  a.equal((await flow()).phase,'main');
+  a.equal(await act(()=>document.querySelector('#rs-film').shadowRoot.querySelector('.film-cursor').getAnimations({subtree:true}).length),0,
+   'the overview honors reduced motion without animating the simulated cursor');
+  await key('Escape',27);
+  for(const [kind,address,expected,proof] of cases){
+   a(await open());await jumpToBrowser(kind);
+   const state=await browserState();
+   a(state?.inside&&state.backdrop,kind+' stays framed over the app on a compact viewport');
+   a.equal(state.phase,'verified');a.equal(state.address,address);a.equal(state.display,expected);a.match(state.proof,proof);
+   await key('Escape',27);
+  }
+  win.setContentSize(730,590);await delay(180);
   await wc.debugger.sendCommand('Emulation.setEmulatedMedia',{features:[]});
   wc.setZoomFactor(2);await delay(150);a(await open());
   await act(()=>{
@@ -180,7 +239,6 @@ async function run(){
     }
     const scene=q('.film-scene');
     for(const card of r.querySelectorAll('[data-film-mark]')){
-     card.scrollIntoView({block:'center',inline:'nearest'});
      const b=card.getBoundingClientRect(),note=q('.film-note').getBoundingClientRect();
      const covered=Math.min(note.right,b.right)>Math.max(note.left,b.left)&&Math.min(note.bottom,b.bottom)>Math.max(note.top,b.top);
      if(!b.height||covered||b.top<0||b.left<0||b.bottom>scene.clientHeight+1||b.right>innerWidth+1)clippedCards.push({name:card.getAttribute('aria-label'),i,covered,top:b.top,bottom:b.bottom});
@@ -190,7 +248,7 @@ async function run(){
    q('.film-done button').click();
    return {invalid,positions,clippedCards,scrollable,n};
   });
-  a.deepEqual(zoom.clippedCards,[],'every highlighted card can be scrolled fully into view at 200%');
+  a.deepEqual(zoom.clippedCards,[],'only visible cards receive highlights at 200%');
   a.deepEqual(zoom.positions,[],'each visible position reflects its true chapter position');
   a.deepEqual(zoom.invalid,[],'all tutorial controls visible at 200% zoom');
   a(zoom.scrollable>=0,'test must exercise actual description overflow');

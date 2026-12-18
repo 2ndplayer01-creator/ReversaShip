@@ -3,8 +3,16 @@
  'use strict';
  const LOCAL='127.0.0.1:3000', REMOTE='calculadora.example';
  const CURSOR='<svg viewBox="0 0 24 29" aria-hidden="true"><path d="M2 2v21l6-5 4 8 4-2-4-8 8-1Z"/></svg>';
- function mount(calculator,kind,{reduced=false}={}){
-  const remote=kind==='remote',address=remote?REMOTE:LOCAL;
+ function mount(calculator,kind,{reduced=false,origin,guide,onEntrance}={}){
+  const remote=kind==='remote',bad=kind==='bug',percentage=kind==='percentage',address=remote?REMOTE:LOCAL;
+  const sequence=percentage?[
+   ['2','2','2'],['0','20','20'],['0','200','200'],['*','200','200 ×'],
+   ['1','1','200 × 1'],['0','10','200 × 10'],['%','0,1','200 × 10%'],['=','20','200 × 10% =']
+  ]:[
+   ['2','2','2'],['+','2','2 +'],['3','3','2 + 3'],['=',bad?'6':'5','2 + 3 =']
+  ];
+  const [,result,calculation]=sequence.at(-1);
+  const duration=percentage?170:240;
   const browser=document.createElement('section');
   browser.className='film-browser';
   browser.dataset.kind=kind;
@@ -28,7 +36,7 @@
   viewport.append(calculator);
   q('.film-browser-environment').textContent=remote?'Servidor fictício':'Neste computador';
   let stopped=false,timer,release,point=null;
-  const stopAnimations=()=>{for(const a of pointer.getAnimations({subtree:true}))a.cancel()};
+  const stopAnimations=()=>{for(const a of browser.getAnimations({subtree:true}))a.cancel()};
   const setPhase=phase=>{browser.dataset.phase=phase};
   const wait=ms=>new Promise(resolve=>{
    if(stopped)return resolve(false);
@@ -41,13 +49,15 @@
   }
   function finish(){
    stopAnimations();
+   browser.dataset.entrance='open';
    omnibox.textContent=address;
    calculator.hidden=false;
    loading.hidden=pointer.hidden=true;
    browser.removeAttribute('data-typing');
-   display('5','2 + 3 =');
-   verdict.textContent='✓  2 + 3 = 5';
+   display(result,calculation);
+   verdict.textContent=bad?'Mostrou 6 · esperado 5':'✓  '+calculation+' '+result;
    setPhase('verified');
+   onEntrance?.();
   }
   async function click(target){
    if(stopped||!browser.isConnected)return false;
@@ -58,12 +68,12 @@
    point=end;
    browser.dataset.pointerActive='';
    pointer.style.transform=end;
-   pointer.animate([{transform:start},{transform:end}],{duration:240,easing:'cubic-bezier(.18,.84,.24,1)'});
-   if(!await wait(240))return false;
+   pointer.animate([{transform:start},{transform:end}],{duration,easing:'cubic-bezier(.18,.84,.24,1)'});
+   if(!await wait(duration))return false;
    pointer.lastChild.animate([{scale:1},{scale:.8},{scale:1}],{duration:180});
    ripple.animate([{opacity:1,scale:.16},{opacity:0,scale:1}],{duration:240});
    target.dataset.filmPressed='';
-   const alive=await wait(174);
+   const alive=await wait(percentage?138:174);
    delete target.dataset.filmPressed;
    return alive;
   }
@@ -73,8 +83,29 @@
    display('0');
    caption.textContent='Nova aba';
    omnibox.textContent='Digite o endereço';
+   setPhase('launch');
+   browser.dataset.entrance='waiting';
+   if(!await wait(205))return;
+   guide?.(origin);
+   if(!await wait(405))return;
+   origin.dataset.filmPressed='';
+   if(!await wait(135))return;
+   delete origin.dataset.filmPressed;
+   const launch=origin.getBoundingClientRect(),panel=browser.getBoundingClientRect();
+   const fromX=Math.round(launch.left+launch.width/2-panel.left-panel.width/2);
+   const fromY=Math.round(launch.top+launch.height/2-panel.top-panel.height/2);
+   browser.dataset.entrance='opening';
+   setPhase('opening');
+   onEntrance?.();
+   browser.animate([
+    {opacity:.42,scale:.14,translate:fromX+'px '+fromY+'px'},
+    {opacity:1,scale:1,translate:'0 0'}
+   ],{duration:420,easing:'cubic-bezier(.2,.76,.27,1)'});
+   if(!await wait(420))return;
+   browser.dataset.entrance='open';
    setPhase('blank');
-   if(!await wait(380)||!await click(omnibox))return;
+   onEntrance?.();
+   if(!await wait(245)||!await click(omnibox))return;
    setPhase('typing');
    browser.dataset.typing='';
    omnibox.textContent='';
@@ -91,10 +122,10 @@
    calculator.hidden=false;
    setPhase('calculating');
    if(!await wait(220))return;
-   for(const [key,result,prompt] of [['2','2','2'],['+','2','2 +'],['3','3','2 + 3'],['=','5','2 + 3 =']]){
+   for(const [key,value,prompt] of sequence){
     const selector=key==='='?'[data-action="equals"]':'[data-key="'+key+'"]';
     if(!await click(calculator.querySelector(selector)))return;
-    display(result,prompt);
+    display(value,prompt);
    }
    finish();
   }

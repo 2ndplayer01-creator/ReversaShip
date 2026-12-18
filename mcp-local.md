@@ -24,42 +24,28 @@ Se houver uma **dúvida real** em uma pergunta de texto da tarefa, confira se `r
 
 Não peça ajuda ao consultar status, quando a informação já estiver clara ou quando a pergunta já tiver sido consultada. É **uma tentativa por pergunta**. Se ainda faltar definição, diga à pessoa qual decisão está pendente e onde responder, em vez de chamar o modelo de novo. Aprovações, arquivos, comandos e perguntas sensíveis não entram nesse fluxo. Se o identificador ficou velho ou a pergunta mudou, consulte o estado atual sem tentar adivinhar a resposta.
 
-## Conectar o Codex local no Windows
+## Peça ao seu agente pra instalar o MCP
 
-1. Abra o projeto-alvo no ReversaShip e escolha a conta e o modelo em **Casa de máquinas**. Em seguida, encerre o ReversaShip pelo ícone perto do relógio.
-2. Em um PowerShell, rode o exemplo abaixo. Troque a pasta pelo caminho exato do projeto cadastrado. Se instalou o aplicativo em outro lugar, ajuste `$app`. O token é gerado nessa sessão e não precisa ser copiado nem colocado no repositório.
+> Instale o MCP local do ReversaShip no meu cliente de IA, só pro projeto **[nome]**. Confirme comigo a pasta e teste consultando o projeto, sem iniciar tarefas.
 
-```powershell
-$env:REVERSASHIP_MCP = '1'
-$env:REVERSASHIP_MCP_PROJECT = 'C:\Projetos\Calculadora'
-$bytes = New-Object byte[] 32
-$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
-try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
-$env:REVERSASHIP_MCP_TOKEN = [Convert]::ToBase64String($bytes).TrimEnd('=').Replace('+','-').Replace('/','_')
-$app = Join-Path $env:LOCALAPPDATA 'Programs\ReversaShip\ReversaShip.exe'
-Start-Process -FilePath $app
-codex mcp add reversaship --url http://127.0.0.1:38760/mcp --bearer-token-env-var REVERSASHIP_MCP_TOKEN
-codex
-```
+O pedido é pro agente que consegue atuar **neste computador** e configurar um cliente MCP local. Ele prepara a conexão; tu não precisa copiar comando pro terminal. Se o ReversaShip estiver aberto, combina com o agente quando reabrir. A configuração não encerra o app à força.
 
-No código-fonte, com as dependências instaladas, é possível iniciar o app com `npm start` em outro terminal que herde as mesmas variáveis. Se a porta padrão estiver em uso, altere `REVERSASHIP_MCP_PORT` e use a mesma porta na URL do cliente. Para usar outro cliente local, configure Streamable HTTP e o cabeçalho `Authorization: Bearer <token>`. Não use o token em uma configuração compartilhada.
+### Guia técnico para o agente
 
-No aplicativo, mantenha o projeto aberto. No cliente, peça: “Usa o MCP do ReversaShip pra iniciar a documentação deste projeto.” No ReversaShip, confirme a janela de autorização e acompanhe em **Trabalho**. Se a tarefa fizer perguntas, responda ali. Para desligar o MCP, encerre o app e reabra pelo atalho normal, sem essas variáveis.
+Use a [receita de instalação do agente](mcp-agent-setup.json) do mesmo código confiável do ReversaShip **0.2.2 ou mais recente**. Antes de fazer alterações:
 
-## Conectar no Linux
+1. Confira que o projeto já está cadastrado no ReversaShip e confirme com o proprietário o caminho absoluto exato. Não abra acesso a uma pasta pai, a todos os projetos ou a outro cliente.
+2. Localize o helper `desktop/mcp-install.cjs`. No Windows instalado ele fica em `resources/app/desktop` ao lado do pacote do aplicativo. No Linux, use o helper no código correspondente com as dependências instaladas ou no conteúdo extraído de um AppImage oficial com o checksum conferido. Mantenha o helper e as dependências no lugar enquanto a conexão for usada.
+3. Use **Node.js 24 instalado no computador** para rodar o helper. É requisito desta configuração do MCP, não do app desktop. Se não houver Node ou acesso à configuração do cliente, informe o bloqueio; não instale dependência global nem tente contornar permissões.
+4. Rode a operação `install` da receita com `--project` e `--confirm-project` apontando para a mesma pasta autorizada. O helper usa o perfil local do ReversaShip; só use `--profile` se o proprietário escolheu um perfil fora do padrão. Não substitua uma conexão que aponta para outro projeto ou sobrescreva uma entrada diferente no cliente.
+5. Use o objeto `client` devolvido para registrar o MCP `reversaship` no cliente local selecionado. Copie os argumentos como lista, sem colar o token ou modificar outros MCPs. O Codex local é compatível com a configuração stdio; o agente pode usar a entrada `client.codex_register` da receita. Em outros clientes, use o mecanismo de registro MCP local que eles realmente oferecem.
+6. Abra o projeto autorizado no aplicativo e use o cliente para listar ferramentas e chamar `reversaship_projeto`. Só diga que conectou se o resultado confirmar o projeto. Se o cliente não recarrega MCPs na sessão existente, peça uma nova sessão. Se já havia uma ativação temporária por variável de ambiente, reabra o ReversaShip pelo atalho normal, sem esse override.
 
-Abra e configure o projeto no ReversaShip, encerre o app e inicie pelo mesmo ambiente em que vai rodar o cliente:
+O helper salva uma credencial no perfil local do aplicativo. A conexão usa somente `127.0.0.1`; a credencial não entra na configuração do cliente nem na resposta do instalador. Não faça cópia da credencial, não abra porta externa e não configure túnel. Cada execução que muda o projeto ainda depende da confirmação no ReversaShip.
 
-```bash
-export REVERSASHIP_MCP=1
-export REVERSASHIP_MCP_PROJECT="$HOME/Projetos/Calculadora"
-export REVERSASHIP_MCP_TOKEN="$(node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("base64url"))')"
-./ReversaShip-0.2.1-linux-x64.AppImage &
-codex mcp add reversaship --url http://127.0.0.1:38760/mcp --bearer-token-env-var REVERSASHIP_MCP_TOKEN
-codex
-```
+Para desativar, peça ao agente: “Desligue o MCP local do ReversaShip só neste projeto.” O helper pede de novo o caminho exato. Encerre e reabra o ReversaShip para a desativação entrar em vigor. Se autorizado, o agente pode remover do cliente só a entrada que comprovadamente corresponde a esta instalação.
 
-Se estiver usando o código em vez do AppImage, substitua a linha que abre o AppImage por `npm start &`, na pasta do repositório. Os mesmos limites de acesso e confirmação se aplicam nos dois sistemas.
+**Validação:** a configuração foi exercitada com um cliente MCP local por stdio e o registro do Codex CLI foi conferido em perfil isolado. Isso não implica que outro cliente aceite a conexão ou que uma Dot pessoal consiga instalá-la a partir da nuvem.
 
 ## ChatGPT e Dot
 

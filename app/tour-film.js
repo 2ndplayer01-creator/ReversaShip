@@ -173,7 +173,7 @@ window.reversaFilm = {
    ],
    "panorama": "main",
    "label": "Fluxos principais",
-   "text": "Esses são os fluxos principais da aba Trabalho."
+   "text": "Aqui estão os fluxos principais da aba Trabalho. Os cartões mantêm o tamanho do app; role para ver os que ficaram fora da janela."
   },
   {
    "group": 2,
@@ -196,7 +196,7 @@ window.reversaFilm = {
    ],
    "panorama": "extra",
    "label": "Fluxos adicionais",
-   "text": "Aqui ficam os trabalhos adicionais. Agora vamos documentar a calculadora."
+   "text": "Mais fluxos abre os trabalhos adicionais na mesma aba. Role para ver as outras opções. Agora vamos documentar a calculadora."
   },
   {
    "group": 3,
@@ -299,9 +299,10 @@ window.reversaFilm = {
   {
    "group": 4,
    "frame": "sum",
+   "browser": "bug",
    "at": 0,
    "label": "2 + 3 = 6",
-   "text": "A soma deu 6. O resultado esperado é 5. É um bom exemplo de um erro que podemos reproduzir sempre do mesmo jeito."
+   "text": "Veja a calculadora local repetir o erro: somar 2 e 3 mostra 6, quando deveria mostrar 5. Essa sequência deixa o erro fácil de reproduzir."
   },
   {
    "group": 4,
@@ -398,9 +399,10 @@ window.reversaFilm = {
   {
    "group": 5,
    "frame": "percentual-resultado",
+   "browser": "percentage",
    "at": 0,
    "label": "200 × 10% = 20",
-   "text": "A nova tecla passou no teste pelos botões da calculadora. O visor deu 20, e as quatro operações anteriores continuam funcionando."
+   "text": "Veja o cursor digitar 200 × 10% e conferir 20 no visor. Os testes também confirmaram as quatro operações anteriores."
   },
   {
    "group": 6,
