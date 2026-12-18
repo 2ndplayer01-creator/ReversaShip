@@ -37,6 +37,12 @@ if (!equal(assigned, discovered)) {
 if (process.argv.length !== 2) fail('Use npm test no Windows para rodar a suíte completa.');
 if (process.platform !== 'win32') fail('A suíte completa precisa do Windows para abrir o aplicativo desktop.');
 
+const github = spawnSync('powershell.exe', ['-NoProfile', '-File', 'scripts/prepare-github.ps1'], {
+  cwd: root, stdio: 'inherit', windowsHide: true,
+});
+if (github.error) fail(github.error.message);
+if (github.status !== 0) fail('Não foi possível preparar o GitHub CLI oficial usado pelo teste isolado.');
+
 const replay = spawnSync(require('electron'), ['scripts/test-tour-desktop.cjs'], {
   cwd: root, stdio: 'inherit', windowsHide: true,
 });
