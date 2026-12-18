@@ -1,15 +1,14 @@
-const fs = require('node:fs/promises');
-const os = require('node:os');
-const path = require('node:path');
+const temporary = require('./turn-temp.cjs');
 const { profileEnvironment } = require('../codex-profile.cjs');
 const { JsonRpc } = require('../process.cjs');
 const { TurnMessages } = require('./turn-messages.cjs');
 const { version } = require('../../package.json');
 
-async function isolatedTurn({ workspace, binary, account, model, input, signal, instructions, schema, client, effort, serviceTier, timeout }) {
+async function isolatedTurn({ workspace, binary, account, model, input, signal, instructions, schema, client, effort, serviceTier, timeout }, Rpc = JsonRpc) {
   if (!input || signal?.aborted) return null;
-  const cwd = await fs.mkdtemp(path.join(os.tmpdir(), 'rs-interprete-'));
-  let rpc, timer, cancel;
+  const lease = await temporary.open(workspace);
+  const {cwd}=lease;
+  let rpc, timer, cancel, exit, finished=false;
   try {
     const env = await profileEnvironment(workspace, account);
     for (const key of Object.keys(env)) {
@@ -18,7 +17,12 @@ async function isolatedTurn({ workspace, binary, account, model, input, signal, 
     const args = ['--disable', 'shell_tool', '--disable', 'apps', '--disable', 'plugins', '--disable', 'multi_agent',
       '-c', 'web_search="disabled"', '-c', 'mcp_servers={}', '-c', 'hooks={}',
       '-c', 'project_doc_max_bytes=0', 'app-server', '--listen', 'stdio://'];
-    rpc = new JsonRpc(binary, args, { cwd, env });
+    if (signal?.aborted) return null;
+    await lease.starting();
+    if (signal?.aborted) return null;
+    rpc = new Rpc(binary, args, { cwd, env });
+    exit = new Promise(resolve => rpc.child.once('close', () => {finished=true;resolve();}));
+    await lease.bound(rpc.child.pid);
     const stopped = new Promise(resolve => {
       cancel = () => { rpc.close(); resolve(null); };
       signal?.addEventListener('abort', cancel, { once: true });
@@ -58,12 +62,13 @@ async function isolatedTurn({ workspace, binary, account, model, input, signal, 
   } finally {
     clearTimeout(timer);
     if (cancel) signal?.removeEventListener('abort', cancel);
-    if (rpc && !rpc.closed) {
-      const closed = new Promise(resolve => rpc.child.once('close', resolve));
-      rpc.close();
-      await Promise.race([closed, new Promise(resolve => setTimeout(resolve, 1500).unref())]);
+    if (rpc && !finished) {
+      try { rpc.child.kill(); } catch {}
+      let deadline;
+      await Promise.race([exit,new Promise(resolve=>{deadline=setTimeout(resolve,1500).unref();})]);
+      clearTimeout(deadline);
     }
-    await fs.rmdir(cwd).catch(() => {});
+    if (!rpc||finished) await lease.clean();
   }
 }
 

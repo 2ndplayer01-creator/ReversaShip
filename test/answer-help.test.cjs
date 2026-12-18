@@ -210,3 +210,79 @@ test('cancelar uma sugestão não encerra a sessão nem interfere na próxima co
   assert.deepEqual(job,before);
   assert.equal(helper.pending.size,0);
 });
+
+test('a consulta real limpa o temporario proprio apos sucesso, erro ou cancelamento',async t=>{
+  const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
+  const {EventEmitter}=require('node:events');
+  const {isolatedTurn}=require('../desktop/interpreter/isolated-turn.cjs');
+  const workspace=await fs.mkdtemp(path.join(os.tmpdir(),'rs-flow-suite-'));
+  t.after(()=>fs.rm(workspace,{recursive:true,force:true}));
+  const owned=path.join(workspace,'consultas-temporarias');
+  const adjacent=path.join(workspace,'nao-tocar.txt');
+  await fs.writeFile(adjacent,'preservar');
+  for(const mode of ['success','error','cancel','unknown']){
+    const control=new AbortController();let processEnded=false;
+    class FakeRpc {
+      constructor(_bin,_args,{cwd}){
+        assert.equal(path.dirname(cwd),owned);
+        this.cwd=cwd;this.child=new EventEmitter();
+        this.child.pid=process.pid;
+        this.child.kill=()=>{queueMicrotask(()=>{processEnded=true;this.child.emit('close');});};
+      }
+      close(){this.child.kill();}
+      send(){}
+      async call(method){
+        if(method==='initialize'&&mode==='error')throw Error('fixture falhou');
+        if(method==='account/read')return {account:{type:'chatgpt',email:'testing@example.invalid'}};
+        if(method==='thread/start')return {thread:{id:'fixture'}};
+        if(method==='turn/start'){
+          if(mode==='cancel'){control.abort();return;}
+          if(mode==='unknown')await fs.writeFile(path.join(this.cwd,'desconhecido.txt'),'proteger');
+          queueMicrotask(()=>this.onEvent('turn/completed',{threadId:'fixture',turn:{
+            status:'completed',items:[{type:'agentMessage',text:'{"sugestao":"fixture"}'}]}}));
+        }
+      }
+    }
+    const run=isolatedTurn({workspace,binary:'fake',account:{identity:'testing@example.invalid',
+      profileId:'11111111-1111-1111-1111-111111111111'},input:{question:'local'},signal:control.signal},FakeRpc);
+    if(mode==='error')await assert.rejects(run,/fixture falhou/);
+    else assert.deepEqual(await run,mode==='cancel'?null:{sugestao:'fixture'});
+    assert.equal(processEnded,true);
+    const items=await fs.readdir(owned);
+    if(mode==='unknown'){
+      assert.equal(items.length,1);
+      assert.equal(await fs.readFile(path.join(owned,items[0],'desconhecido.txt'),'utf8'),'proteger');
+    }else assert.deepEqual(items,[]);
+  }
+  assert.equal(await fs.readFile(adjacent,'utf8'),'preservar');
+});
+
+test('recuperacao somente remove consulta marcada, antiga e com os dois processos inativos',async t=>{
+  const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
+  const {sweep,marker}=require('../desktop/interpreter/turn-temp.cjs');
+  const workspace=await fs.mkdtemp(path.join(os.tmpdir(),'rs-flow-recovery-'));
+  t.after(()=>fs.rm(workspace,{recursive:true,force:true}));
+  const root=path.join(workspace,'consultas-temporarias');
+  await fs.mkdir(root);
+  const before=new Date(Date.now()-48*60*60*1000),fresh=new Date();
+  async function prepare(parent,name,state='child',owner=7191,child=7192,when=before){
+    const cwd=path.join(parent,name);
+    await fs.mkdir(cwd);
+    const proof=path.join(cwd,marker);
+    await fs.writeFile(proof,JSON.stringify({version:1,key:name,state,owner,child,createdAt:when.getTime()}));
+    await fs.utimes(proof,when,when);
+    return cwd;
+  }
+  const deleted=await prepare(root,'consulta-123456');
+  const alive=await prepare(root,'consulta-234567','child',7191,3);
+  const launching=await prepare(root,'consulta-345678','starting',7191,null);
+  const recent=await prepare(root,'consulta-456789','child',7191,7192,fresh);
+  const unknown=await prepare(root,'consulta-567891');
+  await fs.writeFile(path.join(unknown,'preserve.txt'),'yes');
+  const outside=await prepare(workspace,'consulta-junct1');
+  await fs.symlink(outside,path.join(root,'consulta-junct1'),process.platform==='win32'?'junction':'dir');
+  await sweep(root,{inactive:pid=>pid!==3});
+  await assert.rejects(fs.stat(deleted),{code:'ENOENT'});
+  for(const dir of [alive,launching,recent,unknown,outside])assert.equal((await fs.stat(dir)).isDirectory(),true);
+  assert.equal(await fs.readFile(path.join(unknown,'preserve.txt'),'utf8'),'yes');
+});
