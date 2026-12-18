@@ -259,7 +259,7 @@ window.reversaDocuments=(()=>{
     function filter(){
       const query=input.value.trim();
       results.replaceChildren();list.hidden=!!query;
-      if(loose)for(const el of parent.querySelectorAll(':scope > .rs-document,:scope > .document-location,:scope > .rr-label'))el.hidden=!!query;
+      if(loose)for(const el of nav.parentElement.querySelectorAll(':scope > .rs-document,:scope > .document-location,:scope > .rr-label'))el.hidden=!!query;
       if(!query)return;
       const hits=window.reversaSdd.search(docs,query);
       const status=element('p',hits.length?hits.length===1?'1 documento encontrado':hits.length+' documentos encontrados':'Nenhum resultado. Tente outra palavra.');

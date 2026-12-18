@@ -28,3 +28,5 @@ Antes de redistribuir o instalador, confira que os avisos de terceiros acompanha
 **Limites:** um perfil vazio no Electron não substitui um Windows recém-instalado com sua primeira autorização GitHub e configuração SSH. Produção estática local em loopback não equivale a túnel público. Estão separados dos ensaios offline e das correções comprovadas. Não é um atestado de segurança nem uma licença pública da interface.
 
 Para a etapa posterior à validação, veja [publicação privada de versões](release-privada.md).
+
+- **Leitor de documentação:** atualizar apenas os metadados renova o mapa, sem recarregar o diagrama que já está aberto. Mudanças no conteúdo continuam atualizando o leitor.

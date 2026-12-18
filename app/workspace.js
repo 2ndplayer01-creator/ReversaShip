@@ -2708,6 +2708,24 @@ function siteQueued(p){
  return journal(p).some(t=>t.path==='site'&&canStartTask(t))||orderedQueue(p).some(item=>item.mode===1&&item.path==='site');
 }
 const documentationState=new WeakMap();
+const sameDocumentMetadata=(a,b)=>{
+ if(a===b)return true;
+ if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;
+ const keys=Object.keys(a);
+ return keys.length===Object.keys(b).length&&keys.every(key=>Object.hasOwn(b,key)&&sameDocumentMetadata(a[key],b[key]));
+};
+const hasDocumentSite=p=>!!(desktop?documentationState.get(p)?.siteAvailable:p.siteRev);
+function openProjectDocument(p,target){
+ if(active()!==p||s.page!=='Documentação'||target&&!Object.hasOwn(p.docs,target.file))return;
+ p.docSection=target?.file||null;
+ p.docAnchor=target?.line?{section:target.file,line:target.line}:null;
+ show('Documentação');
+}
+function documentNavigation(p,parent){
+ const meta=documentationState.get(p)||{};
+ const visual=hasDocumentSite(p)?()=>openProjectSite(p):null;
+ return window.reversaDocuments.navigation(parent,p,meta,documentMarkdown,target=>openProjectDocument(p,target),visual);
+}
 function docView(){
  const p=active(),keys=Object.keys(p.docs);
  documentationActions(p,managed(p));
@@ -2718,19 +2736,11 @@ function docView(){
   if(siteActive&&p.journey?.source==='session')return;
   if(siteActive||queued||!working)secondary(siteAction,()=>queued&&!siteActive?show('Tarefas'):openSiteSetup(p));
  };
- const meta=documentationState.get(p)||{};
- const open=target=>{
-  if(active()!==p||s.page!=='Documentação'||target&&!Object.hasOwn(p.docs,target.file))return;
-  p.docSection=target?.file||null;
-  p.docAnchor=target?.line?{section:target.file,line:target.line}:null;
-  show('Documentação');
- };
  pageHead('Documentos do projeto',!keys.length?'Ainda não há documentos disponíveis para consulta neste projeto.':
   keys.length===1?'1 documento disponível para consulta.':keys.length+' documentos disponíveis para consulta.');
- const visual=(desktop?meta.siteAvailable:p.siteRev)?()=>openProjectSite(p):null;
- const section=window.reversaDocuments.navigation(content,p,meta,documentMarkdown,open,visual);
+ const section=documentNavigation(p,content);
  if(!keys.length){
-  if(siteActive||queued||visual)siteButton();
+  if(siteActive||queued||hasDocumentSite(p))siteButton();
   else{
    info('Para consultar os documentos aqui, escolha Documentar projeto na aba Trabalho.');
    secondary('Ir para Trabalho',()=>show('Projeto'));
@@ -2738,7 +2748,7 @@ function docView(){
   return;
  }
  if(section){
-  select('Documento',window.reversaDocuments.options(p.docs),section,file=>open({file}));
+  select('Documento',window.reversaDocuments.options(p.docs),section,file=>openProjectDocument(p,{file}));
   content.append(h('p',section,'document-location'));
   content.append(documentBody(p,section));
  }
@@ -5240,7 +5250,7 @@ async function updateNativeProject(p,origin){
  p.reviewTarget=status.reviewTarget||null;
  p.documentFolder=status.documentFolder;
  const metadata={...status.documentInfo,siteAvailable:!!status.siteAvailable};
- const metadataChanged=JSON.stringify(documentationState.get(p))!==JSON.stringify(metadata);
+ const metadataChanged=!sameDocumentMetadata(documentationState.get(p),metadata);
  documentationState.set(p,metadata);
  const reading=active()===p&&s.page==='Documentação';
  const previousDocs=p.docs,queued=reading&&siteQueued(p);
@@ -5258,8 +5268,18 @@ async function updateNativeProject(p,origin){
  if(reading){
   const keys=Object.keys(p.docs),previousKeys=Object.keys(previousDocs);
   const changed=keys.length!==previousKeys.length||keys.some((key,i)=>key!==previousKeys[i]||p.docs[key]!==previousDocs[key]);
-  if(changed||metadataChanged||siteChanged||queued!==siteQueued(p))draw();
-  else if(changedReview||recordsChanged)documentationActions(p,managed(p));
+  const nav=content.querySelector(':scope > .sdd-nav');
+  const keepReader=nav&&content.querySelector(':scope > .rs-document');
+  if(changed||siteChanged||queued!==siteQueued(p)||metadataChanged&&!keepReader)draw();
+  else{
+   if(metadataChanged){
+    // A new map or coverage badge must not reattach the reader's live diagram.
+    const destination=document.createDocumentFragment();
+    documentNavigation(p,destination);
+    nav.replaceWith(destination);
+   }
+   if(changedReview||recordsChanged)documentationActions(p,managed(p));
+  }
  }else if(active()===p&&(['Tarefas','Projeto'].includes(s.page)||
     ['Sessão','Modelos'].includes(s.page)&&(changedReview||recordsChanged)||
     s.page==='Sessão'&&siteChanged&&p.journey?.path==='site'))draw();
