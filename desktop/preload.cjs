@@ -1,6 +1,6 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
-const methods = ['boot', 'storage', 'storage-review', 'save-view', 'scan', 'resolve-folder', 'pick-folder', 'pick-ssh-key', 'register', 'project', 'session', 'work-files', 'connect-account', 'cancel-account-login', 'account-state', 'catalog',
+const methods = ['boot', 'storage', 'storage-review', 'save-view', 'scan', 'resolve-folder', 'pick-folder', 'pick-ssh-key', 'register', 'project', 'session', 'work-files', 'mcp-route-receipt', 'connect-account', 'cancel-account-login', 'account-state', 'catalog',
   'edit-policy', 'save-edit-policy', 'answer-help', 'cancel-answer-help', 'assistant-model',
   'production-save', 'production-check', 'environment', 'environment-start', 'environment-test', 'production-review', 'production-send',
   'local-production', 'local-prepare', 'local-web', 'local-access', 'local-switch', 'deploy-inspect', 'deploy-prepare', 'deploy-probe', 'update-review', 'update-step', 'ssh-remember',

@@ -34,6 +34,7 @@ class GitHub {
   }
 
   async binary() {
+    if (process.platform !== 'win32') return available('gh');
     const bundled = path.join(__dirname, 'bin', 'gh.exe');
     if (await fs.access(bundled).then(() => true, () => false)) return bundled;
     return available('gh', ['C:\\Program Files\\GitHub CLI\\gh.exe']);

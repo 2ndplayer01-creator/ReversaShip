@@ -21,10 +21,23 @@ function newerVersion(info, bundled) {
   return delta.find(n => n !== 0) > 0;
 }
 
+function bundledCodexParts(platform = process.platform, arch = process.arch) {
+  if (!['win32', 'linux'].includes(platform) || !['x64', 'arm64'].includes(arch)) {
+    throw Error('Codex empacotado indisponível nesta plataforma: ' + platform + ' (' + arch + ').');
+  }
+  const windows = platform === 'win32';
+  const cpu = arch === 'arm64' ? 'aarch64' : 'x86_64';
+  return {
+    packageName: '@openai/codex-' + platform + '-' + arch,
+    target: cpu + (windows ? '-pc-windows-msvc' : '-unknown-linux-musl'),
+    executable: windows ? 'codex.exe' : 'codex',
+  };
+}
+
 async function codexBinary() {
-  const pack = path.dirname(require.resolve('@openai/codex-win32-' + process.arch + '/package.json'));
-  const arch = process.arch === 'arm64' ? 'aarch64' : 'x86_64';
-  const bundled = path.join(pack, 'vendor', arch + '-pc-windows-msvc', 'bin', 'codex.exe');
+  const { packageName, target, executable } = bundledCodexParts();
+  const pack = path.dirname(require.resolve(packageName + '/package.json'));
+  const bundled = path.join(pack, 'vendor', target, 'bin', executable);
   if (process.platform === 'win32') {
     try {
       const binary = await desktopBinary();
@@ -37,4 +50,4 @@ async function codexBinary() {
   return available(bundled);
 }
 
-module.exports = { codexBinary, newerVersion };
+module.exports = { codexBinary, newerVersion, bundledCodexParts };

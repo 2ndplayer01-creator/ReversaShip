@@ -2,7 +2,11 @@
 
 ## Empacotar e distribuir
 
-No Windows, `npm run dist` gera o instalador x64 e o checksum, mas não publica. Use `npm run release:privada -- DONO/ReversaShip` para conferir os arquivos antes de publicar; `--confirmar` inicia o envio. Publique somente o instalador validado e confirme o repositório de destino. O instalador não tem assinatura digital.
+Use a mesma revisão do código e os mesmos comandos (`npm ci`, depois `npm run dist`) nos dois sistemas. O empacotamento é nativo: no Windows gera o instalador NSIS x64 (`.exe`); no Linux x64/arm64 gera o AppImage da arquitetura executada (`.AppImage`). A release 0.2.1 inclui Windows x64 e Linux x64; Linux ARM64 é uma opção do empacotador, não um arquivo dessa release. Os arquivos saem em `release/`, acompanhados do SHA-256, e o comando não publica. Use `npm run release:privada -- DONO/ReversaShip` para conferir a distribuição Windows antes de publicar; `--confirmar` inicia o envio. Esse publicador legado não envia AppImages. Para uma release com dois sistemas, confira a versão e o commit de origem nos comprovantes de cada build, anexe os dois pacotes e os checksums a um único rascunho, verifique os anexos e só depois publique. Confirme o repositório de destino. O instalador Windows não tem assinatura digital.
+
+No Linux, dê permissão de execução (`chmod +x ReversaShip-<versão>-linux-<arquitetura>.AppImage`) e abra o AppImage. Se a instalação não tiver FUSE, o runtime pode ser executado sem montar com `APPIMAGE_EXTRACT_AND_RUN=1`. Para trabalhar pelo código com ambiente gráfico, use `npm ci` e `npm start`. Instale `gh` no sistema se quiser usar a integração com GitHub; o app não tenta usar `gh.exe` no Linux. O assistente Codex usa o binário oficial da plataforma, sem mudar o motor Reversa.
+
+Na primeira abertura, a pasta sugerida é `C:\Projetos` no Windows e `$HOME/Projetos` no Linux. Se não puder usar a base padrão, o app oferece escolher outra pasta. Uma pasta previamente salva ou criada pelo usuário não é migrada. O perfil continua no diretório de dados do Electron de cada sistema, respeitando os caminhos de teste que já existiam. Preparação do GitHub CLI, inventário de instaladores Windows e fluxos experimentais de produção local que dependem de executáveis Windows não ganham suporte Linux automaticamente.
 
 ## Rodada original
 

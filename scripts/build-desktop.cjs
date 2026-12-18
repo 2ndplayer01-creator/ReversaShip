@@ -8,6 +8,7 @@ const { execFileSync } = require('node:child_process');
 
 const prefix = '.reversaship-build-';
 const markerName = '.reversaship-owner.json';
+const scopes = new Set(['reversaship-nsis', 'reversaship-appimage']);
 const floor = 3500000000;
 const day = 24 * 60 * 60 * 1000;
 const normal = (filename, real) => path.relative(filename, real) === '';
@@ -32,12 +33,21 @@ async function removeOwned(output, name, isOwner) {
   const info = await fs.lstat(marker);
   if (!info.isFile() || info.nlink !== 1 || info.size > 1024) return false;
   const m = JSON.parse(await fs.readFile(marker, 'utf8'));
-  if (m.schema !== 1 || m.scope !== 'reversaship-nsis' || m.name !== name ||
+  if (m.schema !== 1 || !scopes.has(m.scope) || m.name !== name ||
       !Number.isSafeInteger(m.pid) || m.pid < 1 || !Number.isSafeInteger(m.at) || !isOwner(m)) return false;
   async function tree(dir) {
     for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
-      if (entry.isSymbolicLink() || !entry.isFile() && !entry.isDirectory()) return false;
       const child = path.join(dir, entry.name);
+      if (entry.isSymbolicLink()) {
+        // AppImage uses local symlinks (including AppRun). Recycle only links within this build;
+        // rm unlinks them, and traversal below never follows them.
+        if (m.scope !== 'reversaship-appimage' || process.platform !== 'linux') return false;
+        const link = await fs.readlink(child);
+        const relative = path.relative(target, path.resolve(dir, link));
+        if (path.isAbsolute(link) || relative === '..' || relative.startsWith('..' + path.sep)) return false;
+        continue;
+      }
+      if (!entry.isFile() && !entry.isDirectory()) return false;
       if (entry.isDirectory()) {
         if (!normal(child, await fs.realpath(child)) || !await tree(child)) return false;
       } else if ((await fs.lstat(child)).nlink !== 1) return false;
@@ -67,13 +77,31 @@ async function sha(file) {
   return hash.digest('hex');
 }
 
-async function packageDesktop({ output, version, build, verify, provenance, checkFree, note = console.warn }) {
+function desktopTarget(version, platform = process.platform, arch = process.arch) {
   if (!/^\d+\.\d+\.\d+$/.test(version)) throw Error('Versão de pacote inválida.');
+  if (platform === 'win32') return {
+    filename: 'ReversaShip Setup ' + version + '.exe', unpacked: 'win-unpacked',
+    scope: 'reversaship-nsis', arch: 'x64', flags: ['--win', 'nsis', '--x64', '--publish', 'never'],
+  };
+  if (platform === 'linux' && ['x64','arm64'].includes(arch)) {
+    const filename = 'ReversaShip-' + version + '-linux-' + arch + '.AppImage';
+    return {
+      filename, unpacked: arch === 'x64' ? 'linux-unpacked' : 'linux-' + arch + '-unpacked',
+      scope:'reversaship-appimage', arch,
+      flags:['--linux', 'AppImage', '--' + arch, '--publish', 'never', '--config.appImage.artifactName=' + filename,
+        '--config.linux.icon=app/icon.png'],
+    };
+  }
+  throw Error('Empacote no Windows ou Linux x64/arm64.');
+}
+
+async function packageDesktop({ output, version, platform = 'win32', arch, build, verify, provenance, checkFree, note = console.warn }) {
+  const target = desktopTarget(version, platform, arch);
   await plainDir(output);
   await pruneStale(output, Date.now(), alive, note);
   const free = checkFree ? await checkFree(output) : await fs.statfs(output, { bigint: true }).then(s => Number(s.bavail * s.bsize));
   if (!Number.isFinite(free) || free < floor) throw Error('Espaço insuficiente: reserve 3,5 GB livres antes de empacotar. Nenhum build foi iniciado.');
-  const filename = 'ReversaShip Setup ' + version + '.exe';
+  const { filename } = target;
   const final = path.join(output, filename);
   for (const file of [final, final + '.blockmap', final + '.sha256', final + '.proveniencia.json']) {
     try { await fs.lstat(file); throw Error('Já existe um pacote desta versão. Ele não será sobrescrito.'); }
@@ -82,7 +110,7 @@ async function packageDesktop({ output, version, build, verify, provenance, chec
   const name = prefix + randomUUID();
   const temp = path.join(output, name);
   await fs.mkdir(temp);
-  const meta = { schema: 1, scope: 'reversaship-nsis', name, pid: process.pid, at: Date.now() };
+  const meta = { schema: 1, scope: target.scope, name, pid: process.pid, at: Date.now() };
   const marker = path.join(temp, markerName);
   await fs.writeFile(marker, JSON.stringify(meta), { flag: 'wx' });
   const created = [];
@@ -93,15 +121,16 @@ async function packageDesktop({ output, version, build, verify, provenance, chec
     finally { await handle.close(); }
   }
   try {
-    await build(temp);
+    await build(temp, target);
     const setup = path.join(temp, filename);
     const file = await fs.lstat(setup);
     if (!file.isFile() || file.nlink !== 1 || file.size < 1) throw Error('Instalador ausente ou inesperado.');
-    await verify({ setup, app: path.join(temp, 'win-unpacked', 'resources', 'app'), version });
+    await verify({ setup, app: path.join(temp, target.unpacked, 'resources', 'app'), version, temp, target });
     const hash = await sha(setup);
     const receipt = provenance ? await provenance({version, hash}) : null;
     await fs.copyFile(setup, final, constants.COPYFILE_EXCL);
     created.push(final);
+    if (platform === 'linux') await fs.chmod(final, 0o755);
     if (await sha(final) !== hash) throw Error('O instalador copiado não confere.');
     const blockmap = setup + '.blockmap';
     let block = await fs.lstat(blockmap).catch(e => { if(e.code === 'ENOENT') return null; throw e; });
@@ -135,27 +164,45 @@ function cleanGitCommit(root) {
 }
 
 async function main() {
-  if (process.platform !== 'win32') throw Error('Empacote este instalador no Windows.');
   const root = path.resolve(__dirname, '..'), output = path.join(root, 'release');
   const manifest = JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8'));
+  const platform = process.platform;
+  desktopTarget(manifest.version, platform);
   await plainDir(root);
   try { await fs.mkdir(output); } catch (err) { if (err.code !== 'EEXIST') throw err; }
   const run = (exe, args, options = {}) => execFileSync(exe, args, { cwd: root, windowsHide: true, stdio: 'inherit', ...options });
   const sourceCommit=cleanGitCommit(root);
   const built = await packageDesktop({
-    output, version: manifest.version,
+    output, version: manifest.version, platform,
     provenance: sourceCommit ? ({version,hash}) => {
       if (sourceCommit !== cleanGitCommit(root)) throw Error('O checkout mudou durante o build. Nenhum instalador foi selecionado para entrega.');
       return {version,commit:sourceCommit,sha256:hash};
     } : null,
-    build(temp) {
-      run('powershell.exe', ['-NoProfile', '-File', 'scripts/prepare-github.ps1']);
-      run(process.execPath, [require.resolve('electron-builder/cli.js'), '--win', 'nsis', '--x64', '--config.directories.output=' + temp], {
+    build(temp, target) {
+      if (platform === 'win32') run('powershell.exe', ['-NoProfile', '-File', 'scripts/prepare-github.ps1']);
+      run(process.execPath, [require.resolve('electron-builder/cli.js'), ...target.flags, '--config.directories.output=' + temp], {
         env: { ...process.env, ELECTRON_BUILDER_COMPRESSION_LEVEL: process.env.ELECTRON_BUILDER_COMPRESSION_LEVEL || '3' },
       });
     },
-    async verify({ setup, app, version }) {
-      run(process.execPath, [path.join(__dirname, 'verify-runtime.cjs'), app]);
+    async verify({ setup, app, version, temp, target }) {
+      const verifyRuntime = folder => run(process.execPath, [path.join(__dirname, 'verify-runtime.cjs'), folder], {
+        env: { ...process.env, REVERSASHIP_RUNTIME_PLATFORM: platform, REVERSASHIP_RUNTIME_ARCH:target.arch },
+      });
+      verifyRuntime(app);
+      if (platform === 'linux') {
+        const header = Buffer.alloc(11), fd = await fs.open(setup, 'r');
+        try { await fd.read(header, 0, header.length, 0); } finally { await fd.close(); }
+        if (header.subarray(0,4).toString('hex') !== '7f454c46' || header.subarray(8,11).toString('hex') !== '414902') {
+          throw Error('O pacote não é um AppImage tipo 2.');
+        }
+        run(setup, ['--appimage-extract'], { cwd:temp, stdio:'ignore', timeout:180000 });
+        const packedApp=path.join(temp,'squashfs-root','resources','app');
+        verifyRuntime(packedApp);
+        if (JSON.parse(await fs.readFile(path.join(packedApp,'package.json'),'utf8')).version !== version) {
+          throw Error('O conteúdo do AppImage diverge da versão esperada.');
+        }
+        return;
+      }
       const { getPath7za } = require('app-builder-lib/out/toolsets/7zip');
       const seven = await getPath7za();
       run(seven, ['t', '-bd', setup], { stdio: 'pipe', maxBuffer: 8 * 1024 * 1024 });
@@ -169,4 +216,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch(error => { console.error(error.message); process.exitCode = 1; });
-module.exports = { packageDesktop, pruneStale, floor };
+module.exports = { packageDesktop, pruneStale, floor, desktopTarget };

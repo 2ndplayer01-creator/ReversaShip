@@ -1,7 +1,25 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { driverFor, taskText } = require('../desktop/providers.cjs');
-const { newerVersion } = require('../desktop/codex-runtime.cjs');
+const { newerVersion, bundledCodexParts, codexBinary } = require('../desktop/codex-runtime.cjs');
+
+test('seleciona o pacote Codex oficial do sistema e da arquitetura',async()=>{
+  assert.deepEqual(bundledCodexParts('win32','x64'),{
+    packageName:'@openai/codex-win32-x64',target:'x86_64-pc-windows-msvc',executable:'codex.exe',
+  });
+  assert.deepEqual(bundledCodexParts('linux','arm64'),{
+    packageName:'@openai/codex-linux-arm64',target:'aarch64-unknown-linux-musl',executable:'codex',
+  });
+  assert.deepEqual(bundledCodexParts('linux','x64'),{
+    packageName:'@openai/codex-linux-x64',target:'x86_64-unknown-linux-musl',executable:'codex',
+  });
+  assert.throws(()=>bundledCodexParts('linux','ia32'),/indisponível/);
+  if (['win32','linux'].includes(process.platform) && ['x64','arm64'].includes(process.arch)) {
+    const { execFileSync } = require('node:child_process');
+    const binary=await codexBinary();
+    assert.match(execFileSync(binary,['--version'],{encoding:'utf8',windowsHide:true,timeout:6000}),/^codex-cli /);
+  }
+});
 const { TurnControl } = require('../desktop/turn-control.cjs');
 const { Sessions } = require('../desktop/sessions.cjs');
 const { resolveAssistant,saveAssistantModel } = require('../desktop/assistant-models.cjs');

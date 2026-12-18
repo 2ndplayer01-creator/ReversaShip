@@ -33,6 +33,6 @@
 
 🔴 LACUNA · [Q01 · Pastas de rede](../questions.md) permanece aberta por orientação do responsável. O teste de letra após resolução em desktop/projects.cjs:15–21 não comprova suporte a UNC ou unidade mapeada. Ambos seguem sem homologação.
 
-## Revisão 0.1.40
+## Pasta padrão do sistema · 0.2.1
 
-🟢 **R18** · Na primeira abertura, tentar usar ou criar a base padrão C:\Projetos, salvo configuração de outra base. Se falhar, oferecer escolha ou saída. Preservar a base já salva. (desktop/main.cjs:29–38,526–528 e desktop/project-base.cjs:5–46)
+🟢 **R18** · Na primeira abertura, tentar usar ou criar a base padrão do sistema (`C:\Projetos` no Windows, `$HOME/Projetos` no Linux), salvo configuração de outra base. Se falhar, oferecer escolha ou saída. Preservar a base já salva e validar o acesso de acordo com o sistema. (`desktop/main.cjs`, `desktop/project-base.cjs`, `test/project-base.test.cjs`)

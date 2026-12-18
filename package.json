@@ -1,7 +1,7 @@
 {
   "name": "reversaship",
-  "version": "0.2.0",
-  "description": "Interface Windows para trabalhar com o Reversa no PC e preparar entregas para produção",
+  "version": "0.2.1",
+  "description": "Interface desktop para trabalhar com o Reversa e preparar entregas",
   "productName": "ReversaShip",
   "private": true,
   "main": "desktop/main.cjs",
@@ -12,11 +12,13 @@
     "release:privada": "node scripts/release-private.cjs"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
     "@openai/codex": "0.177.4",
     "js-yaml": "4.3.3",
     "lucide": "1.89.0",
     "markdown-it": "15.0.3",
-    "reversa": "1.3.7"
+    "reversa": "1.3.7",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "electron": "45.6.2",

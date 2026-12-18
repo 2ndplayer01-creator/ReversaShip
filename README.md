@@ -1,29 +1,59 @@
 # ReversaShip
 
-**Crie um projeto do zero ou entenda um que já existe, faça a próxima mudança e acompanhe a entrega, tudo no mesmo app.**
+**Do “por onde eu começo?” ao projeto entregue.**
 
-O ReversaShip é um aplicativo para Windows construído sobre o [Reversa, de Sandeco Macedo](https://github.com/sandeco/reversa). O Reversa conduz os fluxos e o trabalho dos agentes. O ReversaShip reúne projetos, documentação, tarefas e publicação numa interface visual, sem precisar coordenar cada etapa pelo terminal.
+Crie um projeto do zero ou abra um que já existe. Documente o código, acompanhe os agentes na **Casa de Máquinas** e prepare a próxima entrega sem coordenar tudo pelo terminal.
 
-## Por que usar
+[**⬇️ Baixar para Windows ou Linux**](https://github.com/2ndplayer01-creator/ReversaShip/releases/latest) · [**Rodar pelo código**](#rodar-pelo-código) · [**Conectar uma IA por MCP**](#conectar-uma-ia-por-mcp)
 
-- **Entre num projeto sem começar no escuro.** Documente a base que já existe, navegue por assunto ou por pasta e consulte diagramas e referências ao código sem perder o contexto.
-- **Veja o que a IA tá fazendo.** Escolha um fluxo, como corrigir um bug ou criar uma função, e acompanhe os agentes na Casa de Máquinas. As tarefas guardam decisões e resultados pra tu não perder o fio.
-- **Prepare a publicação antes de mexer no servidor.** Revise o que será enviado por SSH sem ativar a versão. Quando o projeto tiver uma receita e um executor compatíveis, aplique a atualização e confira a versão que ficou rodando. A [produção local com túnel](producao-local-publica.md) é experimental e vem desligada.
+## Comece do teu jeito
 
-## Instalar ou atualizar no Windows
+| Você quer… | Como começar |
+| --- | --- |
+| **Instalar no Windows x64** | Na [página da versão](https://github.com/2ndplayer01-creator/ReversaShip/releases/latest), baixe e abra o **ReversaShip Setup (.exe)**. Ele também atualiza uma instalação anterior, sem precisar desinstalar. |
+| **Rodar no Linux x64** | Baixe o **AppImage** na mesma página, dê permissão de execução e abra o arquivo. |
+| **Usar sem instalador** | Clone o repositório e rode o [mesmo código nos dois sistemas](#rodar-pelo-código). |
 
-Em [Releases](https://github.com/2ndplayer01-creator/ReversaShip/releases/latest), baixe e abra o instalador **ReversaShip Setup** para Windows x64. É o mesmo arquivo pra instalar do zero ou atualizar uma versão anterior do mesmo usuário, sem desinstalar e sem perder projetos, contas ou sessões. Se o ReversaShip estiver aberto, encerre pelo ícone perto do relógio quando não houver tarefa em andamento e clique em **Tentar novamente**.
+Na primeira abertura, o padrão de projetos é `C:\Projetos` no Windows e `~/Projetos` no Linux. Se tu já escolheu outra pasta, ela é preservada. Os checksums SHA-256 ficam junto dos arquivos. O instalador do Windows não tem assinatura digital.
 
-O instalador não tem assinatura digital. Confira a origem e o SHA-256 na [página da versão](https://github.com/2ndplayer01-creator/ReversaShip/releases/latest). Quando disponível, o relatório do VirusTotal fica junto do arquivo que foi analisado.
+No Linux, se preferir abrir pelo terminal:
 
-## Comece pela calculadora
+```bash
+chmod +x ReversaShip-0.2.1-linux-x64.AppImage
+./ReversaShip-0.2.1-linux-x64.AppImage
+```
 
-Abra **Ajuda → Tutorial** pra ver um projeto passar pela documentação, pela correção de um bug e pela criação de uma função. A demonstração usa dados fictícios e não conecta contas nem publica nada. Quando quiser usar teus próprios arquivos, vá em **Iniciar projeto**. Pra rodar um fluxo com IA, vincule tua conta em **Contas conectadas**.
+## O que dá pra fazer
 
-**Se tu já abriu um projeto e pensou “por onde eu começo?”, deixa uma ⭐ no GitHub.** É o jeito mais simples de apoiar o ReversaShip e ajudar mais gente a descobrir o projeto.
+- **Entender uma base existente.** Gere documentação, navegue por assunto ou pasta e consulte diagramas sem perder o fio.
+- **Ver o trabalho dos agentes.** Escolha um fluxo, como corrigir um bug ou criar uma função, e acompanhe as etapas e decisões pela Casa de Máquinas.
+- **Preparar a entrega.** Revise o que será enviado por SSH antes de ativar uma versão. A [produção local com túnel](producao-local-publica.md) é uma função separada, experimental e desligada por padrão.
 
-## Como testar no Windows
+**Primeira vez?** Abra **Ajuda → Tutorial**. A calculadora de exemplo mostra documentação, correção de bug e criação de função sem usar teus projetos ou conectar contas. Quando quiser trabalhar com arquivos reais, vá em **Iniciar projeto** e conecte tua conta de IA em **Contas conectadas**.
 
-Pra trabalhar no código, rode `npm ci` e depois `npm test`. Esse comando roda a suíte completa, incluindo o app no Electron e o tutorial.
+## Conectar uma IA por MCP
 
-[Licença MIT](LICENSE) · [Créditos e licenças de terceiros](CREDITOS.md) · [Guia de testes](test/MEDALLION.md) · [Empacotamento](manutencao.md) · [Documentação técnica](_reversa_sdd/README.md)
+Um cliente MCP local compatível pode descobrir rotas, encaminhar pedidos e acompanhar o estado das tarefas no projeto que tu autorizou. **Documentar projeto** pode iniciar após confirmação no ReversaShip. Revisão, correção e nova função abrem só a preparação, sem pôr o executor pra rodar. O Reversa continua conduzindo os agentes internos. A conexão vem desligada e não expõe arquivos, comandos de terminal nem publicação.
+
+[**Veja como conectar o Codex e outros clientes locais →**](mcp-local.md)
+
+## Rodar pelo código
+
+Com Git e Node.js 24 instalados:
+
+```bash
+git clone https://github.com/2ndplayer01-creator/ReversaShip.git
+cd ReversaShip
+npm ci
+npm start
+```
+
+A mesma base de código usa `npm run dist` nos dois sistemas. Na 0.2.1, a release inclui o instalador NSIS x64 (`.exe`) e o AppImage Linux x64 (`.AppImage`). Consulte o [guia de empacotamento](manutencao.md) para requisitos. Para rodar a suíte completa no Windows, use `npm test`.
+
+## Créditos e comunidade
+
+O ReversaShip é a interface desktop construída sobre o [Reversa, de Sandeco Macedo](https://github.com/sandeco/reversa). O Reversa conduz os fluxos e o trabalho dos agentes; o ReversaShip organiza essa operação na interface.
+
+Testou? [Conta onde travou ou o que funcionou](https://github.com/2ndplayer01-creator/ReversaShip/discussions). Se o projeto te ajudou, uma ⭐ ajuda mais gente a descobrir.
+
+[Licença MIT](LICENSE) · [Créditos e licenças de terceiros](CREDITOS.md) · [Guia de testes](test/MEDALLION.md) · [Documentação técnica](_reversa_sdd/README.md)

@@ -5,7 +5,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs/promises');
 const path=require('node:path'), os=require('node:os');
 const { randomUUID }=require('node:crypto');
-const { packageDesktop, pruneStale, floor }=require('../scripts/build-desktop.cjs');
+const { packageDesktop, pruneStale, floor, desktopTarget }=require('../scripts/build-desktop.cjs');
 
 async function sandbox(t) {
   const output=await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(),'rs-pack-test-')));
@@ -85,4 +85,40 @@ test('comprovante e checksum fazem parte da mesma entrega e nada alheio e sobres
   }}),{code:'EEXIST'});
   assert.deepEqual(await fs.readdir(racing),[path.basename(receipt)]);
   assert.equal(await fs.readFile(receipt,'utf8'),'comprovante de outra entrega');
+});
+
+test('mesmo empacotador escolhe NSIS ou AppImage com nomes e arquiteturas distintos',async t=>{
+  const output=await sandbox(t);
+  assert.deepEqual(desktopTarget('0.1.41','win32','arm64').flags,['--win','nsis','--x64','--publish','never']);
+  assert.equal(desktopTarget('0.1.41','linux','arm64').unpacked,'linux-arm64-unpacked');
+  assert.throws(()=>desktopTarget('0.1.41','linux','ia32'),/Windows ou Linux/);
+  await packageDesktop({...options(output),build});
+  const linux='ReversaShip-0.1.41-linux-x64.AppImage';
+  const r=await packageDesktop({...options(output),platform:'linux',arch:'x64',async build(dir,target){
+    assert.equal(target.filename,linux);
+    assert.deepEqual(target.flags.slice(0,5),['--linux','AppImage','--x64','--publish','never']);
+    await fs.writeFile(path.join(dir,target.filename),'AppImage de teste');
+  },async verify({setup,app}){
+    assert.equal(path.basename(setup),linux);
+    assert.equal(path.relative(path.dirname(setup),app),path.join('linux-unpacked','resources','app'));
+  }});
+  assert.equal(path.basename(r.file),linux);
+  assert.equal((await fs.readFile(r.file+'.sha256','utf8')).trim(),r.hash);
+  if(process.platform==='linux') assert.equal((await fs.stat(r.file)).mode & 0o777,0o755);
+  assert.deepEqual((await fs.readdir(output)).sort(),[filename,filename+'.blockmap',filename+'.sha256',linux,linux+'.sha256'].sort());
+});
+
+test('limpeza de AppImage não segue links e preserva preparo com link externo', {skip:process.platform!=='linux'},async t=>{
+  const output=await sandbox(t), inside = '.reversaship-build-'+randomUUID(), outside = '.reversaship-build-'+randomUUID();
+  const now=Date.now();
+  for(const name of [inside,outside]){
+    const dir=path.join(output,name); await fs.mkdir(dir);
+    await fs.writeFile(path.join(dir,'real'),'protegido');
+    await fs.writeFile(path.join(dir,'.reversaship-owner.json'),JSON.stringify({schema:1,scope:'reversaship-appimage',name,pid:101,at:now-2*86400000}));
+    await fs.symlink(name===inside?'real':'../exterior',path.join(dir,'link'));
+  }
+  await fs.writeFile(path.join(output,'exterior'),'manter');
+  await pruneStale(output,now,()=>false,()=>{});
+  assert.deepEqual((await fs.readdir(output)).sort(),[outside,'exterior'].sort());
+  assert.equal(await fs.readFile(path.join(output,'exterior'),'utf8'),'manter');
 });

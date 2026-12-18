@@ -1,10 +1,16 @@
-# Documentação do ReversaShip para Windows
+# Documentação do ReversaShip
 
-**Versão 0.2.0.** Comece pelas [notas desta entrega](adendo-0.2.0.md). Veja também as [notas da 0.1.45](adendo-0.1.45.md). Consulte a [0.1.43](adendo-0.1.43.md) para a primeira revisão da aba Documentação. Consulte a [0.1.42](adendo-0.1.42.md) para as mudanças do tutorial. O texto abaixo conserva a extração histórica da **0.1.36**.
+**Versão 0.2.1.** Comece pelas [notas desta entrega](adendo-0.2.1.md) ou pelo [guia de MCP local](../mcp-local.md). Veja as [notas da 0.2.0](adendo-0.2.0.md). Veja também as [notas da 0.1.45](adendo-0.1.45.md). Consulte a [0.1.43](adendo-0.1.43.md) para a primeira revisão da aba Documentação. Consulte a [0.1.42](adendo-0.1.42.md) para as mudanças do tutorial. O texto abaixo conserva a extração histórica da **0.1.36**.
 
-O **ReversaShip** é a interface Windows que reúne projetos, conversas de trabalho, tarefas e documentos. O **Reversa**, criado por **Sandeco Macedo**, é o motor que define os fluxos, especialistas e arquivos de retomada. O manifesto desta cópia declara Reversa 1.3.7. A interface apresenta as escolhas, acompanha a execução e intermedeia operações locais e integrações.
+O **ReversaShip** é a interface desktop para Windows e Linux que reúne projetos, conversas de trabalho, tarefas e documentos. O **Reversa**, criado por **Sandeco Macedo**, é o motor que define os fluxos, especialistas e arquivos de retomada. O manifesto desta cópia declara Reversa 1.3.7. A interface apresenta as escolhas, acompanha a execução e intermedeia operações locais e integrações.
 
 **Escopo da versão** · Referência funcional e técnica em português do Brasil. A extração local combina leitura da fonte, quatro testes sintéticos de árvore e filtros e cinco verificações em memória. Em [Q02](questions.md), o responsável relatou que o Codex funcionou no Windows com uma conta já conectada, da consulta ao catálogo até a geração dos documentos. O relato não cobre novo login. Não foi apresentada homologação formal das integrações. Exemplos e simulações embutidos não comprovam execução. [Evidências e limites](confidence-report.md).
+
+## Windows e Linux na 0.2.1
+
+A mesma base de código e o mesmo comando, `npm run dist`, geram um pacote nativo em cada sistema. A 0.2.1 inclui o instalador NSIS x64 (`.exe`) para Windows e o AppImage x64 (`.AppImage`) para Linux. A validação no Linux x64 cobriu 26 testes focados, a geração e a extração do AppImage e a verificação do SHA-256.
+
+Veja o [guia de empacotamento](../manutencao.md). O [requisito R18](projetos/requirements.md) descreve as pastas padrão na primeira abertura e a preservação da escolha salva.
 
 ## As quatro abas de um projeto
 

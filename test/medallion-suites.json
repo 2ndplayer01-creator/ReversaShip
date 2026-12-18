@@ -23,6 +23,7 @@
     "github-first.test.cjs",
     "github-releases-ui.test.cjs",
     "local-production.test.cjs",
+    "mcp.test.cjs",
     "native-interactions.test.cjs",
     "progress.test.cjs",
     "project-base.test.cjs",

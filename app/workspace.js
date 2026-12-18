@@ -286,7 +286,8 @@ function save(){
  }
  window.openai?.setWidgetState?.({modelContent:{tela:({'Modelo':'Casa de máquinas','Modelos':'Casa de máquinas','Projeto':'Trabalho','Sessão':'Trabalho','Conexões':'Contas conectadas'})[s.page]||s.page,projeto:active().name},privateContent:structuredClone(s)}).catch(()=>{});
 }
-function show(page){if(s.page==='Criar'&&page!=='Criar')delete s.pendingCreation;
+function show(page){if(mcpDraftContext&&(page!=='Projeto'||active()!==mcpDraftContext.project))mcpDraftContext=null;
+ if(s.page==='Criar'&&page!=='Criar')delete s.pendingCreation;
  if(Object.hasOwn(projectEntryLinks,page)&&!Object.hasOwn(projectEntryLinks,s.page))s.launchReturn=s.page;
  if(s.page==='Conexões'&&page!=='Conexões'&&s.roomReturn){
   const p=s.projects[s.roomReturn.project];
@@ -915,6 +916,7 @@ function setRouteWarning(node,path){
  if(path==='quick')node.replaceChildren(h('strong','Quando o Expresso se aplica. '),specialistRoutes.quick.warning);
  else node.replaceChildren(...expressNotice().childNodes);
 }
+let mcpDraftContext=null;
 function routeGuide(initial='docs',parent=content,available=null,queue=false){
  if(!available){const viewer=flowPreview(parent,initial);const p=active(),mode=flowKinds.indexOf(initial),run=p.specialRun;
   const selection=run?.kind===initial?{...run.preferences,path:run.path,mode:run.mode}:p.questionRun?.kind===initial?p.questionRun:p.flowRequests?.[mode];
@@ -927,6 +929,7 @@ function routeGuide(initial='docs',parent=content,available=null,queue=false){
  const controls=h('div',undefined,'flow-picker'),tabs=h('div',undefined,home?'project-actions':'flow-tabs');
  tabs.setAttribute('role','group');tabs.setAttribute('aria-label',available?'Escolher fluxo':'Consultar um fluxo');
  const config=h('div',undefined,'flow-settings'),description=h('p',undefined,'rr-minor'),notice=h('p',undefined,'rr-minor'),action=h('div');
+ const mcpContext=h('div',undefined,'request-editor');mcpContext.hidden=true;
  const eligibility=expressNotice();eligibility.id='rr-express-'+slot;
  if(home)projectActions(tabs,p,key=>{
   if(key==='extra'){guide.more=true;guide.family=null;guide.picked=false;show('Projeto');return}
@@ -937,7 +940,7 @@ function routeGuide(initial='docs',parent=content,available=null,queue=false){
   const b=btn(tabs,flowNames[key],()=>{kind=key;guide.kind=key;normalizeQueueChoice(key);guide.picked=true;guide.step=null;refresh();save()},'rr-choice');
   b.dataset.kind=key;
  }
- controls.append(tabs,config,eligibility,description);
+ controls.append(tabs,config,mcpContext,eligibility,description);
  parent.append(controls,notice,action);
  if(home)preview=flowPreview(parent,guide.picked?kind:flowOrder[0]);
  function menu(label,entries,current,onChange,rebuild=false){
@@ -995,6 +998,14 @@ function routeGuide(initial='docs',parent=content,available=null,queue=false){
   })||p.pending===mode&&selectedPath(p,mode)===path);
   const existing=busy&&(waiting||sameWork);
   config.hidden=picking;
+  if(home&&mcpDraftContext&&(mcpDraftContext.project!==p||picking||mcpDraftContext.kind!==kind||path!=='standard'))mcpDraftContext=null;
+  const handoff=home&&!picking&&mcpDraftContext;
+  mcpContext.replaceChildren();mcpContext.hidden=!(handoff?.kind===kind&&path==='standard');
+  if(!mcpContext.hidden){
+   const label=h('label',undefined,'rr-label'), box=h('textarea');
+   label.append(h('span','Contexto do pedido MCP'),box);box.readOnly=true;box.rows=4;box.value=handoff.text;
+   mcpContext.append(label,h('p','Use este contexto se fizer sentido. Ele não é enviado ao Reversa.','rr-minor'));
+  }
   setRouteWarning(eligibility,path);
   eligibility.hidden=config.hidden||!(path==='quick'||kind==='bug'&&!special&&alt);
   if(kind==='bug'&&!special||path==='quick'){
@@ -5170,12 +5181,12 @@ function sendSessionAnswer(p,expected,answer){
   if(run.current===step&&run.sequence===sequence)run.idle=idle;
  },accepted);
 }
-function dispatchObservedLaunch(p,run){
+function dispatchObservedLaunch(p,run,onLaunch){
  if(p.journey!==run||!run.launch||run.launch.sending)return;
  const launch=run.launch;launch.sending=true;delete run.deliveryError;
- sendToSession(p,launch.action,launch.payload,()=>{launch.sending=false;launch.retry=true},()=>{delete run.launch});
+ sendToSession(p,launch.action,launch.payload,()=>{launch.sending=false;launch.retry=true;onLaunch?.()},()=>{delete run.launch;onLaunch?.(run.token)});
 }
-function startJourney(p,kind,path,opts={},record){
+function startJourney(p,kind,path,opts={},record,onLaunch){
  if(!workAvailable(p))return;
  if(desktop){
   if(!p.path){editProduction(p);return}
@@ -5236,7 +5247,7 @@ function startJourney(p,kind,path,opts={},record){
    run.launch={action:record&&(record.externalId||recordPriorStart)?'resume':'start',payload:{options:structuredClone(opts),previousSession:record?.savedSession,externalTask:record?.externalId,
     entry:entryForSession(kind,path,opts,record),lastObserved:run.resumeFrom,checkpoint:record?.checkpoint||null,questionMode:projectAnswerMode(p),
     models:{project:structuredClone(run.modelSettings)}}};
-   dispatchObservedLaunch(p,run);
+   dispatchObservedLaunch(p,run,onLaunch);
   }else updateJourney(p);
   show('Sessão');scheduleEngines();
  }
@@ -5329,9 +5340,44 @@ async function bindProject(p,{registered=false,force=false}={}){
  desktopOpening.set(key,ready);
  try{await ready}finally{desktopOpening.delete(key)}
 }
+async function acceptMcpRoute(message){
+ const receipt=(session,claim,draft)=>desktop['mcp-route-receipt']({id:message.id,project:message.project,session,claim,draft}).catch(()=>{});
+ const p=s.projects[message.project],route=message.route;
+ const draft=route?.action==='draft';
+ const available=()=>p?.path&&p===s.projects[message.project]&&p===active()&&!workBusy(p)&&!p.preparing;
+ if(!available()||(!draft&&!p.engine.defaultModel))return receipt();
+ try{
+  if(!draft&&!projectSessions.has(message.project))await bindProject(p);
+  if(!await receipt(undefined,true))return;
+  if(!available())return receipt();
+  if(draft){
+   const allowed={revisar_documentacao:['docs','reviewer'],corrigir:['bug','standard'],criar_funcao:['feature','standard']};
+   const target=allowed[route.fluxo];
+   if(!target||target[0]!==route.kind||target[1]!==route.path)return receipt();
+   const [kind,path]=target, menu=p.workChooser??={};
+   Object.assign(menu,{kind,picked:true,more:false,family:null,step:null});
+   const choices=menu.choices??={};
+   choices[kind]={...choices[kind],path,mode:'guided',route:'completo',control:'gated',defaults:false};
+   if(['bug','feature'].includes(kind)&&typeof route.contexto==='string'&&route.contexto.length<=600)
+    mcpDraftContext={project:p,kind,text:route.contexto};
+   else mcpDraftContext=null;
+   show('Projeto');
+   return receipt(undefined,false,true);
+  }
+  if(!projectSessions.has(message.project)||!p.engine.defaultModel||
+     (route&&(route.action!=='start'||route.kind!=='docs'||route.path!=='standard')))return receipt();
+  const options={mode:'guided'},depth=route?.options?.depth,layout=route?.options?.layout;
+  if(depthNames.includes(depth))options.depth=depth;
+  if(specLayouts.slice(0,-1).includes(layout))options.layout=layout;
+  startJourney(p,'docs','standard',options,undefined,receipt);
+ }catch{return receipt()}
+}
 async function bootDesktop(){
  desktop.onEvent(message=>{
-  if(message.kind==='login-pending'){
+  if(message.kind==='mcp-documentation'){
+   if(startingDesktop)void desktop['mcp-route-receipt']({id:message.id,project:message.project}).catch(()=>{});
+   else void acceptMcpRoute(message);
+  }else if(message.kind==='login-pending'){
    for(const p of Object.values(s.projects)){
     if(window.reversaAccountSession.waiting(p.journey?.hold,message.account))refreshObserved(p);
    }

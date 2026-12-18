@@ -27,6 +27,11 @@ const {LocalAccess} = require('./local-access.cjs');
 const { rememberKey } = require('./ssh-agent.cjs');
 
 const { projectBase } = require('./project-base.cjs');
+const { mcpConfiguration, startMcp } = require('./mcp-server.cjs');
+const { createMcpDesktop } = require('./mcp-desktop.cjs');
+let mcpServer, mcpConfig, mcpConfigError;
+try { mcpConfig = mcpConfiguration(process.env); }
+catch (error) { mcpConfigError = error; }
 let rootFolder;
 
 async function chooseProjectBase(unavailable) {
@@ -171,6 +176,49 @@ async function openLocalSite(folder, entry = 'index.html') {
 
 function authSignals() {
   return { message() {}, stage() {}, ask() { throw Error('Finalize o login antes de iniciar uma tarefa.'); } };
+}
+
+function setupMcp() {
+  if (mcpConfigError) {
+    dialog.showErrorBox('MCP do ReversaShip desligado', mcpConfigError.message);
+    return;
+  }
+  if (!mcpConfig) return;
+  const bridge = createMcpDesktop({
+    notify,
+    eligible: project => !!window && !window.isDestroyed() && !window.webContents.isLoading() &&
+      store.data.view?.id === project.key && !sessions.running.has(sessions.reservedFolder(project)),
+    confirm: async (project, signal, route) => {
+      openMain();
+      const draft=route?.action==='draft';
+      const options=[route?.options?.depth,route?.options?.layout].filter(Boolean).join(' · ');
+      const {response} = await dialog.showMessageBox(window, {
+        type:'question',title:'Pedido local via MCP',
+        message:draft ? 'Abrir preparação: '+route.nome+'?' : 'Iniciar Documentar projeto?',
+        detail:project.name + '\n' + project.folder + (options ? '\n'+options : '') +
+          (draft ? '\n\nNenhum executor será iniciado. Você pode conferir o fluxo antes de enviar.' +
+            (route.contexto ? '\nO contexto recebido fica somente na preparação.' : '') :
+            '\n\nO ReversaShip usará o modelo configurado para o projeto. As próximas decisões ficam no aplicativo.'),
+        buttons:[draft?'Abrir preparação':'Iniciar documentação','Cancelar'],defaultId:1,cancelId:1,noLink:true,signal
+      });
+      return response === 0;
+    }
+  });
+  handle('mcp-route-receipt', receipt => bridge.receipt(receipt));
+  void startMcp(mcpConfig,{
+    projects:() => Object.values(store.data.projects),
+    dispatch:bridge.dispatch,
+    requestDocumentation:bridge.requestDocumentation,
+    jobs:() => Object.values(store.data.sessions),
+    job:id => store.data.sessions[id]
+  }).then(server => {
+    if (exiting) void server.stop();
+    else mcpServer = server;
+  }).catch(error => {
+    if (!exiting) dialog.showErrorBox('MCP do ReversaShip desligado', error.code === 'EADDRINUSE'
+      ? 'A porta local está em uso. Escolha outra porta ou encerre o outro serviço.'
+      : 'Não foi possível abrir o MCP local. Confira a pasta e a configuração.');
+  });
 }
 
 function registerHandlers() {
@@ -532,6 +580,7 @@ else {
     sessions = service;
     registerHandlers();
     openMain();
+    setupMcp();
     const icon = nativeImage.createFromPath(iconPath);
     if (!icon.isEmpty()) {
       tray = new Tray(icon.resize({ width: 16, height: 16 }));
@@ -552,5 +601,5 @@ else {
   }).catch(error => { dialog.showErrorBox('ReversaShip', error.message);app.quit(); });
   app.on('activate', openMain);
   app.on('window-all-closed', () => { if (!tray) app.quit(); });
-  app.on('before-quit', () => { exiting = true;sessions?.close();shutdownProcesses(); });
+  app.on('before-quit', () => { exiting = true;void mcpServer?.stop();sessions?.close();shutdownProcesses(); });
 }

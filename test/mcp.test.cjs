@@ -1,0 +1,262 @@
+'use strict';
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const http = require('node:http');
+const os = require('node:os');
+const path = require('node:path');
+const { randomBytes, randomUUID } = require('node:crypto');
+const { Client } = require('@modelcontextprotocol/sdk/client/index.js');
+const { StreamableHTTPClientTransport } = require('@modelcontextprotocol/sdk/client/streamableHttp.js');
+const { mcpConfiguration, startMcp, documentationStatus } = require('../desktop/mcp-server.cjs');
+const { createMcpDesktop } = require('../desktop/mcp-desktop.cjs');
+
+test('MCP is disabled by default and bearer token is removed from child environment', () => {
+  const token=randomBytes(32).toString('base64url');
+  for (const env of [{REVERSASHIP_MCP_TOKEN:token},{REVERSASHIP_MCP:'0',REVERSASHIP_MCP_TOKEN:token}]) {
+    assert.equal(mcpConfiguration(env),null);
+    assert.equal(env.REVERSASHIP_MCP_TOKEN,undefined);
+  }
+  const env={REVERSASHIP_MCP:'1',REVERSASHIP_MCP_TOKEN:token,REVERSASHIP_MCP_PROJECT:os.tmpdir()};
+  assert.deepEqual(mcpConfiguration(env),{token,port:38760,project:os.tmpdir()});
+  assert.equal(env.REVERSASHIP_MCP_TOKEN,undefined);
+  assert.throws(()=>mcpConfiguration({REVERSASHIP_MCP:'1',REVERSASHIP_MCP_TOKEN:'test',REVERSASHIP_MCP_PROJECT:'.'}),/MCP/);
+});
+
+test('local protocol authenticates, limits scope and asks in app before starting documentation', async t => {
+  const root=await fs.mkdtemp(path.join(os.tmpdir(),'rs-mcp-'));
+  t.after(()=>fs.rm(root,{recursive:true,force:true}));
+  const folder=path.join(root,'calculadora'), otherFolder=path.join(root,'privado');
+  await fs.mkdir(folder);
+  await fs.mkdir(otherFolder);
+  await fs.writeFile(path.join(folder,'index.js'),'module.exports = (a, b) => a + b;');
+  const calculator={key:'private-folder-key',name:'Calculadora',folder};
+  const other={key:'never-expose',name:'Projeto privado',folder:otherFolder};
+  const projects=[calculator,other], jobs=new Map();
+  const token=randomBytes(32).toString('base64url');
+  const session=randomUUID();
+  let approved=false, executions=0, prompts=0, drafts=0;
+  const scopedExisting={project:calculator.key,task:'private-native-name',skill:'reversa-forward',events:[
+    {type:'busy',scope:'session',seq:1,title:'never-expose-title'},
+    {type:'message',phase:'commentary',seq:2,text:'never-expose-transcript'},
+    {type:'question',seq:3,id:'protected-token',detail:'never-expose-question'}
+  ]};
+  const otherExisting={project:other.key,task:'other-task',skill:'reversa',events:[{type:'busy'}]};
+  const unsupported={project:calculator.key,task:'custom',skill:'reversa-custom',events:[{type:'busy'}]};
+  const seenRoutes=[];
+  const bridge=createMcpDesktop({
+    eligible:p=>p===calculator,
+    confirm:async p=>{assert.equal(p,calculator);prompts++;return approved;},
+    notify:({id,project,kind,route})=>{
+      assert.equal(kind,'mcp-documentation');
+      assert.equal(bridge.receipt({id,project:other.key,session}),false);
+      assert.equal(bridge.receipt({id,project,claim:true}),true);
+      assert.equal(bridge.receipt({id,project,claim:true}),false);
+      if(route)seenRoutes.push(route);
+      if(route?.action==='draft'){
+        drafts++;
+        assert.equal(bridge.receipt({id,project,draft:true}),true);
+        return;
+      }
+      executions++;
+      jobs.set(session,{project,task:'documentar',skill:'reversa',running:true,events:[{type:'busy'}]});
+      assert.equal(bridge.receipt({id,project,session}),true);
+    },
+  });
+  const server=await startMcp({port:0,token,project:folder},{
+    projects:()=>projects,dispatch:bridge.dispatch,requestDocumentation:bridge.requestDocumentation,job:id=>jobs.get(id),
+    jobs:()=>[scopedExisting,otherExisting,unsupported,...jobs.values()]
+  });
+  t.after(()=>server.stop());
+  const endpoint=new URL('http://127.0.0.1:'+server.port+'/mcp');
+  const headers={Authorization:'Bearer '+token,'Content-Type':'application/json',Accept:'application/json, text/event-stream'};
+  const raw=(supplied=headers, body='{}')=>new Promise((resolve,reject)=>{
+    const req=http.request(endpoint,{method:'POST',headers:supplied},res=>{res.resume();resolve(res.statusCode);});
+    req.on('error',reject);req.end(body);
+  });
+  assert.equal(await raw({'Content-Type':'application/json'}),401);
+  assert.equal(await raw({...headers,Authorization:'Bearer wrong'}),401);
+  assert.equal(await raw({...headers,Origin:'https://other.example'}),403);
+  assert.equal(await raw({...headers,Host:'other.example'}),403);
+  assert.equal(await raw({...headers,'Content-Length':17000}),413);
+  assert.equal(await raw({...headers,'Transfer-Encoding':'chunked'},'['+' '.repeat(17000)+']'),413);
+  const client=new Client({name:'reversaship-test',version:'1'});
+  t.after(()=>client.close());
+  await client.connect(new StreamableHTTPClientTransport(endpoint,{requestInit:{headers:{Authorization:headers.Authorization}}}));
+  const {tools}=await client.listTools();
+  assert.deepEqual(tools.map(x=>x.name).sort(),['reversaship_documentar','reversaship_encaminhar','reversaship_fluxos','reversaship_projeto','reversaship_status','reversaship_tarefa','reversaship_tarefas']);
+  const call=(name,args)=>client.callTool({name,arguments:args});
+  assert.deepEqual((await call('reversaship_projeto',{})).structuredContent,{projeto:'Calculadora'});
+  assert.equal((await call('reversaship_documentar',{project:otherFolder,prompt:'unexpected'})).isError,true);
+  assert.equal(prompts,0);
+  assert.equal((await call('reversaship_documentar',{})).isError,true);
+  assert.equal(prompts,1);
+  assert.equal(executions,0);
+  approved=true;
+  const discovered=(await call('reversaship_fluxos',{})).structuredContent.fluxos;
+  assert.deepEqual(discovered.map(route=>route.fluxo), ['documentar','revisar_documentacao','corrigir','criar_funcao']);
+  assert.equal(discovered.find(route=>route.fluxo==='corrigir').operacao,'abrir_rascunho_no_app');
+  assert.equal((await call('reversaship_encaminhar',{fluxo:'deploy'})).isError,true);
+  assert.equal((await call('reversaship_encaminhar',{fluxo:'corrigir',profundidade:'essencial'})).isError,true);
+  assert.equal((await call('reversaship_encaminhar',{fluxo:'documentar',prompt:'texto não admitido'})).isError,true);
+  assert.equal(prompts,1);
+  assert.equal((await call('reversaship_encaminhar',{fluxo:'documentar',contexto:'Não encaminhar ao executor'})).isError,true);
+  assert.equal((await call('reversaship_encaminhar',{fluxo:'criar_funcao',contexto:'x'.repeat(601)})).isError,true);
+  const draft=(await call('reversaship_encaminhar',{fluxo:'corrigir',contexto:'Soma de 2 e 3 mostra 6.'})).structuredContent;
+  assert.equal(draft.status,'rascunho_aberto');
+  assert.equal(drafts,1);
+  assert.equal(executions,0);
+  assert.equal(seenRoutes[0].kind,'bug');
+  assert.equal(seenRoutes[0].contexto,'Soma de 2 e 3 mostra 6.');
+  assert.doesNotMatch(JSON.stringify(draft),/mostra 6/);
+  const existing=(await call('reversaship_tarefas',{})).structuredContent;
+  assert.equal(existing.proximo_inicio,null);
+  assert.equal(existing.tarefas.length,1);
+  const task=(await call('reversaship_tarefa',{id:existing.tarefas[0].id})).structuredContent;
+  assert.deepEqual(task,{
+    id:existing.tarefas[0].id,fluxo:'funcionalidade',status:'aguarda_resposta_no_app',pendencia:'resposta_no_app',
+    historico:[{evento:'turno_iniciado',ordem:1},{evento:'decisao_solicitada',ordem:3}]
+  });
+  assert.doesNotMatch(JSON.stringify(task),/never-expose|protected-token|private-native-name/);
+  const started=(await call('reversaship_encaminhar',{fluxo:'documentar',profundidade:'completa',organizacao:'partes'})).structuredContent;
+  assert.deepEqual(seenRoutes[1].options,{mode:'guided',depth:'Completa',layout:'Parte do sistema'});
+  assert.equal(executions,1);
+  assert.equal(started.status,'iniciado_no_app');
+  assert.equal((await call('reversaship_status',{id:started.id})).structuredContent.status,'em_andamento');
+  jobs.get(session).events.push({type:'question',id:'private-question',detail:'Nunca expor'});
+  assert.deepEqual((await call('reversaship_status',{id:started.id})).structuredContent,{id:started.id,status:'aguarda_resposta_no_app'});
+  jobs.get(session).events.push({type:'question_closed',id:'private-question'},
+    {type:'completed',scope:'work',documented:true,documents:{'internal.md':'Never expose'}});
+  assert.equal((await call('reversaship_status',{id:started.id})).structuredContent.status,'documentado');
+  assert.equal((await call('reversaship_status',{id:session})).isError,true);
+  projects.shift();
+  assert.equal((await call('reversaship_projeto',{})).isError,true);
+  assert.equal((await call('reversaship_status',{id:started.id})).isError,true);
+  assert.equal((await call('reversaship_tarefa',{id:task.id})).isError,true);
+});
+
+test('closed consent or lost client approval cannot start the local workflow', async () => {
+  const project={key:'calc'};
+  const controller=new AbortController();
+  let notifications=0;
+  const bridge=createMcpDesktop({
+    eligible:()=>true,confirm:async()=>{controller.abort();return true;},notify:()=>notifications++
+  });
+  const result=await bridge.requestDocumentation(project,controller.signal,async()=>!controller.signal.aborted);
+  assert.deepEqual(result,{status:'canceled'});
+  assert.equal(notifications,0);
+  assert.equal(documentationStatus({running:true,awaitingApproval:true,events:[]}),'aguarda_aprovacao_no_app');
+  assert.equal(documentationStatus({running:false,events:[{type:'completed',scope:'work',documented:false}]}),'sem_resultado_confirmado');
+});
+
+test('Windows app launches the normal documentation session only after MCP consent', {
+  timeout:35000,skip:process.platform !== 'win32'
+}, async t => {
+  const {_electron}=require('playwright-core');
+  const temp=await fs.mkdtemp(path.join(os.tmpdir(),'rs-mcp-desktop-'));
+  const projects=path.join(temp,'projetos'), folder=path.join(projects,'CalculadoraMcp');
+  const data=path.join(temp,'profile');
+  await fs.mkdir(folder,{recursive:true});
+  await fs.mkdir(data);
+  await fs.writeFile(path.join(folder,'package.json'),'{"name":"calculadora-mcp"}');
+  await fs.writeFile(path.join(folder,'index.js'),'module.exports = (a,b) => a+b;');
+  const key='local/CalculadoraMcp';
+  await fs.writeFile(path.join(data,'workspace.json'),JSON.stringify({
+    projects:{[key]:{key,name:'CalculadoraMcp',folder,githubAsked:true}},
+    accounts:{mcp_test:{id:'mcp_test',type:'ai',provider:'fixture',name:'Modelo isolado'}}
+  }));
+  const portProbe=http.createServer();
+  await new Promise(resolve=>portProbe.listen(0,'127.0.0.1',resolve));
+  const port=portProbe.address().port;
+  await new Promise(resolve=>portProbe.close(resolve));
+  const token=randomBytes(32).toString('base64url');
+  let app,client;
+  t.after(async()=>{
+    await client?.close();
+    await app?.close();
+    // Only the unique directory created for this test is removed.
+    if(path.dirname(temp)===os.tmpdir()&&path.basename(temp).startsWith('rs-mcp-desktop-')) {
+      await fs.rm(temp,{recursive:true,force:true});
+    }
+  });
+  app=await _electron.launch({
+    executablePath:require('electron'),args:[path.join(__dirname,'..')],
+    env:{...process.env,REVERSASHIP_DATA_FOLDER:data,REVERSASHIP_PROJECTS_FOLDER:projects,
+      REVERSASHIP_MCP:'1',REVERSASHIP_MCP_PROJECT:folder,REVERSASHIP_MCP_PORT:String(port),
+      REVERSASHIP_MCP_TOKEN:token},timeout:15000
+  });
+  const page=await app.firstWindow();
+  await page.waitForFunction(()=>document.querySelector('#rr-sessions')?.inert===false);
+  await page.getByRole('button',{name:'Abrir CalculadoraMcp',exact:true}).click();
+  await page.waitForFunction(()=>{
+    const view=JSON.parse(localStorage.getItem('rs-workspace:'+location.pathname));
+    return typeof view?.projects[view.id]?.sessionDocumented==='boolean';
+  });
+  await page.evaluate(async()=>{
+    const view=JSON.parse(localStorage.getItem('rs-workspace:'+location.pathname));
+    view.revision+=100;
+    view.projects[view.id].engine.defaultModel={acct:'mcp_test',model:'mock'};
+    window.dispatchEvent(new CustomEvent('openai:set_globals',{detail:{globals:{widgetState:{privateContent:view}}}}));
+    await window.reversaDesktop['save-view'](view);
+  });
+  await app.evaluate(({app:electron,dialog})=>{
+    const load=process.getBuiltinModule('node:module').createRequire(electron.getAppPath()+'/package.json');
+    const {Sessions}=load('./desktop/sessions.cjs');
+    const original=dialog.showMessageBox;
+    globalThis.mcpLab={approve:false,prompts:[],launches:[],leaked:!!process.env.REVERSASHIP_MCP_TOKEN};
+    dialog.showMessageBox=async (window,opts)=>{
+      if(opts?.title!=='Pedido local via MCP')return original(window,opts);
+      globalThis.mcpLab.prompts.push({message:opts.message,defaultId:opts.defaultId});
+      return {response:globalThis.mcpLab.approve?0:1};
+    };
+    Sessions.prototype.run=async function(project,job,request,folder){
+      globalThis.mcpLab.launches.push({project:project.key,entry:job.entry,opts:job.options,action:request.action});
+      try{
+        await this.publish(job,{type:'busy',scope:'session'});
+        await this.publish(job,{type:'completed',scope:'work',title:'Documentação fixture pronta',documents:{},documented:true});
+      }finally{
+        job.running=false;this.running.delete(folder);await this.publish(job,{type:'idle',scope:'session'});
+      }
+    };
+  });
+  client=new Client({name:'reversaship-electron-test',version:'1'});
+  await client.connect(new StreamableHTTPClientTransport(new URL('http://127.0.0.1:'+port+'/mcp'),{
+    requestInit:{headers:{Authorization:'Bearer '+token}}
+  }));
+  const call=(name,args)=>client.callTool({name,arguments:args});
+  assert.deepEqual((await call('reversaship_projeto',{})).structuredContent,{projeto:'CalculadoraMcp'});
+  const denied=await call('reversaship_documentar',{});
+  assert.equal(denied.isError,true);
+  const saved=JSON.parse(await fs.readFile(path.join(data,'workspace.json'),'utf8'));
+  const canceled=await app.evaluate(()=>globalThis.mcpLab);
+  assert.equal(canceled.leaked,false);
+  assert.equal(canceled.prompts.length,1,JSON.stringify({denied,current:saved.view?.id,projects:Object.keys(saved.projects),engine:saved.view?.projects?.[saved.view?.id]?.engine?.defaultModel}));
+  assert.equal(canceled.prompts[0].defaultId,1);
+  assert.deepEqual(canceled.launches,[]);
+  const literal='<b>Contexto da função</b> — O total precisa mostrar centavos.';
+  const deniedDraft=await call('reversaship_encaminhar',{fluxo:'criar_funcao',contexto:literal});
+  assert.equal(deniedDraft.isError,true);
+  assert.equal(await page.getByLabel('Contexto do pedido MCP').count(),0);
+  await app.evaluate(()=>{globalThis.mcpLab.approve=true;});
+  const draft=await call('reversaship_encaminhar',{fluxo:'criar_funcao',contexto:literal});
+  assert.equal(draft.structuredContent.status,'rascunho_aberto',JSON.stringify(draft));
+  await page.getByRole('button',{name:/^Iniciar criar uma função$/i}).waitFor();
+  const note=page.getByLabel('Contexto do pedido MCP');
+  assert.equal(await note.inputValue(),literal);
+  assert.equal(await note.evaluate(field=>field.readOnly),true);
+  assert.equal(await page.locator('.request-editor b').count(),0);
+  assert(!((await fs.readFile(path.join(data,'workspace.json'),'utf8')).includes(literal)));
+  assert.equal(await page.evaluate(text=>[...Object.values(localStorage)].some(serialized=>serialized.includes(text)),literal),false);
+  assert.deepEqual(await app.evaluate(()=>globalThis.mcpLab.launches),[]);
+  await page.locator('#rs-back-flows').click();
+  assert.equal(await page.getByLabel('Contexto do pedido MCP').count(),0);
+  const started=await call('reversaship_encaminhar',{fluxo:'documentar',profundidade:'completa',organizacao:'uso'});
+  assert.equal(started.isError,undefined,JSON.stringify(started));
+  assert.equal(await page.getByLabel('Contexto do pedido MCP').count(),0);
+  assert.deepEqual(await app.evaluate(()=>globalThis.mcpLab.launches),[
+    {project:key,entry:{skill:'reversa',args:[]},opts:{mode:'guided',depth:'Completa',layout:'Uso no dia a dia'},action:'start'}
+  ]);
+  await page.getByText('Documentação fixture pronta',{exact:true}).first().waitFor();
+  assert.equal((await call('reversaship_status',{id:started.structuredContent.id})).structuredContent.status,'documentado');
+});
