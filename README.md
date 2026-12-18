@@ -26,4 +26,4 @@ Abra **Ajuda → Tutorial** pra ver um projeto passar pela documentação, pela 
 
 Pra trabalhar no código, rode `npm ci` e depois `npm test`. Esse comando roda a suíte completa, incluindo o app no Electron e o tutorial.
 
-[Créditos e licenças](CREDITOS.md) · [Guia de testes](test/MEDALLION.md) · [Empacotamento](manutencao.md) · [Documentação técnica](_reversa_sdd/README.md)
+[Licença MIT](LICENSE) · [Créditos e licenças de terceiros](CREDITOS.md) · [Guia de testes](test/MEDALLION.md) · [Empacotamento](manutencao.md) · [Documentação técnica](_reversa_sdd/README.md)

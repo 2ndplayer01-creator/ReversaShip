@@ -39,7 +39,8 @@
       "!desktop/environments/**/*",
       "app/**/*",
       "package.json",
-      "CREDITOS.md"
+      "CREDITOS.md",
+      "LICENSE"
     ],
     "asar": false,
     "extraResources": [
@@ -67,5 +68,6 @@
       "include": "build/installer.nsh"
     },
     "npmRebuild": false
-  }
+  },
+  "license": "MIT"
 }
