@@ -67,7 +67,7 @@ async function sha(file) {
   return hash.digest('hex');
 }
 
-async function packageDesktop({ output, version, build, verify, checkFree, note = console.warn }) {
+async function packageDesktop({ output, version, build, verify, provenance, checkFree, note = console.warn }) {
   if (!/^\d+\.\d+\.\d+$/.test(version)) throw Error('Versão de pacote inválida.');
   await plainDir(output);
   await pruneStale(output, Date.now(), alive, note);
@@ -75,7 +75,7 @@ async function packageDesktop({ output, version, build, verify, checkFree, note 
   if (!Number.isFinite(free) || free < floor) throw Error('Espaço insuficiente: reserve 3,5 GB livres antes de empacotar. Nenhum build foi iniciado.');
   const filename = 'ReversaShip Setup ' + version + '.exe';
   const final = path.join(output, filename);
-  for (const file of [final, final + '.blockmap', final + '.sha256']) {
+  for (const file of [final, final + '.blockmap', final + '.sha256', final + '.proveniencia.json']) {
     try { await fs.lstat(file); throw Error('Já existe um pacote desta versão. Ele não será sobrescrito.'); }
     catch (err) { if (err.code !== 'ENOENT') throw err; }
   }
@@ -86,6 +86,12 @@ async function packageDesktop({ output, version, build, verify, checkFree, note 
   const marker = path.join(temp, markerName);
   await fs.writeFile(marker, JSON.stringify(meta), { flag: 'wx' });
   const created = [];
+  async function writeSidecar(location, body) {
+    const handle = await fs.open(location, 'wx');
+    created.push(location);
+    try { await handle.writeFile(body, 'utf8'); }
+    finally { await handle.close(); }
+  }
   try {
     await build(temp);
     const setup = path.join(temp, filename);
@@ -93,6 +99,7 @@ async function packageDesktop({ output, version, build, verify, checkFree, note 
     if (!file.isFile() || file.nlink !== 1 || file.size < 1) throw Error('Instalador ausente ou inesperado.');
     await verify({ setup, app: path.join(temp, 'win-unpacked', 'resources', 'app'), version });
     const hash = await sha(setup);
+    const receipt = provenance ? await provenance({version, hash}) : null;
     await fs.copyFile(setup, final, constants.COPYFILE_EXCL);
     created.push(final);
     if (await sha(final) !== hash) throw Error('O instalador copiado não confere.');
@@ -103,7 +110,8 @@ async function packageDesktop({ output, version, build, verify, checkFree, note 
       await fs.copyFile(blockmap, final + '.blockmap', constants.COPYFILE_EXCL);
       created.push(final + '.blockmap');
     }
-    await fs.writeFile(final + '.sha256', hash + '\n', { flag: 'wx' });
+    await writeSidecar(final + '.sha256', hash + '\n');
+    if (receipt) await writeSidecar(final + '.proveniencia.json', JSON.stringify(receipt) + '\n');
     return { file: final, hash };
   } catch (error) {
     for (const item of created) await fs.unlink(item).catch(() => note('Não consegui recolher um arquivo incompleto do próprio build.'));
@@ -136,6 +144,10 @@ async function main() {
   const sourceCommit=cleanGitCommit(root);
   const built = await packageDesktop({
     output, version: manifest.version,
+    provenance: sourceCommit ? ({version,hash}) => {
+      if (sourceCommit !== cleanGitCommit(root)) throw Error('O checkout mudou durante o build. Nenhum instalador foi selecionado para entrega.');
+      return {version,commit:sourceCommit,sha256:hash};
+    } : null,
     build(temp) {
       run('powershell.exe', ['-NoProfile', '-File', 'scripts/prepare-github.ps1']);
       run(process.execPath, [require.resolve('electron-builder/cli.js'), '--win', 'nsis', '--x64', '--config.directories.output=' + temp], {
@@ -153,7 +165,6 @@ async function main() {
       if (JSON.parse(text).version !== version) throw Error('O conteúdo do instalador diverge da versão esperada.');
     },
   });
-  if(sourceCommit && sourceCommit===cleanGitCommit(root))await fs.writeFile(built.file+'.proveniencia.json',JSON.stringify({version:manifest.version,commit:sourceCommit,sha256:built.hash})+'\n',{flag:'wx'});
   console.log('Instalador conferido: ' + built.file + '\nSHA-256: ' + built.hash);
 }
 

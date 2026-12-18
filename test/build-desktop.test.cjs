@@ -67,3 +67,22 @@ test('preparo interrompido só sai com marca válida, processo encerrado e carê
   assert.deepEqual((await fs.readdir(output)).sort(),[live,recent,unknown].sort());
   assert(!await fs.stat(path.join(output,dead)).then(()=>true,()=>false));
 });
+
+test('comprovante e checksum fazem parte da mesma entrega e nada alheio e sobrescrito',async t=>{
+  const valid=await sandbox(t);
+  const commit='a'.repeat(40);
+  const r=await packageDesktop({...options(valid),build,provenance:({version,hash})=>({version,commit,sha256:hash})});
+  assert.deepEqual(JSON.parse(await fs.readFile(r.file+'.proveniencia.json','utf8')),{version:'0.1.41',commit,sha256:r.hash});
+  assert.equal((await fs.readFile(r.file+'.sha256','utf8')).trim(),r.hash);
+  const changed=await sandbox(t);
+  await assert.rejects(packageDesktop({...options(changed),build,provenance:()=>{throw Error('checkout mudou');}}),/checkout mudou/);
+  assert.deepEqual(await fs.readdir(changed),[]);
+  const racing=await sandbox(t);
+  const receipt=path.join(racing,filename+'.proveniencia.json');
+  await assert.rejects(packageDesktop({...options(racing),build,provenance:async({version,hash})=>{
+    await fs.writeFile(receipt,'comprovante de outra entrega');
+    return {version,commit,sha256:hash};
+  }}),{code:'EEXIST'});
+  assert.deepEqual(await fs.readdir(racing),[path.basename(receipt)]);
+  assert.equal(await fs.readFile(receipt,'utf8'),'comprovante de outra entrega');
+});
