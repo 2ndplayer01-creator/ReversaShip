@@ -11,11 +11,18 @@ O cliente MCP é um **operador externo**: descobre as rotas, encaminha o pedido 
 | `reversaship_encaminhar` | Encaminha a rota e os campos aceitos. O aplicativo pede confirmação antes de iniciar ou abrir a preparação. |
 | `reversaship_tarefas` e `reversaship_tarefa` | Listam tarefas nativas reconhecidas no projeto e mostram estados, pendências e eventos estruturados. |
 | `reversaship_documentar` e `reversaship_status` | Atalho para iniciar a documentação assistida e consulta do pedido pelo identificador devolvido. |
+| `reversaship_ajuda_resposta` | Abre **Me ajude a responder** para a pergunta atual que aceita ajuda. Mostra a sugestão só no app; não lê nem envia tua resposta. |
 
 - **Documentar projeto (`documentar`)**: inicia o fluxo assistido depois que tu confirma. Pode levar profundidade e organização dentre as opções de `reversaship_fluxos`. Responde `iniciado_no_app`, não “documentação concluída”.
 - **Revisar documentação, Consertar algo e Criar uma função**: abrem a preparação nativa, **sem iniciar o executor**. Conserto e função podem levar um `contexto` de até 600 caracteres. Se tu iniciar pelo app, esse texto pode preencher o primeiro campo de relato compatível. O campo é editável e só é enviado ao Reversa depois que tu clica em **Enviar**. Cancelar antes de iniciar não executa nada. Correção e função retornam um identificador; use `reversaship_status` para distinguir rascunho, início, pergunta pendente e resultado observado.
 
-O MCP não assume a sessão de um agente interno, não envia respostas a aprovações e não aceita executar comandos ou publicar. Não expõe arquivos, conversas, logs, credenciais nem tarefas de outros projetos. Os identificadores de consulta valem enquanto aquela execução do servidor estiver aberta.
+O MCP não assume a sessão de um agente interno, não envia respostas a aprovações e não aceita executar comandos ou publicar. Não expõe arquivos, conversas, logs, credenciais nem tarefas de outros projetos. Os identificadores são temporários e podem expirar, inclusive antes de reiniciar o aplicativo.
+
+### Quando pedir ajuda para responder
+
+Se houver uma **dúvida real** em uma pergunta de texto da tarefa, confira se `reversaship_status` retorna `ajuda.pergunta` e `ajuda.status: "pode_solicitar"`. Com a pergunta aberta em **Trabalho**, chame `reversaship_ajuda_resposta` com o `id` do pedido e a `pergunta` que acabou de aparecer. A ferramenta usa o modelo já configurado em **Me ajude a responder**, sem ler o teu rascunho ou incluir instruções livres do agente. Só o estado volta ao cliente; a sugestão fica no aplicativo e tu decide se quer usá-la ou enviar uma resposta.
+
+Não peça ajuda ao consultar status, quando a informação já estiver clara ou quando a pergunta já tiver sido consultada. É **uma tentativa por pergunta**. Se ainda faltar definição, diga à pessoa qual decisão está pendente e onde responder, em vez de chamar o modelo de novo. Aprovações, arquivos, comandos e perguntas sensíveis não entram nesse fluxo. Se o identificador ficou velho ou a pergunta mudou, consulte o estado atual sem tentar adivinhar a resposta.
 
 ## Conectar o Codex local no Windows
 

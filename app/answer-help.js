@@ -1,6 +1,7 @@
 // UI-only history. Neither earlier suggestions nor the explanation are session answers.
 window.reversaAnswerHelp = (() => {
   const panels = new WeakMap();
+  const mcpTargets = new WeakMap();
   const active = parent => [...parent.querySelectorAll('.answer-help[data-open]:not([data-explain])')]
     .some(el=>!el.previousElementSibling?.hidden);
   function helping(run) {
@@ -31,7 +32,7 @@ window.reversaAnswerHelp = (() => {
     const selected=()=>selection?.filter(o=>o.type==='checkbox'?o.checked:o.selected).map(o=>o.value);
     const focus=()=> (anchor?.querySelector('select,input,button') || (contextOnly?ask:input)).focus();
     const tools = h('div', undefined, 'help-tools');
-    const ask = btn(tools, '', generate, 'help-ask');
+    const ask = btn(tools, '', () => void generate(), 'help-ask');
     const askText = h('span');
     ask.append(icon(compose?'wand-sparkles':'message-circle-question-mark'),askText);
     ask.title = compose ? 'A IA do ReversaShip melhora o texto em uma conversa separada. Você decide o que enviar.' : 'A pergunta e o rascunho vão para uma conversa separada. Escolha o modelo em Contas conectadas → IA do ReversaShip.';
@@ -59,6 +60,8 @@ window.reversaAnswerHelp = (() => {
       cache.delete(key);
       const id = state.pending;
       if (id) void desktop['cancel-answer-help'](id).catch(()=>{});
+      state.externalDone?.('cancelada_no_app');
+      delete state.externalDone;
       state.pending = null;
       state.open = false;
       state.error = '';
@@ -92,26 +95,32 @@ window.reversaAnswerHelp = (() => {
       input.dispatchEvent(new Event('input', {bubbles:true}));
       input.focus();
     }
-    async function generate() {
-      if (!el.isConnected || input.disabled || ask.disabled || !ready() || state.pending) return;
-      const draft = input.value;
+    async function generate(externalDone) {
+      if (!el.isConnected || input.disabled || ask.disabled || !ready() || state.pending) {externalDone?.('indisponivel_no_app');return;}
+      const draft = externalDone ? '' : input.value;
       const marked=selected();
       const id = crypto.randomUUID();
       cache.set(key,state);
       state.open = true;
       state.error = '';
       state.pending = id;
+      state.externalDone=externalDone;
       render();
+      let externalResult='indisponivel_no_app';
       try {
-        const prior=state.replies.at(-1);
+        const prior=externalDone?undefined:state.replies.at(-1);
         const reply = await desktop['answer-help']({ ...request, id, draft, selected:marked, previous:prior?.suggestion || prior?.guidance });
         if (state.pending !== id) return;
+        if(externalDone&&!ready()){externalResult='cancelada_no_app';return;}
         state.replies.push({ ...reply, draft, marked });
+        externalResult='disponivel_no_app';
       } catch (error) {
         if (state.pending === id) state.error = error.message || 'Tente novamente ou use sua resposta.';
       } finally {
         if (state.pending === id) {
           state.pending = null;
+          delete state.externalDone;
+          externalDone?.(externalResult);
           state.render(true);
         }
       }
@@ -169,6 +178,16 @@ window.reversaAnswerHelp = (() => {
       }
     }
     state.render = render;
+    if(!compose&&!contextOnly&&!request.document&&!request.followup&&owner===run.current&&request.question){
+      let targets=mcpTargets.get(run.current);
+      if(!targets)mcpTargets.set(run.current,targets=new Map());
+      targets.set(request.field,done=>{
+        if(!el.isConnected||!ready()||input.disabled){done('indisponivel_no_app');return;}
+        if(state.pending){done('consulta_ja_aberta_no_app');return;}
+        if(state.replies.length){done('disponivel_no_app');return;}
+        void generate(done);
+      });
+    }
     input.addEventListener('input',controls);
     if(selection) anchor.addEventListener('change',controls);
     render();
@@ -176,5 +195,9 @@ window.reversaAnswerHelp = (() => {
   function forSelect(input) {
     return {anchor:input.closest('label'), selection:[...input.options].filter(o=>o.value)};
   }
-  return { mount, active, helping, forSelect };
+  function requestMcp(current,field,done){
+    const target=mcpTargets.get(current)?.get(field);
+    if(target)target(done);else done('indisponivel_no_app');
+  }
+  return { mount, active, helping, forSelect, requestMcp };
 })();

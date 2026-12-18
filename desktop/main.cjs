@@ -29,6 +29,7 @@ const { rememberKey } = require('./ssh-agent.cjs');
 const { projectBase } = require('./project-base.cjs');
 const { mcpConfiguration, startMcp } = require('./mcp-server.cjs');
 const { createMcpDesktop } = require('./mcp-desktop.cjs');
+const { answerHelpTarget } = require('./mcp-handoff.cjs');
 let mcpServer, mcpConfig, mcpConfigError;
 try { mcpConfig = mcpConfiguration(process.env); }
 catch (error) { mcpConfigError = error; }
@@ -208,11 +209,51 @@ function setupMcp() {
       return response === 0;
     }
   });
-  handle('mcp-route-receipt', receipt => bridge.receipt(receipt));
+  const helpRequests=new Map();
+  const currentHelp=entry=>{
+    const job=store.data.sessions[entry.session],target=answerHelpTarget(job);
+    return job?.project===entry.project&&target?.question===entry.target.question&&
+      target.sequence===entry.target.sequence&&target.field===entry.target.field;
+  };
+  function askAnswerHelp(project,session,target,report){
+    if(!window||window.isDestroyed()||window.webContents.isLoading()||store.data.view?.id!==project.key||helpRequests.size>=8)return false;
+    const entry={project:project.key,session,target,report,claimed:false};
+    if(!currentHelp(entry))return false;
+    const id=randomUUID();
+    entry.timer=setTimeout(()=>{
+      helpRequests.delete(id);
+      report('indisponivel_no_app');
+    },4000);
+    helpRequests.set(id,entry);
+    notify({kind:'mcp-answer-help',id,project:project.key,session,question:target.question,sequence:target.sequence,field:target.field});
+    return true;
+  }
+  handle('mcp-route-receipt', receipt => {
+    if(!receipt?.helpState)return bridge.receipt(receipt);
+    const entry=helpRequests.get(receipt.id);
+    if(!entry)return false;
+    if(receipt.helpState==='claim'){
+      if(entry.claimed||!currentHelp(entry))return false;
+      entry.claimed=true;
+      clearTimeout(entry.timer);
+      entry.timer=setTimeout(()=>{
+        helpRequests.delete(receipt.id);
+        entry.report('indisponivel_no_app');
+      },120000);
+      return true;
+    }
+    if(!entry.claimed&&!['indisponivel_no_app','cancelada_no_app'].includes(receipt.helpState))return false;
+    if(!['indisponivel_no_app','cancelada_no_app','disponivel_no_app','consulta_ja_aberta_no_app'].includes(receipt.helpState))return false;
+    clearTimeout(entry.timer);
+    helpRequests.delete(receipt.id);
+    entry.report(currentHelp(entry)?receipt.helpState:'cancelada_no_app');
+    return true;
+  });
   void startMcp(mcpConfig,{
     projects:() => Object.values(store.data.projects),
     dispatch:bridge.dispatch,
     draftStatus:bridge.draftStatus,
+    askAnswerHelp,
     requestDocumentation:bridge.requestDocumentation,
     jobs:() => Object.values(store.data.sessions),
     job:id => store.data.sessions[id]

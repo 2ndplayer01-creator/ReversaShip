@@ -5,7 +5,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { createHash, randomUUID, timingSafeEqual } = require('node:crypto');
 const { version } = require('../package.json');
-const { createTaskCatalog, taskState } = require('./mcp-handoff.cjs');
+const { createTaskCatalog, taskState, answerHelpTarget } = require('./mcp-handoff.cjs');
 const {routeFor,availableFlows,flowIds,depthOptions,layoutOptions} = require('./mcp-flows.cjs');
 
 const LOOPBACK = '127.0.0.1';
@@ -74,6 +74,25 @@ async function startMcp(config, adapter) {
   const readOnly = { readOnlyHint:true, destructiveHint:false, idempotentHint:true, openWorldHint:false };
   const writes = {readOnlyHint:false,destructiveHint:false,idempotentHint:false,openWorldHint:true};
   const tasks = createTaskCatalog(adapter);
+  const helpTickets = new Map();
+  const sameQuestion=(a,b)=>a?.question===b?.question&&a?.sequence===b?.sequence&&a?.field===b?.field;
+  function scopedRequest(project,id) {
+    const request=adapter.draftStatus?.(id)||runs.get(id);
+    return request?.key===project?.key?request:null;
+  }
+  function currentHelp(request,job){
+    if(!adapter.askAnswerHelp||!request?.session)return null;
+    const target=answerHelpTarget(job);
+    if(!target)return null;
+    const key=JSON.stringify([request.session,target.question,target.sequence]);
+    if(!helpTickets.has(key)){
+      if(helpTickets.size>=256)return null;
+      helpTickets.set(key,{target,ticket:randomUUID(),status:'pode_solicitar'});
+    }
+    const help=helpTickets.get(key);
+    return sameQuestion(help.target,target)?help:null;
+  }
+  const helpStatus=help=>help?{pergunta:help.ticket,status:help.status}:undefined;
 
   async function dispatch(cancel, route) {
     if (pending) return errorResult('Já há um pedido aguardando no ReversaShip.');
@@ -161,13 +180,33 @@ async function startMcp(config, adapter) {
       if (draft && draft.key === p.key) {
         const job = draft.session && adapter.job(draft.session);
         if (job && job.project !== p.key) return errorResult('Pedido MCP não encontrado nesta execução.');
-        return safeCall({id,status:job ? taskState(job).status : draft.status});
+        const ajuda=helpStatus(currentHelp(draft,job));
+        return safeCall({id,status:job ? taskState(job).status : draft.status,...(ajuda?{ajuda}:{})});
       }
       const run = runs.get(id);
       if (!run || !p || run.key !== p.key) return errorResult('Pedido MCP não encontrado nesta execução.');
       const job = adapter.job(run.session);
       if (job && job.project !== p.key) return errorResult('Pedido MCP não encontrado nesta execução.');
-      return safeCall({id,status:job ? documentationStatus(job) : 'sem_inicio_confirmado'});
+      const ajuda=helpStatus(currentHelp(run,job));
+      return safeCall({id,status:job ? documentationStatus(job) : 'sem_inicio_confirmado',...(ajuda?{ajuda}:{})});
+    });
+    mcp.registerTool('reversaship_ajuda_resposta', {
+      description:'Pede “Me ajude a responder” na pergunta de texto atual, só diante de dúvida real. Não use para fatos conhecidos, decisões claras ou ao consultar status. Use o id do pedido e a pergunta opaca retornada por reversaship_status. Só mostra a sugestão na interface; não lê o rascunho, não responde nem aprova. Uma consulta por pergunta.',
+      inputSchema:z.strictObject({id:z.uuid(),pergunta:z.uuid()}),annotations:writes
+    }, async ({id,pergunta}) => {
+      const p=await project(), request=p && scopedRequest(p,id);
+      const job=request?.session && adapter.job(request.session);
+      const help=job?.project===p?.key && currentHelp(request,job);
+      if (cancel.aborted || !help || help.ticket!==pergunta) return errorResult('A pergunta mudou ou não admite ajuda pelo MCP. Confira Trabalho no aplicativo.');
+      if(help.status==='pode_solicitar'){
+        help.status='solicitada_no_app';
+        const report=state=>{
+          if(['solicitada_no_app','disponivel_no_app','indisponivel_no_app','consulta_ja_aberta_no_app','cancelada_no_app'].includes(state))
+            help.status=state;
+        };
+        if(!adapter.askAnswerHelp(p,request.session,help.target,report))report('indisponivel_no_app');
+      }
+      return safeCall({id,ajuda:helpStatus(help)});
     });
     return mcp;
   }

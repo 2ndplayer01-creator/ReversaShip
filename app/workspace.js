@@ -5367,11 +5367,24 @@ async function acceptMcpRoute(message){
   startJourney(p,'docs','standard',options,undefined,receipt);
  }catch{return receipt()}
 }
+async function acceptMcpAnswerHelp(message){
+ const receipt=helpState=>desktop['mcp-route-receipt']({id:message.id,helpState}).catch(()=>false);
+ const p=active(),run=p?.journey,current=run?.current;
+ const ready=()=>s.page==='Sessão'&&p===active()&&p.journey===run&&projectKey(p)===message.project&&
+  run?.token===message.session&&run.current===current&&current?.type==='question'&&current.activityId===message.question&&
+  run.sequence>=message.sequence&&run.idle===true&&!run.hold&&!run.sendingAnswer&&!run.sendingInteraction;
+ if(!ready())return receipt('indisponivel_no_app');
+ if(!await receipt('claim')||!ready())return receipt('cancelada_no_app');
+ window.reversaAnswerHelp.requestMcp(current,message.field,state=>void receipt(state));
+}
 async function bootDesktop(){
  desktop.onEvent(message=>{
   if(message.kind==='mcp-documentation'){
    if(startingDesktop)void desktop['mcp-route-receipt']({id:message.id,project:message.project}).catch(()=>{});
    else void acceptMcpRoute(message);
+  }else if(message.kind==='mcp-answer-help'){
+   if(startingDesktop)void desktop['mcp-route-receipt']({id:message.id,helpState:'indisponivel_no_app'}).catch(()=>{});
+   else void acceptMcpAnswerHelp(message);
   }else if(message.kind==='login-pending'){
    for(const p of Object.values(s.projects)){
     if(window.reversaAccountSession.waiting(p.journey?.hold,message.account))refreshObserved(p);

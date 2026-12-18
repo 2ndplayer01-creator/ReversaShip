@@ -68,4 +68,30 @@ function createTaskCatalog(adapter) {
   return {list,summary};
 }
 
-module.exports = { createTaskCatalog, taskState };
+// This opt-in MCP operation only requests help on ordinary text questions.
+function answerHelpTarget(job) {
+  if (!job || job.running || job.awaitingApproval || job.legacyRemote) return null;
+  const events=localEvents(job), closed=new Set();
+  let question;
+  for(let i=events.length-1;i>=0;i--){
+    const event=events[i];
+    if(event.type==='question_closed')closed.add(event.id);
+    else if(event.type==='question'&&!closed.has(event.id)){question=event;break;}
+    else if(event.type==='busy'||event.scope==='work'&&['paused','completed','failed','blocked'].includes(event.type))return null;
+  }
+  if (!question || typeof question.id!=='string' || question.reviewFile || /^(publicacao|pedido|approval|permission|secret|auth)-/i.test(question.id)) return null;
+  const sensitive=text=>/\b(senhas?|tokens?|credentials?|credenciais|segredos?|secrets?|chaves?\s+(privadas?|ssh|de\s+api)|autoriza(?:r|cao)|permiss(?:ao|oes)|approv(?:e|al)|aprova(?:r|cao)|confirm(?:ar|acao|ation)|comandos?|shell|powershell|terminal|git\s+push|deploy|pagamentos?|producao)\b/i.test(String(text||'').normalize('NFD').replace(/[\u0300-\u036f]/g,''));
+  if(sensitive(question.title)||sensitive(question.detail))return null;
+  const interaction=question.interaction || events.findLast(event=>event.type==='interaction'&&event.question===question.id)?.interaction;
+  if(interaction&&(interaction.type!=='fields'||interaction.crossReview||interaction.shortcut||sensitive(interaction.guidance)))return null;
+  const supplied=question.fields||[];
+  if(supplied.some(f=>f.approval||f.options||f.type!=='text'||sensitive(f.label)||sensitive(f.header)))return null;
+  const fields=interaction?interaction.fields?.map(([id,label])=>({id:'native-'+id,label})):
+    supplied.length?supplied:[{id:'answer',label:'Sua resposta'}];
+  if(!Array.isArray(fields)||!fields.length||fields.some(f=>sensitive(f.label)||/decision|password|token|credential|secret/i.test(f.id)))return null;
+  const primary=fields.filter(f=>/^(native-)?(report|feature|goal|objective)$/i.test(f.id));
+  const field=fields.length===1?fields[0]:primary.length===1?primary[0]:null;
+  return field?{question:question.id,sequence:question.seq,field:field.id}:null;
+}
+
+module.exports = { createTaskCatalog, taskState, answerHelpTarget };

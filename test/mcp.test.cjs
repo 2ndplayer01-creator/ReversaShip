@@ -11,6 +11,7 @@ const { Client } = require('@modelcontextprotocol/sdk/client/index.js');
 const { StreamableHTTPClientTransport } = require('@modelcontextprotocol/sdk/client/streamableHttp.js');
 const { mcpConfiguration, startMcp, documentationStatus } = require('../desktop/mcp-server.cjs');
 const { createMcpDesktop } = require('../desktop/mcp-desktop.cjs');
+const { answerHelpTarget } = require('../desktop/mcp-handoff.cjs');
 
 test('MCP is disabled by default and bearer token is removed from child environment', () => {
   const token=randomBytes(32).toString('base64url');
@@ -85,7 +86,7 @@ test('local protocol authenticates, limits scope and asks in app before starting
   t.after(()=>client.close());
   await client.connect(new StreamableHTTPClientTransport(endpoint,{requestInit:{headers:{Authorization:headers.Authorization}}}));
   const {tools}=await client.listTools();
-  assert.deepEqual(tools.map(x=>x.name).sort(),['reversaship_documentar','reversaship_encaminhar','reversaship_fluxos','reversaship_projeto','reversaship_status','reversaship_tarefa','reversaship_tarefas']);
+  assert.deepEqual(tools.map(x=>x.name).sort(),['reversaship_ajuda_resposta','reversaship_documentar','reversaship_encaminhar','reversaship_fluxos','reversaship_projeto','reversaship_status','reversaship_tarefa','reversaship_tarefas']);
   const call=(name,args)=>client.callTool({name,arguments:args});
   assert.deepEqual((await call('reversaship_projeto',{})).structuredContent,{projeto:'Calculadora'});
   assert.equal((await call('reversaship_documentar',{project:otherFolder,prompt:'unexpected'})).isError,true);
@@ -155,6 +156,25 @@ test('closed consent or lost client approval cannot start the local workflow', a
   assert.equal(documentationStatus({running:false,events:[{type:'completed',scope:'work',documented:false}]}),'sem_resultado_confirmado');
 });
 
+test('MCP help never exposes protected text, stale, file, command, or approval questions', () => {
+  const safe={type:'question',id:'fixture-intake',seq:5,title:'Descrever o defeito',
+    fields:[{id:'report',type:'text',label:'O que aconteceu?'}]};
+  const state=(question=safe)=>({events:[question]});
+  assert.deepEqual(answerHelpTarget(state()),{question:'fixture-intake',sequence:5,field:'report'});
+  for(const event of [
+    {...safe,detail:'Informe sua chave privada SSH'},
+    {...safe,id:'publicacao-fixture'},
+    {...safe,reviewFile:'protected.md'},
+    {...safe,fields:[{id:'decision',label:'Confirmar',type:'text',approval:true}]},
+    {...safe,fields:[{id:'proof',label:'Evidência',type:'files'}]},
+    {...safe,interaction:{type:'command'}},
+    {...safe,interaction:{type:'choices'}}
+  ]) assert.equal(answerHelpTarget(state(event)),null);
+  assert.equal(answerHelpTarget({events:[safe,{type:'question_closed',id:safe.id}]}),null);
+  assert.equal(answerHelpTarget({events:[safe],running:true}),null);
+  assert.equal(answerHelpTarget({events:[safe],awaitingApproval:true}),null);
+});
+
 test('Windows routes calculator report, keeps approval native, and correlates handoff', {
   timeout:35000,skip:process.platform !== 'win32'
 }, async t => {
@@ -210,8 +230,17 @@ test('Windows routes calculator report, keeps approval native, and correlates ha
   await app.evaluate(({app:electron,dialog})=>{
     const load=process.getBuiltinModule('node:module').createRequire(electron.getAppPath()+'/package.json');
     const {Sessions}=load('./desktop/sessions.cjs');
+    const {AnswerHelp}=load('./desktop/answer-help.cjs');
     const original=dialog.showMessageBox;
-    globalThis.mcpLab={approve:false,prompts:[],launches:[],leaked:!!process.env.REVERSASHIP_MCP_TOKEN};
+    globalThis.mcpLab={approve:false,prompts:[],launches:[],suggestions:[],leaked:!!process.env.REVERSASHIP_MCP_TOKEN};
+    AnswerHelp.prototype.suggest=async function(request){
+      const job=this.sessions.store.data.sessions[request.session];
+      globalThis.mcpLab.suggestions.push({session:request.session,question:request.question,field:request.field,draft:request.draft,
+        matching:job?.project===request.project&&job?.task===request.task,previous:request.previous});
+      await new Promise(resolve=>setTimeout(resolve,300));
+      if(request.question==='feature-intake')throw Error('Falha privada do modelo fixture');
+      return {guidance:'Orientação fixture reservada',suggestion:'Sugestão fixture reservada'};
+    };
     dialog.showMessageBox=async (window,opts)=>{
       if(opts?.title!=='Pedido local via MCP')return original(window,opts);
       globalThis.mcpLab.prompts.push({message:opts.message,defaultId:opts.defaultId});
@@ -292,12 +321,36 @@ test('Windows routes calculator report, keeps approval native, and correlates ha
     {project:key,entry:{skill:'reversa-debugger',args:[]},opts:{kind:'bug',route:'completo',control:'gated'},action:'start'}
   ]);
   assert(!((await fs.readFile(path.join(data,'workspace.json'),'utf8')).includes(context)));
-  assert.equal((await call('reversaship_status',{id:calculator.id})).structuredContent.status,'aguarda_resposta_no_app');
+  const waiting=(await call('reversaship_status',{id:calculator.id})).structuredContent;
+  assert.equal(waiting.status,'aguarda_resposta_no_app');
+  assert.equal(waiting.ajuda.status,'pode_solicitar');
+  assert.equal((await call('reversaship_ajuda_resposta',{id:calculator.id,pergunta:randomUUID()})).isError,true);
+  assert.equal((await call('reversaship_ajuda_resposta',{id:calculator.id,pergunta:waiting.ajuda.pergunta,prompt:'never'})).isError,true);
+  assert.equal((await app.evaluate(()=>globalThis.mcpLab.suggestions.length)),0,'status polling and stale requests never consult the model');
+  await report.fill('Rascunho do proprietário não deve sair pelo MCP.');
+  assert(await page.getByRole('button',{name:'Me ajude a responder',exact:true}).count()>0);
+  const helpCall=()=>call('reversaship_ajuda_resposta',{id:calculator.id,pergunta:waiting.ajuda.pergunta});
+  const two=await Promise.all([helpCall(),helpCall()]);
+  assert(two.every(outcome=>outcome.structuredContent.ajuda.status==='solicitada_no_app'));
+  await page.getByText('Sugestão fixture reservada',{exact:true}).waitFor();
+  const shown=(await call('reversaship_status',{id:calculator.id})).structuredContent;
+  assert.equal(shown.ajuda.status,'disponivel_no_app');
+  assert.doesNotMatch(JSON.stringify(shown),/fixture|reservada|proprietário/);
+  assert.equal((await helpCall()).structuredContent.ajuda.status,'disponivel_no_app');
+  const lab=await app.evaluate(()=>globalThis.mcpLab);
+  assert.equal(lab.prompts.length,4,'consulting suggestion needs no additional confirmation');
+  assert.equal(lab.launches.length,1,'help does not submit an answer');
+  assert.equal(lab.suggestions.length,1);
+  assert.match(lab.suggestions[0].session,/^[a-f0-9-]{36}$/);
+  assert.deepEqual(lab.suggestions[0],{session:lab.suggestions[0].session,question:'fixture-intake',field:'report',draft:'',matching:true,previous:undefined});
+  assert.equal(await report.inputValue(),'Rascunho do proprietário não deve sair pelo MCP.');
+  await page.getByRole('button',{name:'Fechar ajuda',exact:true}).click();
   await page.getByLabel('Em que parte do app?',{exact:true}).fill('Soma');
   await report.fill(context+' Confirmado no teste.');
   await page.getByRole('button',{name:'Enviar resposta',exact:true}).click();
   await page.getByText('Relato fixture recebido',{exact:true}).first().waitFor();
   assert.equal((await call('reversaship_status',{id:calculator.id})).structuredContent.status,'concluida');
+  assert.equal((await helpCall()).isError,true);
   const bugLaunches=await app.evaluate(()=>globalThis.mcpLab.launches);
   assert.equal(bugLaunches.length,2);
   assert.deepEqual(bugLaunches[1].entry,{skill:'reversa-debugger',args:[]});
@@ -311,7 +364,16 @@ test('Windows routes calculator report, keeps approval native, and correlates ha
   const featureQuestion=page.getByLabel('Qual função você quer adicionar?',{exact:true});
   await featureQuestion.waitFor();
   assert.equal(await featureQuestion.inputValue(),'Adicionar cálculo de porcentagem.');
-  assert.equal((await call('reversaship_status',{id:feature.id})).structuredContent.status,'aguarda_resposta_no_app');
+  const featureWaiting=(await call('reversaship_status',{id:feature.id})).structuredContent;
+  assert.equal(featureWaiting.status,'aguarda_resposta_no_app');
+  const featureHelp=()=>call('reversaship_ajuda_resposta',{id:feature.id,pergunta:featureWaiting.ajuda.pergunta});
+  assert.equal((await featureHelp()).structuredContent.ajuda.status,'solicitada_no_app');
+  await page.getByText('Falha privada do modelo fixture',{exact:true}).waitFor();
+  const fault=(await featureHelp()).structuredContent.ajuda;
+  assert.equal(fault.status,'indisponivel_no_app');
+  assert.doesNotMatch(JSON.stringify(fault),/fixture|privada/);
+  assert.equal(await app.evaluate(()=>globalThis.mcpLab.suggestions.length),2);
+  await page.getByRole('button',{name:'Fechar ajuda',exact:true}).click();
   await page.getByRole('button',{name:'Enviar resposta',exact:true}).click();
   await page.getByText('Função fixture recebida',{exact:true}).first().waitFor();
   const featureLaunches=await app.evaluate(()=>globalThis.mcpLab.launches.slice(-2));

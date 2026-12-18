@@ -12,6 +12,8 @@ O [MCP opcional](../mcp-local.md) usa HTTP no endereço de loopback, autentica p
 
 Nos rascunhos de correção e função, o contexto pode ser levado ao campo de relato editável após início manual. O cliente usa o mesmo identificador para acompanhar o pedido, sem receber o texto da sessão.
 
+Em dúvidas de texto elegíveis, o agente externo pode acionar **Me ajude a responder** uma vez por pergunta. A sugestão aparece no painel nativo; o cliente recebe só o estado. Se a dúvida persistir, o agente pede à pessoa a decisão que falta. Nenhuma resposta é enviada pelo MCP.
+
 O servidor MCP não permite que o cliente execute comandos, leia arquivos do projeto ou faça deploy. Não é iniciado por padrão e não abre um túnel.
 
 ## Tutorial da calculadora

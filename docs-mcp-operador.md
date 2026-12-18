@@ -9,7 +9,8 @@ A interface dá um lugar ao trabalho: mostra o projeto, o fluxo, as decisões, o
 1. **Identificar.** Um cliente compatível só descobre o projeto autorizado e as rotas que aquela conexão oferece. A integração local começa desligada.
 2. **Encaminhar.** Use uma rota estruturada e específica. Não trate toda intenção como pedido genérico. Mantenha o contexto visível. Se o proprietário iniciar correção ou função, leve o texto para o campo de relato compatível sem enviar a resposta automaticamente.
 3. **Respeitar aprovações.** Quando a ação exigir uma decisão, use o fluxo de confirmação do próprio ReversaShip. Uma sugestão do cliente não é autorização.
-4. **Devolver estado verificável.** Diferencie rascunho aberto, solicitação recebida, aguardando decisão, execução e resultado. Não informe uma conclusão que o app não registrou.
+   - Diante de dúvida real em pergunta de texto elegível, peça **Me ajude a responder** uma única vez, pela pergunta atual do pedido. Não consulte ao acompanhar status nem quando a resposta já estiver clara. Se continuar em dúvida, informe à pessoa a decisão pendente e onde responder. O modelo não recebe o rascunho da pessoa por essa rota e não responde automaticamente.
+4. **Devolver estado verificável.** Diferencie rascunho aberto, solicitação recebida, aguardando decisão, execução e resultado. Não informe uma conclusão que o app não registrou. Os identificadores opacos podem expirar antes de o app reiniciar.
 5. **Limitar a exposição.** A consulta de estado não é exportação de arquivos, transcrições, segredos ou credenciais. Não ofereça terminal, publicação ou acesso genérico a operações externas.
 
 ## Critérios de entrega
