@@ -1,21 +1,20 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-test('Casa de maquinas reconstitui a atividade na ordem da gravacao antes de Tarefas',()=>{
+const read=name=>fs.readFileSync(require.resolve('../app/'+name),'utf8');
+test('Casa de máquinas usa o circuito do aplicativo e reconstitui a atividade em ordem antes de Tarefas',()=>{
   const f={window:{}};
-  vm.runInNewContext(fs.readFileSync(require.resolve('../app/tour-film.js'),'utf8'),f);
+  vm.runInNewContext(read('tour-film.js'),f);
   const {tape,parts,chunks}=f.window.reversaFilm;
-  const names=['Scout','Arque\u00f3logo','Detetive','Arquiteto','Redator','Design System','Revisor'];
   const index=tape.findIndex(step=>step.frame==='machine');
   const frames=['machine','machineAnalysis','machineReview'];
   assert.deepEqual(Array.from(tape.slice(index,index+4),step=>step.frame),[...frames,'tracking']);
-  frames.forEach((name,position)=>{
+  for(const name of frames){
     const pane=Array.from(parts[name],i=>chunks[i]).join('');
-    const evidence=pane.match(/<div class="film-doc-evidence">[\s\S]*?<\/div>/)[0];
-    const rendered=Array.from(evidence.matchAll(/<li(?: class="film-agent-current")?><strong>([^<]+)<\/strong>/g),entry=>entry[1]);
-    assert.deepEqual(rendered,names.slice(0,[2,4,7][position]));
-    assert.equal((evidence.match(/Em ação na gravação/g)||[]).length,1);
-    assert.equal(evidence.match(/class="film-agent-current"><strong>([^<]+)/)[1],names[[1,3,6][position]]);
+    assert.match(pane,/<div data-film-machine><\/div>/);
+    assert.doesNotMatch(pane,/film-agent-current|Atividade gravada|Nenhuma etapa em aberto|@/);
     assert.match(pane,/Conta fict.cia/);
-    assert.doesNotMatch(pane,/Nenhuma etapa em aberto|reversa-archaeologist|@/);
-  });
-  assert.match(tape[index+1].text,/ordem registrada/);
+    assert.equal(tape.find(step=>step.frame===name).at,19);
+  }
+  assert.match(read('workspace.js'),/reversaMachineCircuit\.create\(body,events,\{name:roomName,onAgent:showAgent\}\)/);
+  assert.match(read('tour.js'),/reversaMachineCircuit\.create\(board,events,/);
+  assert.match(tape[index+1].text,/passagens em ordem/);
 });

@@ -8,6 +8,56 @@
  const chapterSeen=[];
  const chapterPositions=tape.map(({group})=>{chapterSeen[group]=(chapterSeen[group]||0)+1;return chapterSeen[group]});
  const clamp=(value,min,max)=>Math.max(min,Math.min(value,max));
+ const recordedAgents=[
+  ['reversa-scout','Scout'],['reversa-archaeologist','Arqueólogo'],['reversa-detective','Detetive'],
+  ['reversa-architect','Arquiteto'],['reversa-writer','Redator'],['reversa-design-system','Design System'],['reversa-reviewer','Revisor']
+ ];
+ const replayCounts={machine:2,machineAnalysis:4,machineReview:7};
+ function replayMachine(scene,frame){
+  const board=scene.querySelector('[data-film-machine]');
+  if(!board)return null;
+  // One agent active at a time, in the order from the recorded example.
+  const count=replayCounts[frame];
+  const events=recordedAgents.slice(0,count).map(([agent],i)=>({
+   agent,level:i,from:i?[i-1]:[],state:i===count-1?'live':'done',status:i===count-1?'Trabalhando':'Concluído'
+  }));
+  const graph=window.reversaMachineCircuit.create(board,events,{name:id=>recordedAgents.find(a=>a[0]===id)[1]});
+  graph.update(events);
+  const [,agent]=recordedAgents[count-1];
+  graph.node(count-1).dataset.film='19';
+  const room=board.closest('.cm'),log=room.querySelector('.cm-log'),row=log.querySelector('.cm-list li');
+  const cue=document.createElement('p');cue.className='cm-cue';cue.textContent='Em atividade agora · '+agent;
+  log.querySelector('.cm-list').before(cue);
+  const step=document.createElement('div');step.className='cm-event cm-summary';
+  const title=document.createElement('strong');title.textContent={
+   machine:'Examinar o código existente',machineAnalysis:'Organizar a arquitetura',machineReview:'Conferir a documentação'
+  }[frame];
+  const meta=document.createElement('span');meta.className='cm-meta';meta.textContent=agent+' · Trabalhando';
+  step.append(title,meta);row.classList.remove('rr-minor');row.dataset.state='live';row.replaceChildren(step);
+  log.querySelector('.cm-task small').textContent='Em andamento · '+(count-1)+(count===2?' etapa concluída':' etapas concluídas');
+  room.querySelector('.cm-board .cm-foot span').textContent='1 agente trabalhando';
+  return graph;
+ }
+
+ function replayDocumentation(scene){
+  const parent=scene.querySelector('#rr-content');
+  if(!parent)return;
+  const old=parent.querySelector('.sdd-nav'),legacy=parent.querySelector('.film-doc-evidence');
+  old?.remove();legacy?.remove();
+  const docs={
+   'README.md':'# Guia da Calculadora\n\n## Comece aqui\n- [Regras de cálculo](calculo/requirements.md)\n- [Arquitetura](architecture.md)\n- [Relatório de confiança](confidence-report.md)',
+   'calculo/requirements.md':'# Regras de cálculo\n\n## Regra da soma\n2 + 3 deve retornar 5. O teste do exemplo retornou 6.',
+   'calculo/design.md':'# Desenho do cálculo\n\nA operação selecionada deve aplicar somente a regra correspondente.',
+   'calculo/tasks.md':'# Tarefas do cálculo\n\nInvestigar a soma e conferir o resultado com 2 + 3.',
+   'architecture.md':'# Arquitetura\n\nA interface recebe os números; o cálculo aplica a operação selecionada.',
+   'confidence-report.md':'# Relatório de confiança\n\nA soma retornou 6 no teste. As outras operações ficaram fora dessa revisão.'
+  };
+  const project={path:'C:\\Projetos\\Calculadora de exemplo',docs};
+  const markdown=window.markdownit?.({html:false}).disable('image');
+  window.reversaDocuments.navigation(parent,project,{level:'completo',complete:true},markdown,()=>{});
+  parent.prepend(parent.querySelector('.sdd-nav'));
+  const title=scene.querySelector('#rr-intro');title.textContent='6 documentos gerados e revisados nesta demonstração.';
+ }
 
  function start(){
   if(app.inert||document.getElementById('rs-film')||app.querySelector('dialog[open]'))return;
@@ -20,7 +70,7 @@
   const screen=host.attachShadow({mode:'open'});
   // Inherit only the installed visual rules. Isolate all IDs, forms and icons.
   const sheet=new CSSStyleSheet();
-  const css=[...document.styleSheets].filter(s=>/\/(styles|tour)\.css$/.test(s.href||''));
+  const css=[...document.styleSheets].filter(s=>/\/(styles|tour|tour-browser)\.css$/.test(s.href||''));
   sheet.replaceSync(css.map(s=>[...s.cssRules].map(rule=>rule.cssText).join('\n')).join('\n'));
   screen.adoptedStyleSheets=[sheet];
   screen.innerHTML='<div class="film-scene" aria-hidden="true"></div>'+
@@ -36,7 +86,7 @@
   const description=box.querySelector(':scope > div');
   const isScrollable=()=>description.scrollHeight>description.clientHeight;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  let index=0,last='',target,marked=[],oldPoint=null,stopped=false;
+  let index=0,last='',target,marked=[],oldPoint=null,stopped=false,graph=null,browser=null;
   const stopMotion=()=>{for(const a of cursor.getAnimations({subtree:true}))a.cancel()};
   function leave(){
    if(stopped)return;
@@ -44,7 +94,9 @@
    stopMotion();
    window.removeEventListener('resize',layout);
    window.removeEventListener('keydown',keys,true);
-   reduced.removeEventListener('change',layout);
+   reduced.removeEventListener('change',motionPreference);
+   graph?.dispose();
+   browser?.dispose();
    host.remove();
    app.inert=false;
    const returnTo=[priorFocus,launch.closest('details')?.querySelector('summary'),app.querySelector('#rs-mobile-nav')].find(el=>el?.isConnected&&el.getClientRects().length);
@@ -82,9 +134,36 @@
     {duration:reduced.matches?260:410,delay:duration});
    oldPoint=final;
   }
+  function motionPreference(event){
+   if(reduced.matches)browser?.finish();
+   layout(event);
+  }
+  function layoutBrowser(){
+   const area=target.closest('.film-browser-stage');
+   const W=host.clientWidth,H=host.clientHeight,pad=12;
+   ring.hidden=false;cursor.hidden=true;
+   box.style.removeProperty('--height');
+   const w=box.offsetWidth,h=box.offsetHeight;
+   if(W>=w+460){
+    Object.assign(area.style,{inset:'0 '+(w+32)+'px 0 0'});
+    Object.assign(box.style,{left:(W-w-pad)+'px',top:Math.max(pad,(H-h)/2)+'px'});
+   }else{
+    if(h>H*.48)box.style.setProperty('--height',Math.floor(H*.48)+'px');
+    const top=H-box.offsetHeight-pad;
+    Object.assign(area.style,{inset:'0 0 '+(H-top+6)+'px 0'});
+    Object.assign(box.style,{left:Math.round((W-w)/2)+'px',top:top+'px'});
+   }
+   box.dataset.edge='pinned';
+   description.tabIndex=isScrollable()?0:-1;
+   area.style.setProperty('--browser-scale',Math.min(1,Math.max(.3,(area.clientHeight-16)/target.offsetHeight)));
+   const b=target.getBoundingClientRect(),v=area.getBoundingClientRect();
+   const left=Math.max(v.left,b.left),right=Math.min(v.right,b.right),top=Math.max(v.top,b.top),bottom=Math.min(v.bottom,b.bottom);
+   Object.assign(ring.style,{left:(left-3)+'px',top:(top-3)+'px',width:(right-left+6)+'px',height:(bottom-top+6)+'px'});
+  }
   function layout(event){
    if(stopped||!target||!end.hidden)return;
    const play=!event;
+   if(browser){layoutBrowser();return}
    if(marked.length){layoutGroup(event);return}
    target.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
    const rects=(marked.length?marked:[target]).map(node=>node.getBoundingClientRect());
@@ -162,7 +241,7 @@
    if(index===tape.length){
     target=null;
     ring.hidden=box.hidden=cursor.hidden=true;
-    scene.replaceChildren();last='';
+    graph?.dispose();graph=null;browser?.dispose();browser=null;scene.replaceChildren();last='';
     end.hidden=false;
     end.querySelector('strong').textContent=draft?'Prévia do tutorial':'ReversaShip';
     end.querySelector('p').textContent=draft?'As gravações do Reversa ainda estão pendentes. Você pode rever esta prévia em Ajuda → Tutorial.':'Para rever, abra Ajuda → Tutorial.';
@@ -171,19 +250,32 @@
    }
    end.hidden=true;ring.hidden=box.hidden=cursor.hidden=false;
    const item=tape[index];
-   if(last!==item.frame){
+   const frameKey=item.frame+":"+String(item.browser||"");
+   if(last!==frameKey){
     // Only pre-rendered, audited frames bundled with this release.
     const template=document.createElement('template');
-    template.innerHTML=parts[item.frame].map(i=>chunks[i]).join('');
+    const backdrop=item.browser==='local'?'request-bug':item.frame;
+    template.innerHTML=parts[backdrop].map(i=>chunks[i]).join('');
     for(const node of template.content.children)node.inert=true;
+    graph?.dispose();
+    browser?.dispose();browser=null;
     scene.replaceChildren(template.content);
+    graph=replayMachine(scene,item.frame);
+    if(item.frame==='pending')replayDocumentation(scene);
+    if(item.browser){
+     const calc=document.createElement("template"),stage=document.createElement("div");
+     calc.innerHTML=parts.reference.map(i=>chunks[i]).join("");
+     stage.className="film-browser-stage";
+     stage.append(calc.content);scene.append(stage);
+     browser=window.reversaTourBrowser.mount(stage.firstElementChild,item.browser,{reduced:reduced.matches});
+    }
     window.lucide.createIcons({root:scene,attrs:{width:16,height:16,'stroke-width':1.65}});
-    last=item.frame;
+    last=frameKey;
    }
    scene.dataset.panorama=item.panorama||'';
    for(const node of marked)node.removeAttribute('data-film-mark');
    const byFilm=at=>scene.querySelector('[data-film="'+at+'"]');
-   target=byFilm(item.at);
+   target=browser?scene.querySelector('.film-browser'):byFilm(item.at);
    marked=(item.together||[]).map(byFilm);
    if(!target||marked.some(node=>!node))return fail();
    for(const node of marked)node.setAttribute('data-film-mark','');
@@ -209,7 +301,7 @@
   window.addEventListener('keydown',keys,true);
   scene.addEventListener('scroll',event=>{if(marked.length)layout(event)},{passive:true});
   window.addEventListener('resize',layout);
-  reduced.addEventListener('change',layout);
+  reduced.addEventListener('change',motionPreference);
   document.body.append(host);
   app.inert=true;
   try{go(0)}catch(error){leave();throw error}

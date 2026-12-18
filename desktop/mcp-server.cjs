@@ -5,7 +5,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { createHash, randomUUID, timingSafeEqual } = require('node:crypto');
 const { version } = require('../package.json');
-const { createTaskCatalog } = require('./mcp-handoff.cjs');
+const { createTaskCatalog, taskState } = require('./mcp-handoff.cjs');
 const {routeFor,availableFlows,flowIds,depthOptions,layoutOptions} = require('./mcp-flows.cjs');
 
 const LOOPBACK = '127.0.0.1';
@@ -86,7 +86,7 @@ async function startMcp(config, adapter) {
       const outcome = route ? await adapter.dispatch(p,route,cancel,stillHolds) :
         await adapter.requestDocumentation(p,cancel,stillHolds);
       if (outcome?.status==='draft') {
-        return safeCall({fluxo:route.fluxo,status:'rascunho_aberto',projeto:p.name,
+        return safeCall({...(outcome.id?{id:outcome.id}:{}),fluxo:route.fluxo,status:'rascunho_aberto',projeto:p.name,
           mensagem:'O fluxo foi aberto na preparação do app. Nenhum executor foi iniciado. Revise e envie no ReversaShip.'});
       }
       if (outcome?.status !== 'started') {
@@ -121,7 +121,7 @@ async function startMcp(config, adapter) {
       inputSchema:z.strictObject({}),annotations:readOnly
     }, async () => safeCall({fluxos:availableFlows()}));
     mcp.registerTool('reversaship_encaminhar', {
-      description:'Encaminha opções ao fluxo nativo escolhido, após confirmação no app. Documentação pode iniciar; as demais rotas só abrem o rascunho. O contexto de correção ou de função fica só na preparação local: nunca é enviado ao executor.',
+      description:'Encaminha opções ao fluxo nativo escolhido, após confirmação no app. Documentação pode iniciar; as demais rotas só abrem o rascunho. O contexto de correção ou de função é um rascunho local, enviado ao executor somente se o proprietário revisar e responder no app.',
       inputSchema:z.strictObject({fluxo:z.enum(flowIds),profundidade:z.enum(depthOptions).optional(),
         organizacao:z.enum(layoutOptions).optional(),contexto:z.string().trim().min(1).max(600).optional()}),annotations:writes
     }, async input => {
@@ -153,11 +153,17 @@ async function startMcp(config, adapter) {
       return job ? safeCall(tasks.summary(p,id,job,true)) : errorResult('Tarefa não encontrada neste projeto autorizado.');
     });
     mcp.registerTool('reversaship_status', {
-      description:'Mostra o estado de um pedido de documentação desta execução do servidor MCP, sem ler arquivos, texto da sessão ou de outras tarefas.',
+      description:'Mostra o estado do pedido desta execução do servidor MCP, sem ler arquivos, texto da sessão ou outras tarefas.',
       inputSchema:z.strictObject({id:z.uuid()}), annotations:readOnly
     }, async ({id}) => {
-      const run = runs.get(id);
       const p = await project();
+      const draft = p && adapter.draftStatus?.(id);
+      if (draft && draft.key === p.key) {
+        const job = draft.session && adapter.job(draft.session);
+        if (job && job.project !== p.key) return errorResult('Pedido MCP não encontrado nesta execução.');
+        return safeCall({id,status:job ? taskState(job).status : draft.status});
+      }
+      const run = runs.get(id);
       if (!run || !p || run.key !== p.key) return errorResult('Pedido MCP não encontrado nesta execução.');
       const job = adapter.job(run.session);
       if (job && job.project !== p.key) return errorResult('Pedido MCP não encontrado nesta execução.');

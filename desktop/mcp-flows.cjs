@@ -27,7 +27,7 @@ function availableFlows() {
   return Object.entries(flows).map(([id,entry]) => ({
     fluxo:id,nome:entry.nome,operacao:entry.action==='start' ? 'iniciar_com_confirmacao_no_app' : 'abrir_rascunho_no_app',
     ...(entry.action==='start' ? {opcoes:{profundidade:Object.keys(depths),organizacao:Object.keys(layouts)}} :
-      ['corrigir','criar_funcao'].includes(id) ? {opcoes:{contexto:'texto de até 600 caracteres, visível no rascunho local; nunca enviado ao executor'}} : {})
+      ['corrigir','criar_funcao'].includes(id) ? {opcoes:{contexto:'texto de até 600 caracteres para revisão local; só é enviado se o proprietário responder no app'}} : {})
   }));
 }
 

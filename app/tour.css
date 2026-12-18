@@ -3,6 +3,7 @@
 #rr-sessions #rs-help summary,#rr-sessions #rs-tutorial{border-radius:6px;padding:7px 9px}
 #rr-sessions #rs-help summary:hover,#rr-sessions #rs-tutorial:hover{background:var(--rail-hover);color:var(--rail-ink)}
 #rr-sessions #rs-tutorial{width:100%;text-align:left;border:0;background:none;padding-left:26px}
+body:has(>#rs-film){overflow:hidden}
 #rs-film{position:fixed;inset:0;z-index:2147483647;isolation:isolate;overflow:hidden;background:light-dark(#eef2f9,#101522);font:14px/1.47 "Segoe UI Variable Text","Segoe UI",sans-serif}
 :host{--gold:#ffcf62;--night:#171e30;--white:#f5f7ff}
 :host [hidden]{display:none!important}
@@ -62,5 +63,3 @@
 /* The overview uses the product layout. Only the tour indicators are added. */
 .film-scene[data-grouped] #rr-sessions [data-film-mark]{outline:2px solid var(--gold);outline-offset:1px}
 .film-ring[data-grouped]{pointer-events:none;clip-path:inset(0 round 9px);box-shadow:none}
-.film-agent-current{font-weight:500;color:var(--ink);padding-inline-start:3px}
-.film-agent-current span{color:#7a4a12;background:#fff3d5;border:1px solid #d39b43;border-radius:12px;padding:1px 6px;font-size:.82em;white-space:normal}

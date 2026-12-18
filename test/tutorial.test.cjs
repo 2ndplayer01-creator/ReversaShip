@@ -21,7 +21,10 @@ test('a reprodução tem alvos únicos e não contém superfícies externas ou c
     assert.ok(tape.some(scene => scene.frame===id));
   }
   for (const {frame, at, label, text} of tape) {
-    assert.equal(html(frame).split('data-film="'+at+'"').length,2,frame+' '+label);
+    if(['machine','machineAnalysis','machineReview'].includes(frame)&&at===19){
+      assert.equal(html(frame).split('data-film-machine').length,2,frame+' '+label);
+      assert.match(script,/graph\.node\(count-1\)\.dataset\.film='19'/);
+    }else assert.equal(html(frame).split('data-film="'+at+'"').length,2,frame+' '+label);
     assert.ok(text && label);
   }
 });
@@ -53,6 +56,7 @@ test('conta, projeto, conexões, panorama, três exercícios e dois destinos de 
     assert.notEqual(cursor,-1,name);
   }
   assert.equal(tape.at(-1).frame,'managed-result');
+  assert.deepEqual(tape.filter(s=>s.browser).map(s=>[s.frame,s.browser]),[['reference','local'],['managed-result','remote']]);
   assert.match(html('ssh-form'), /aluno@servidor-exemplo\.invalid/);
   assert.match(html('sent'), /A versão em uso não foi trocada pelo app/);
   assert.match(html('sum'), /value="6"/);
@@ -65,7 +69,7 @@ test('envio simples termina sem ativação e o plano gerenciado distingue testar
   const delivery = tape.slice(tape.findIndex(step=>step.frame==='deploy'));
   assert.deepEqual(delivery.map(step=>step.frame), [
     'deploy','review','send','sent','managed','managed-test','managed-test',
-    'managed-confirm','managed-confirm','managed-result'
+    'managed-confirm','managed-confirm','managed-result','managed-result'
   ]);
   for(const id of ['review','send','sent']) {
     assert.doesNotMatch(html(id), /Atualizar servidor|Confirmar atualização|Atualização verificada/);

@@ -29,11 +29,11 @@ chmod +x ReversaShip-0.2.1-linux-x64.AppImage
 - **Ver o trabalho dos agentes.** Escolha um fluxo, como corrigir um bug ou criar uma função, e acompanhe as etapas e decisões pela Casa de Máquinas.
 - **Preparar a entrega.** Revise o que será enviado por SSH antes de ativar uma versão. A [produção local com túnel](producao-local-publica.md) é uma função separada, experimental e desligada por padrão.
 
-**Primeira vez?** Abra **Ajuda → Tutorial**. A calculadora de exemplo mostra documentação, correção de bug e criação de função sem usar teus projetos ou conectar contas. Quando quiser trabalhar com arquivos reais, vá em **Iniciar projeto** e conecte tua conta de IA em **Contas conectadas**.
+**Primeira vez?** Abra **Ajuda → Tutorial**. A calculadora de exemplo passa por documentação, correção, nova função e deploy sem tocar nos teus projetos. Acompanha os agentes na Casa de Máquinas e vê a calculadora ser testada em dois mini navegadores do tutorial, um local e um de servidor fictício. Quando quiser trabalhar com arquivos reais, vá em **Iniciar projeto** e conecte tua conta de IA em **Contas conectadas**.
 
 ## Conectar uma IA por MCP
 
-Um cliente MCP local compatível pode descobrir rotas, encaminhar pedidos e acompanhar o estado das tarefas no projeto que tu autorizou. **Documentar projeto** pode iniciar após confirmação no ReversaShip. Revisão, correção e nova função abrem só a preparação, sem pôr o executor pra rodar. O Reversa continua conduzindo os agentes internos. A conexão vem desligada e não expõe arquivos, comandos de terminal nem publicação.
+Um cliente MCP local compatível pode descobrir rotas, encaminhar pedidos e acompanhar o estado das tarefas no projeto que tu autorizou. **Documentar projeto** pode iniciar após confirmação no ReversaShip. Revisão, correção e nova função abrem a preparação sem pôr o executor pra rodar. Quando tu inicia uma correção ou função, o pedido pode seguir para o relato editável, sem precisar copiar de novo. O Reversa continua conduzindo os agentes internos. A conexão vem desligada e não expõe arquivos, comandos de terminal nem publicação.
 
 [**Veja como conectar o Codex e outros clientes locais →**](mcp-local.md)
 

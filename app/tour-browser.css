@@ -1,0 +1,49 @@
+/* Offline browser insert; distinct from the app screens around it. */
+.film-browser{--browser-accent:#ffcf62;position:relative;isolation:isolate;box-sizing:border-box;width:min(100%,532px);max-width:100%;margin:clamp(10px,4vh,32px) auto;overflow:hidden;border:1px solid #29354a;border-radius:15px;background:#151e2e;color:#f0f4fb;box-shadow:0 22px 54px #0c14234d;font:13px/1.35 "Segoe UI",sans-serif}
+.film-browser[data-kind=remote]{--browser-accent:#83e4c3}
+.film-browser-chrome{padding:7px 9px 8px}
+.film-browser-tabline,.film-browser-bar,.film-browser-footer{display:flex;align-items:center;gap:9px}
+.film-browser-tabline{min-height:24px}
+.film-browser-dots{display:flex;gap:4px;flex:none}
+.film-browser-dots i{width:6px;height:6px;border-radius:50%;background:#74819a}
+.film-browser-dots i:first-child{background:#f48a86}
+.film-browser-dots i:nth-child(2){background:#ffcf62}
+.film-browser-dots i:nth-child(3){background:#83e4c3}
+.film-browser-tab{padding:4px 10px;border-radius:7px 7px 0 0;background:#243147;font-weight:650}
+.film-browser-environment{margin-inline-start:auto;color:var(--browser-accent);font-size:11px;font-weight:700;text-align:right}
+.film-browser-bar{min-width:0}
+.film-browser-nav{flex:none;color:#8fa1bd;font:700 17px/1.15 system-ui}
+.film-browser-address{box-sizing:border-box;flex:1;min-width:0;padding:5px 8px;background:#263651;border-radius:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:12px/1.25 Consolas,monospace}
+.film-browser-go{padding:0 5px;color:var(--browser-accent);font-size:16px}
+.film-browser[data-typing] .film-browser-address{box-shadow:inset 0 0 0 1px var(--browser-accent)}
+.film-browser[data-typing] .film-browser-address::after{content:'▏';color:var(--browser-accent)}
+.film-browser-viewport{position:relative;min-height:216px;display:grid;place-items:center;background:#ecf0f8;color:#232d42}
+.film-browser-loading{position:absolute;inset:0;display:grid;place-items:center;padding:12px;text-align:center;color:#415071;font-weight:650}
+.film-browser[data-phase=loading] .film-browser-loading::before{content:"";position:absolute;inset:0 70% auto 0;height:3px;background:#4f46e5;animation:film-browser-progress .56s ease-out both;transform-origin:left}
+@keyframes film-browser-progress{from{transform:scaleX(.03)}to{transform:scaleX(3.33)}}
+.film-browser .film-calc{box-sizing:border-box;width:100%;min-height:0;gap:3px;padding:6px 4px;background:transparent}
+.film-browser .film-expression{font-size:15px;line-height:1.2;color:#374468}
+.film-browser .film-calc #calculator{width:min(100%,222px);padding:7px;border-radius:12px}
+.film-browser .film-calc #display{height:31px;margin-bottom:5px;padding:0 8px;border-radius:7px;font-size:19px}
+.film-browser .film-calc #keys{gap:3px}
+.film-browser .film-calc button{height:22px;min-height:0;padding:0;border-radius:5px;font-size:12px}
+.film-browser .film-calc small{font-size:9px}
+.film-browser-footer{box-sizing:border-box;min-height:27px;padding:4px 9px;justify-content:space-between;color:#aebcd3;font-size:11px}
+.film-browser-footer strong{color:#83e4c3;font-size:12px;white-space:nowrap}
+.film-browser [data-film-pressed]{outline:2px solid var(--browser-accent);outline-offset:-1px}
+.film-browser-pointer{position:absolute;left:0;top:0;z-index:2;width:21px;height:26px;pointer-events:none}
+.film-browser:not([data-pointer-active]) .film-browser-pointer{visibility:hidden}
+.film-browser-pointer svg{position:relative;transform-origin:2px 2px;fill:var(--browser-accent);stroke:#111a2b;stroke-width:1.65;stroke-linejoin:round;filter:drop-shadow(0 2px 2px #111a2b6a)}
+.film-browser-pointer i{position:absolute;left:-13px;top:-13px;width:28px;height:28px;border:2px solid var(--browser-accent);border-radius:50%;opacity:0}
+@media(max-width:435px),(max-height:570px){
+ .film-browser{margin:4px auto}
+ .film-browser-viewport{min-height:176px}
+ .film-browser .film-calc button{height:18px;font-size:11px}
+ .film-browser .film-calc #display{height:23px;font-size:16px}
+ .film-browser .film-calc{padding:4px 3px;gap:1px}
+ .film-browser .film-expression{font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){.film-browser-loading::before{animation:none!important}}
+
+.film-browser-stage{position:fixed;inset:0;z-index:12;pointer-events:none;display:grid;place-items:center;overflow:hidden;padding:7px}
+.film-browser-stage .film-browser{margin:0;width:min(86%,488px);transform:scale(var(--browser-scale,1))}

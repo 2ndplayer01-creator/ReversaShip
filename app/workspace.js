@@ -286,7 +286,7 @@ function save(){
  }
  window.openai?.setWidgetState?.({modelContent:{tela:({'Modelo':'Casa de máquinas','Modelos':'Casa de máquinas','Projeto':'Trabalho','Sessão':'Trabalho','Conexões':'Contas conectadas'})[s.page]||s.page,projeto:active().name},privateContent:structuredClone(s)}).catch(()=>{});
 }
-function show(page){if(mcpDraftContext&&(page!=='Projeto'||active()!==mcpDraftContext.project))mcpDraftContext=null;
+function show(page){if(mcpDraftContext&&(page!=='Projeto'||active()!==mcpDraftContext.project))discardMcpDraft();
  if(s.page==='Criar'&&page!=='Criar')delete s.pendingCreation;
  if(Object.hasOwn(projectEntryLinks,page)&&!Object.hasOwn(projectEntryLinks,s.page))s.launchReturn=s.page;
  if(s.page==='Conexões'&&page!=='Conexões'&&s.roomReturn){
@@ -917,6 +917,30 @@ function setRouteWarning(node,path){
  else node.replaceChildren(...expressNotice().childNodes);
 }
 let mcpDraftContext=null;
+const mcpRunIntake=new WeakMap();
+function reportMcpDraft(draft,draftState,session){
+ return desktop['mcp-route-receipt']({id:draft.id,project:draft.key,draftState,session}).catch(()=>false);
+}
+function discardMcpDraft(){
+ const draft=mcpDraftContext;mcpDraftContext=null;
+ if(draft)void reportMcpDraft(draft,'cancel');
+}
+function mcpIntakeValues(run,question,fields,draft){
+ const intake=mcpRunIntake.get(run);
+ if(!intake?.text||question.type!=='question')return draft;
+ const clean=label=>String(label||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+ const requested=label=>intake.kind==='bug'?
+  /^(o que aconteceu|o que deu errado|descreva (o )?(bug|erro|defeito|problema)|relato (do )?(bug|erro|defeito))\b/.test(clean(label)):
+  /^(qual (a )?funcao|qual funcionalidade|qual recurso|descreva (a )?(funcao|funcionalidade|feature)|o que (voce )?quer (adicionar|implementar))\b/.test(clean(label));
+ const matches=fields.filter(f=>requested(f.label)&&!f.approval&&!f.options);
+ if(matches.length!==1||String(draft[matches[0].id]||'').trim())return draft;
+ const key=matches[0].id;
+ if(!intake.question)intake.question=question;
+ if(intake.question!==question)return draft;
+ intake.values??={...draft,[key]:intake.text};
+ info('Rascunho de um agente externo via MCP. Confira e edite o texto abaixo antes de enviar ao Reversa.');
+ return intake.values;
+}
 function routeGuide(initial='docs',parent=content,available=null,queue=false){
  if(!available){const viewer=flowPreview(parent,initial);const p=active(),mode=flowKinds.indexOf(initial),run=p.specialRun;
   const selection=run?.kind===initial?{...run.preferences,path:run.path,mode:run.mode}:p.questionRun?.kind===initial?p.questionRun:p.flowRequests?.[mode];
@@ -998,13 +1022,13 @@ function routeGuide(initial='docs',parent=content,available=null,queue=false){
   })||p.pending===mode&&selectedPath(p,mode)===path);
   const existing=busy&&(waiting||sameWork);
   config.hidden=picking;
-  if(home&&mcpDraftContext&&(mcpDraftContext.project!==p||picking||mcpDraftContext.kind!==kind||path!=='standard'))mcpDraftContext=null;
+  if(home&&mcpDraftContext&&(mcpDraftContext.project!==p||picking||mcpDraftContext.kind!==kind||path!=='standard'||kind==='feature'&&choice.mode!=='guided'))discardMcpDraft();
   const handoff=home&&!picking&&mcpDraftContext;
-  mcpContext.replaceChildren();mcpContext.hidden=!(handoff?.kind===kind&&path==='standard');
+  mcpContext.replaceChildren();mcpContext.hidden=!(handoff?.text&&handoff.kind===kind&&path==='standard');
   if(!mcpContext.hidden){
    const label=h('label',undefined,'rr-label'), box=h('textarea');
    label.append(h('span','Contexto do pedido MCP'),box);box.readOnly=true;box.rows=4;box.value=handoff.text;
-   mcpContext.append(label,h('p','Use este contexto se fizer sentido. Ele não é enviado ao Reversa.','rr-minor'));
+   mcpContext.append(label,h('p','Contexto recebido de um agente externo. Ao iniciar, ele vai para o relato editável e só segue ao Reversa se você enviar a resposta.','rr-minor'));
   }
   setRouteWarning(eligibility,path);
   eligibility.hidden=config.hidden||!(path==='quick'||kind==='bug'&&!special&&alt);
@@ -1045,10 +1069,13 @@ function routeGuide(initial='docs',parent=content,available=null,queue=false){
      if(p.purpose===mode&&saved&&Object.entries(selected).every(([key,value])=>saved[key]===value)){show('Sessão');return}
      leavePreparation(p);
     }
+    const mcpDraft=handoff===mcpDraftContext&&handoff?.kind===kind&&path==='standard'?handoff:null;
+    if(mcpDraft&&!p.engine.defaultModel){note('Escolha o modelo deste projeto','Escolha um modelo antes de iniciar este pedido.');return}
+    if(mcpDraft){mcpDraftContext=null;void reportMcpDraft(mcpDraft,'starting');}
     (p.flowRequests??={})[mode]=selected;
     if(kind==='bug')p.bugControl=choice.control;
     if(!queue&&!p.stage){p.preparing=true;p.beforePreparation=p.questionRun||null;guide.picked=false;guide.more=false}
-    start(mode);
+    start(mode,null,mcpDraft);
    },'rr-primary');
    if(!picking&&custom)requestEditor(p,guide,config,submit);
    if(!picking&&review){
@@ -1524,11 +1551,11 @@ function showSpecialStep(p){
  }
 }
 
-function start(mode,finding=null){const p=active();
+function start(mode,finding=null,mcpDraft){const p=active();
  if(!workAvailable(p))return;
  if(mode===0){show('Criar');return}
  if(p.stage==='done'&&p.pending!==mode)parkPending(p);
- p.activeFinding=finding;const opts=p.flowRequests?.[mode]||{};startJourney(p,flowKinds[mode],pathFor(flowKinds[mode],opts),opts);
+ p.activeFinding=finding;const opts=p.flowRequests?.[mode]||{};startJourney(p,flowKinds[mode],pathFor(flowKinds[mode],opts),opts,undefined,undefined,mcpDraft);
 }
 let creatingFolder=false;
 async function startNew(name,path=projectList.join(defaultProjectFolder,name),folderKey,allowCode=false){
@@ -3783,8 +3810,7 @@ function models(){
  const ol=h('ol',undefined,'cm-list');log.append(cue,ol);
  const boardHead=h('div',undefined,'cm-panel-head'),boardTitle=h('h2'),status=h('span',undefined,'cm-mode');boardHead.append(boardTitle,status);board.append(boardHead);
  const body=h('div'),foot=h('div',undefined,'cm-foot'),footText=h('span');board.append(body,foot);foot.append(footText);
- let ro=null,timer=null,events=[],last='',plot=null,wires=null,rows=[],nodeMap=new Map(),links=[],listButtons=[],rosterRows=[],phaseNote='';
- const ns='http://www.w3.org/2000/svg',svg=tag=>document.createElementNS(ns,tag);
+ let graph=null,timer=null,events=[],last='',listButtons=[],rosterRows=[],phaseNote='';
  function switchView(view){ui.view=view;last='';compose();save()}
  function showModelSummary(){
   const summary=content.querySelector('.cm-project-model');
@@ -3825,36 +3851,8 @@ function models(){
   }
   search();filter.oninput=search;
  }
- function geometry(){
-  if(!plot?.isConnected||!wires)return;
-  const rect=plot.getBoundingClientRect();if(!rect.width)return;
-  links.forEach(l=>{
-   const a=nodeMap.get(l.from),b=nodeMap.get(l.to);if(!a||!b)return;
-   const ar=a.getBoundingClientRect(),br=b.getBoundingClientRect(),x=ar.x+ar.width/2-rect.x,y=ar.bottom-rect.y,xx=br.x+br.width/2-rect.x,yy=br.y-rect.y;
-   const mid=(y+yy)/2,d='M '+x+' '+y+' C '+x+' '+mid+', '+xx+' '+mid+', '+xx+' '+(yy-2);
-   l.path.setAttribute('d',d);l.tip.setAttribute('d','M '+(xx-2.8)+' '+(yy-6)+' l 2.8 4 2.8 -4');
-   l.motion.setAttribute('path',d);
-  });
- }
- function circuit(){
-  plot=h('div',undefined,'cm-plot');body.append(plot);wires=svg('svg');wires.classList.add('cm-wires');wires.setAttribute('aria-hidden','true');plot.append(wires);rows=[];nodeMap=new Map();links=[];
-  events.forEach((a,i)=>{
-   if(!a.agent)return;
-   const same=!a.from.length&&[...nodeMap.values()].findLast(n=>n.dataset.agent===a.agent);
-   if(same){nodeMap.set(i,same);return}
-   let level=rows[a.level];if(!level){level=h('div',undefined,'cm-level');rows[a.level]=level;plot.append(level)}
-   const b=btn(level,'',ev=>showAgent(a.agent,ev.currentTarget),'cm-node');b.dataset.agent=a.agent;b.append(h('strong',roomName(a.agent)),h('small'));nodeMap.set(i,b);
-   a.from.forEach(from=>{
-    const g=svg('g'),path=svg('path'),tip=svg('path'),dot=svg('circle'),motion=svg('animateMotion');
-    g.classList.add('cm-link');path.classList.add('cm-line');tip.classList.add('cm-line');dot.classList.add('cm-packet');dot.setAttribute('r','3.3');
-    motion.setAttribute('dur','1.6s');motion.setAttribute('repeatCount','2');motion.setAttribute('begin','indefinite');motion.setAttribute('fill','remove');
-    motion.addEventListener('endEvent',()=>{dot.style.visibility='hidden'});dot.append(motion);g.append(path,tip,dot);wires.append(g);links.push({from,to:i,g,path,tip,dot,motion,wasLive:false});
-   });
-  });
-  ro=new ResizeObserver(geometry);ro.observe(plot);geometry();
- }
  function compose(){
-  if(ro)ro.disconnect();ro=null;body.replaceChildren();plot=null;wires=null;links=[];nodeMap.clear();rosterRows=[];
+  graph?.dispose();graph=null;body.replaceChildren();rosterRows=[];
   events=roomEvents(p,task);
   flow.setAttribute('aria-pressed',String(ui.view==='flow'));all.setAttribute('aria-pressed',String(ui.view==='all'));
   boardTitle.textContent=ui.view==='all'?'Equipes do Reversa':'Fluxo entre agentes';
@@ -3862,7 +3860,7 @@ function models(){
    task?.queued?'Na fila':task?.current?'Sessão do projeto':task?'Histórico da tarefa':'Sem tarefa';
   status.classList.toggle('cm-inactive',!task?.current&&!task?.demo);
   if(ui.view==='all')roster();
-  else if(events.some(a=>a.agent))circuit();
+  else if(events.some(a=>a.agent))graph=window.reversaMachineCircuit.create(body,events,{name:roomName,onAgent:showAgent});
   else body.append(h('p',task?.queued?'Os agentes aparecerão quando este pedido começar.':task?.current?'Aguardando o primeiro agente desta tarefa.':task?'Não há agentes registrados nesta tarefa.':'Quando você iniciar um trabalho neste projeto, as passagens entre os agentes aparecerão aqui.','cm-empty'));
   foot.replaceChildren(footText);
  if((!task||task.demo)&&!desktop){
@@ -3893,8 +3891,7 @@ function models(){
  }
  function mark(){
   listButtons.forEach(({i,b,note})=>{const yes=i===ui.selected&&!!note.textContent;if(note.textContent)b.setAttribute('aria-expanded',String(yes));note.hidden=!yes});
-  nodeMap.forEach(b=>{b.dataset.marked=String(b===nodeMap.get(ui.selected))});
-  links.forEach(l=>{l.g.dataset.selected=String(l.to===ui.selected)});
+  graph?.mark(ui.selected);
  }
  function updateScope(){
   if(scopeText.isConnected){
@@ -3917,21 +3914,13 @@ function models(){
   cue.hidden=!cue.textContent;
   footText.textContent=ui.view==='all'?agentIndex.length+' agentes em '+teamNames.length+' equipes':waiting?phaseNote:live.length===1?'1 agente trabalhando':live.length?live.length+' agentes trabalhando':phaseNote;
   const replay=foot.querySelector('[data-replay]');if(replay)replay.hidden=!!task&&!isDone;
-  const display=new Map(),priority={future:0,past:0,done:1,wait:2,live:3};
-  nodeMap.forEach((b,i)=>{const row=events[i],prior=display.get(b);if(!prior||priority[row.state]>=priority[prior.state])display.set(b,row)});
-  display.forEach((a,b)=>{b.dataset.state=a.state;const waiting=events.some(row=>row.agent===a.agent&&row.status==='Aguarda sua resposta');const state=a.state==='live'&&waiting?'Trabalhando · aguarda resposta':a.status;b.lastChild.textContent=state;b.setAttribute('aria-label',roomName(a.agent)+' · '+state+' · ver agente')});
-  for(const l of links){
-   const state=events[l.to].state;l.g.dataset.state=state;
-   const playing=state==='live';if(!playing||!l.wasLive)l.dot.style.visibility='hidden';
-   if(playing&&!l.wasLive&&!matchMedia('(prefers-reduced-motion: reduce)').matches){geometry();l.dot.style.visibility='visible';l.motion.beginElement?.()}
-   l.wasLive=playing;
-  }
+  graph?.update(events);
   for(const {id,row,dot,text} of rosterRows){const a=getAgentState(id);dot.dataset.state=a.state;text.textContent=a.status;row.setAttribute('aria-label',roomName(id)+' · '+a.status+' · ver agente')}
   timeline();mark();el('rr-live').textContent='Casa de máquinas. '+taskStatus.textContent;
  }
  compose();if(task?.demo||p.engine.run?.until)timer=setInterval(update,650);
  refreshRoomProgress=updateScope;
- stopRoom=()=>{clearInterval(timer);ro?.disconnect();refreshRoomProgress=null};
+ stopRoom=()=>{clearInterval(timer);graph?.dispose();refreshRoomProgress=null};
  if(ui.reopen){delete ui.reopen;modelDialog(model,showModelSummary)}
 }
 function draftLocation(){
@@ -5148,6 +5137,7 @@ function confirmSessionAnswer(p,run,focus,value){
  if(!request||request.status==='Resposta enviada')return;
  if(run.sendingAnswer===request.id)delete run.sendingAnswer;
  request.answer=responseText(focus.step.fields,value);
+ const intake=mcpRunIntake.get(run);if(intake?.question===focus.step){delete intake.text;delete intake.values;delete intake.question}
  request.status='Resposta enviada';request.ended=Date.now();
  remember(p,run,'Você',request.answer);
  const trace=p.engine.history.findLast(item=>item.runId===run.id);
@@ -5184,9 +5174,12 @@ function sendSessionAnswer(p,expected,answer){
 function dispatchObservedLaunch(p,run,onLaunch){
  if(p.journey!==run||!run.launch||run.launch.sending)return;
  const launch=run.launch;launch.sending=true;delete run.deliveryError;
- sendToSession(p,launch.action,launch.payload,()=>{launch.sending=false;launch.retry=true;onLaunch?.()},()=>{delete run.launch;onLaunch?.(run.token)});
+ sendToSession(p,launch.action,launch.payload,()=>{launch.sending=false;launch.retry=true;onLaunch?.()},()=>{
+  delete run.launch;onLaunch?.(run.token);
+  const draft=mcpRunIntake.get(run);if(draft)void reportMcpDraft(draft,'bind',run.token);
+ });
 }
-function startJourney(p,kind,path,opts={},record,onLaunch){
+function startJourney(p,kind,path,opts={},record,onLaunch,mcpDraft){
  if(!workAvailable(p))return;
  if(desktop){
   if(!p.path){editProduction(p);return}
@@ -5197,8 +5190,8 @@ function startJourney(p,kind,path,opts={},record,onLaunch){
    return;
   }
   if(!projectSessions.has(id)){
-   void bindProject(p).then(()=>{if(active()===p)startJourney(p,kind,path,opts,record)})
-    .catch(error=>note('Não foi possível iniciar',error.message));
+   void bindProject(p).then(()=>{if(active()===p)startJourney(p,kind,path,opts,record,onLaunch,mcpDraft);else if(mcpDraft)void reportMcpDraft(mcpDraft,'cancel')})
+    .catch(error=>{if(mcpDraft)void reportMcpDraft(mcpDraft,'cancel');note('Não foi possível iniciar',error.message)});
    return;
   }
  }
@@ -5221,6 +5214,7 @@ function startJourney(p,kind,path,opts={},record,onLaunch){
    return;
   }
   if(source==='session'&&needsCoverage(flowKinds.indexOf(kind),path)&&p.sessionDocumented!==true){
+   if(mcpDraft)void reportMcpDraft(mcpDraft,'blocked');
    const ledger=journal(p),pending=record||ledger.find(t=>!t.archivedAt&&t.source==='session'&&t.kind===kind&&t.path===path&&t.status==='Bloqueada')||
     {id:jId(p),source,kind,path,type:'Fluxo iniciado por você',name:opts.subject||journeyLabel(kind,path),at:Date.now()};
    Object.assign(pending,{status:'Bloqueada',detail:'Aguarda confirmação da documentação completa deste projeto.',launchOptions:opts});
@@ -5242,6 +5236,7 @@ function startJourney(p,kind,path,opts={},record,onLaunch){
   if(source==='demo'&&task.savedParents){p.journeyStack=task.savedParents;delete task.savedParents}
   if(source==='session'){
    run.token=crypto.randomUUID();run.sequence=-1;
+   if(mcpDraft)mcpRunIntake.set(run,mcpDraft);
    if(record?.savedSession){run.resumeSession=record.savedSession;run.messageDraft=record.savedMessageDraft||'';run.resumeFrom=record.lastObserved||null}
    observeStep(p,run,{type:'waiting',id:'opening',title:'Aguardando o Reversa',detail:'Aguardando confirmação da sessão deste projeto.',fields:[]},'start');
    run.launch={action:record&&(record.externalId||recordPriorStart)?'resume':'start',payload:{options:structuredClone(opts),previousSession:record?.savedSession,externalTask:record?.externalId,
@@ -5358,9 +5353,9 @@ async function acceptMcpRoute(message){
    Object.assign(menu,{kind,picked:true,more:false,family:null,step:null});
    const choices=menu.choices??={};
    choices[kind]={...choices[kind],path,mode:'guided',route:'completo',control:'gated',defaults:false};
-   if(['bug','feature'].includes(kind)&&typeof route.contexto==='string'&&route.contexto.length<=600)
-    mcpDraftContext={project:p,kind,text:route.contexto};
-   else mcpDraftContext=null;
+   discardMcpDraft();
+   if(['bug','feature'].includes(kind))mcpDraftContext={project:p,key:message.project,id:message.id,kind,
+    ...(typeof route.contexto==='string'&&route.contexto.length<=600?{text:route.contexto}:{})};
    show('Projeto');
    return receipt(undefined,false,true);
   }
@@ -5730,6 +5725,7 @@ function showDocumentationReview(p,run,review){
  update();
 }
 const workSelections=new WeakMap();
+const typeIsNativeMcpIntake=interaction=>interaction.type==='fields'&&!interaction.shortcut&&Array.isArray(interaction.fields);
 function renderNativeInteraction(p,run,interaction,expected){
  const activeQuestion=run.current.type==='question';
  const current=run.current;
@@ -5761,7 +5757,8 @@ function renderNativeInteraction(p,run,interaction,expected){
    },'rr-primary');send.disabled=!ready();
   }
  }
- const draft=activeQuestion?(run.draft??={}):(run.interactionDraft??={});
+ let draft=activeQuestion?(run.draft??={}):(run.interactionDraft??={});
+ if(activeQuestion&&typeIsNativeMcpIntake(interaction))draft=mcpIntakeValues(run,current,interaction.fields.map(([id,label])=>({id:'native-'+id,label})),draft);
  return window.renderReversaDecision({interaction,host:content,draft,ready,answer,save,h,btn,attachments:desktop&&attachments,assist:answerAssistant(p,run)});
 }
 function conversationPanel(messages){
@@ -5981,7 +5978,9 @@ function renderJourneyWork(p){
  if(!renderedInteraction&&event.type==='question'&&!reviewQuestion){
   const hint=window.reversaWork.responseHint(event);
   if(hint)info(hint);
-  const values=run.draft??=(run.opts.deferredQuestion&&task.draft?{answer:task.draft}:{}),box=h('div',undefined,'journey-fields');content.append(box);
+  const base=run.draft??=(run.opts.deferredQuestion&&task.draft?{answer:task.draft}:{});
+  const plainFields=event.fields.filter(f=>f.type==='text'&&!f.options&&!f.approval);
+  const values=event.reviewFile?base:mcpIntakeValues(run,event,plainFields,base),box=h('div',undefined,'journey-fields');content.append(box);
   const {fields,validate}=journeyInputs(box,event,values,()=>save());
   const ready=()=>expected===p.stage&&!run.sendingAnswer&&!run.stopping&&run.current===event;
   const reply=primary(run.sendingAnswer?'Enviando resposta…':event.action||'Enviar resposta',()=>{

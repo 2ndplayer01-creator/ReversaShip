@@ -68,4 +68,4 @@ function createTaskCatalog(adapter) {
   return {list,summary};
 }
 
-module.exports = { createTaskCatalog };
+module.exports = { createTaskCatalog, taskState };

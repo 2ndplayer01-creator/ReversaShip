@@ -186,6 +186,10 @@ function setupMcp() {
   if (!mcpConfig) return;
   const bridge = createMcpDesktop({
     notify,
+    sessionMatches:(key,flow,id)=>{
+      const job=store.data.sessions[id];
+      return job?.project===key && job.skill===({corrigir:'reversa-debugger',criar_funcao:'reversa-forward'})[flow];
+    },
     eligible: project => !!window && !window.isDestroyed() && !window.webContents.isLoading() &&
       store.data.view?.id === project.key && !sessions.running.has(sessions.reservedFolder(project)),
     confirm: async (project, signal, route) => {
@@ -197,7 +201,7 @@ function setupMcp() {
         message:draft ? 'Abrir preparação: '+route.nome+'?' : 'Iniciar Documentar projeto?',
         detail:project.name + '\n' + project.folder + (options ? '\n'+options : '') +
           (draft ? '\n\nNenhum executor será iniciado. Você pode conferir o fluxo antes de enviar.' +
-            (route.contexto ? '\nO contexto recebido fica somente na preparação.' : '') :
+            (route.contexto ? '\nO contexto só segue ao Reversa se você revisá-lo e enviar como resposta.' : '') :
             '\n\nO ReversaShip usará o modelo configurado para o projeto. As próximas decisões ficam no aplicativo.'),
         buttons:[draft?'Abrir preparação':'Iniciar documentação','Cancelar'],defaultId:1,cancelId:1,noLink:true,signal
       });
@@ -208,6 +212,7 @@ function setupMcp() {
   void startMcp(mcpConfig,{
     projects:() => Object.values(store.data.projects),
     dispatch:bridge.dispatch,
+    draftStatus:bridge.draftStatus,
     requestDocumentation:bridge.requestDocumentation,
     jobs:() => Object.values(store.data.sessions),
     job:id => store.data.sessions[id]

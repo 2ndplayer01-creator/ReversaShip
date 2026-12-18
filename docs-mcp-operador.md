@@ -2,12 +2,12 @@
 
 ## Princípio
 
-A interface dá um lugar ao trabalho: mostra o projeto, o fluxo, as decisões, o estado e o resultado. O MCP poupa os cliques de levar um pedido até esse lugar. Ele é um operador externo; o Reversa e seus agentes continuam sendo os executores. A Casa de Máquinas segue como ponto de acompanhamento.
+A interface dá um lugar ao trabalho: mostra o projeto, o fluxo, as decisões, o estado e o resultado. O MCP poupa os cliques de levar um pedido até esse lugar, sem roubar da interface a função de mostrar e explicar o trabalho. Ele é um operador externo; o Reversa e seus agentes continuam sendo os executores. A Casa de Máquinas segue como ponto de acompanhamento.
 
 ## Contrato de uma rota
 
 1. **Identificar.** Um cliente compatível só descobre o projeto autorizado e as rotas que aquela conexão oferece. A integração local começa desligada.
-2. **Encaminhar.** Use uma rota estruturada e específica. Não trate toda intenção como pedido genérico. Mantenha o contexto visível ao proprietário nas rotas de rascunho.
+2. **Encaminhar.** Use uma rota estruturada e específica. Não trate toda intenção como pedido genérico. Mantenha o contexto visível. Se o proprietário iniciar correção ou função, leve o texto para o campo de relato compatível sem enviar a resposta automaticamente.
 3. **Respeitar aprovações.** Quando a ação exigir uma decisão, use o fluxo de confirmação do próprio ReversaShip. Uma sugestão do cliente não é autorização.
 4. **Devolver estado verificável.** Diferencie rascunho aberto, solicitação recebida, aguardando decisão, execução e resultado. Não informe uma conclusão que o app não registrou.
 5. **Limitar a exposição.** A consulta de estado não é exportação de arquivos, transcrições, segredos ou credenciais. Não ofereça terminal, publicação ou acesso genérico a operações externas.

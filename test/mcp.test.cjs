@@ -66,7 +66,7 @@ test('local protocol authenticates, limits scope and asks in app before starting
   });
   const server=await startMcp({port:0,token,project:folder},{
     projects:()=>projects,dispatch:bridge.dispatch,requestDocumentation:bridge.requestDocumentation,job:id=>jobs.get(id),
-    jobs:()=>[scopedExisting,otherExisting,unsupported,...jobs.values()]
+    draftStatus:bridge.draftStatus,jobs:()=>[scopedExisting,otherExisting,unsupported,...jobs.values()]
   });
   t.after(()=>server.stop());
   const endpoint=new URL('http://127.0.0.1:'+server.port+'/mcp');
@@ -105,6 +105,11 @@ test('local protocol authenticates, limits scope and asks in app before starting
   assert.equal((await call('reversaship_encaminhar',{fluxo:'criar_funcao',contexto:'x'.repeat(601)})).isError,true);
   const draft=(await call('reversaship_encaminhar',{fluxo:'corrigir',contexto:'Soma de 2 e 3 mostra 6.'})).structuredContent;
   assert.equal(draft.status,'rascunho_aberto');
+  assert.match(draft.id,/^[a-f0-9-]{36}$/);
+  assert.equal((await call('reversaship_status',{id:draft.id})).structuredContent.status,'rascunho_aberto');
+  assert.equal(bridge.receipt({id:draft.id,project:other.key,draftState:'starting'}),false);
+  assert.equal(bridge.receipt({id:draft.id,project:calculator.key,draftState:'cancel'}),true);
+  assert.equal((await call('reversaship_status',{id:draft.id})).structuredContent.status,'cancelado_no_app');
   assert.equal(drafts,1);
   assert.equal(executions,0);
   assert.equal(seenRoutes[0].kind,'bug');
@@ -150,7 +155,7 @@ test('closed consent or lost client approval cannot start the local workflow', a
   assert.equal(documentationStatus({running:false,events:[{type:'completed',scope:'work',documented:false}]}),'sem_resultado_confirmado');
 });
 
-test('Windows app launches the normal documentation session only after MCP consent', {
+test('Windows routes calculator report, keeps approval native, and correlates handoff', {
   timeout:35000,skip:process.platform !== 'win32'
 }, async t => {
   const {_electron}=require('playwright-core');
@@ -160,7 +165,8 @@ test('Windows app launches the normal documentation session only after MCP conse
   await fs.mkdir(folder,{recursive:true});
   await fs.mkdir(data);
   await fs.writeFile(path.join(folder,'package.json'),'{"name":"calculadora-mcp"}');
-  await fs.writeFile(path.join(folder,'index.js'),'module.exports = (a,b) => a+b;');
+  await fs.writeFile(path.join(folder,'index.js'),'module.exports = (a,b) => a+b+1;');
+  assert.equal(require(path.join(folder,'index.js'))(2,3),6);
   const key='local/CalculadoraMcp';
   await fs.writeFile(path.join(data,'workspace.json'),JSON.stringify({
     projects:{[key]:{key,name:'CalculadoraMcp',folder,githubAsked:true}},
@@ -197,6 +203,7 @@ test('Windows app launches the normal documentation session only after MCP conse
     const view=JSON.parse(localStorage.getItem('rs-workspace:'+location.pathname));
     view.revision+=100;
     view.projects[view.id].engine.defaultModel={acct:'mcp_test',model:'mock'};
+    view.projects[view.id].sessionDocumented=true;
     window.dispatchEvent(new CustomEvent('openai:set_globals',{detail:{globals:{widgetState:{privateContent:view}}}}));
     await window.reversaDesktop['save-view'](view);
   });
@@ -210,11 +217,27 @@ test('Windows app launches the normal documentation session only after MCP conse
       globalThis.mcpLab.prompts.push({message:opts.message,defaultId:opts.defaultId});
       return {response:globalThis.mcpLab.approve?0:1};
     };
+    const baseStatus=Sessions.prototype.status;
+    Sessions.prototype.status=async function(project){return {...await baseStatus.call(this,project),documented:true}};
     Sessions.prototype.run=async function(project,job,request,folder){
-      globalThis.mcpLab.launches.push({project:project.key,entry:job.entry,opts:job.options,action:request.action});
+      globalThis.mcpLab.launches.push({project:project.key,entry:job.entry,opts:job.options,action:request.action,
+        ...(request.action==='answer'?{value:request.value}:{})});
       try{
         await this.publish(job,{type:'busy',scope:'session'});
-        await this.publish(job,{type:'completed',scope:'work',title:'Documentação fixture pronta',documents:{},documented:true});
+        if(job.skill==='reversa-debugger'&&request.action==='start'){
+          await this.publish(job,{type:'question',id:'fixture-intake',title:'Descrever o defeito',fields:[
+            {id:'area',type:'text',label:'Em que parte do app?'},
+            {id:'report',type:'text',label:'O que aconteceu?'}]});
+        }else if(job.skill==='reversa-debugger'){
+          await this.publish(job,{type:'question_closed',id:'fixture-intake'});
+          await this.publish(job,{type:'completed',scope:'work',title:'Relato fixture recebido'});
+        }else if(job.skill==='reversa-forward'&&request.action==='start'){
+          await this.publish(job,{type:'question',id:'feature-intake',title:'Definir a função',fields:[
+            {id:'feature',type:'text',label:'Qual função você quer adicionar?'}]});
+        }else if(job.skill==='reversa-forward'){
+          await this.publish(job,{type:'question_closed',id:'feature-intake'});
+          await this.publish(job,{type:'completed',scope:'work',title:'Função fixture recebida'});
+        }else await this.publish(job,{type:'completed',scope:'work',title:'Documentação fixture pronta',documents:{},documented:true});
       }finally{
         job.running=false;this.running.delete(folder);await this.publish(job,{type:'idle',scope:'session'});
       }
@@ -251,6 +274,55 @@ test('Windows app launches the normal documentation session only after MCP conse
   assert.deepEqual(await app.evaluate(()=>globalThis.mcpLab.launches),[]);
   await page.locator('#rs-back-flows').click();
   assert.equal(await page.getByLabel('Contexto do pedido MCP').count(),0);
+  assert.equal((await call('reversaship_status',{id:draft.structuredContent.id})).structuredContent.status,'cancelado_no_app');
+  const routes=(await call('reversaship_fluxos',{})).structuredContent.fluxos;
+  const bug=routes.find(item=>item.nome==='Consertar algo');
+  const context='A calculadora tá somando errado: 2 + 3 devolve 6. O esperado é 5.';
+  const calculator=(await call('reversaship_encaminhar',{fluxo:bug.fluxo,contexto:context})).structuredContent;
+  assert.equal(calculator.status,'rascunho_aberto');
+  assert.equal(await page.getByLabel('Contexto do pedido MCP').inputValue(),context);
+  assert.deepEqual(await app.evaluate(()=>globalThis.mcpLab.launches),[]);
+  await page.getByRole('button',{name:'Iniciar consertar algo',exact:true}).click();
+  const report=page.getByLabel('O que aconteceu?',{exact:true});
+  await report.waitFor();
+  assert.equal(await report.inputValue(),context);
+  assert.equal(await report.evaluate(field=>field.readOnly),false);
+  assert.equal(await page.getByLabel('Em que parte do app?',{exact:true}).inputValue(),'');
+  assert.deepEqual(await app.evaluate(()=>globalThis.mcpLab.launches),[
+    {project:key,entry:{skill:'reversa-debugger',args:[]},opts:{kind:'bug',route:'completo',control:'gated'},action:'start'}
+  ]);
+  assert(!((await fs.readFile(path.join(data,'workspace.json'),'utf8')).includes(context)));
+  assert.equal((await call('reversaship_status',{id:calculator.id})).structuredContent.status,'aguarda_resposta_no_app');
+  await page.getByLabel('Em que parte do app?',{exact:true}).fill('Soma');
+  await report.fill(context+' Confirmado no teste.');
+  await page.getByRole('button',{name:'Enviar resposta',exact:true}).click();
+  await page.getByText('Relato fixture recebido',{exact:true}).first().waitFor();
+  assert.equal((await call('reversaship_status',{id:calculator.id})).structuredContent.status,'concluida');
+  const bugLaunches=await app.evaluate(()=>globalThis.mcpLab.launches);
+  assert.equal(bugLaunches.length,2);
+  assert.deepEqual(bugLaunches[1].entry,{skill:'reversa-debugger',args:[]});
+  assert.equal(bugLaunches[1].action,'answer');
+  assert.equal(bugLaunches[1].value.report,context+' Confirmado no teste.');
+  assert.equal(require(path.join(folder,'index.js'))(2,3),6);
+  await page.getByRole('button',{name:'Escolher outro trabalho',exact:true}).click();
+  const feature=(await call('reversaship_encaminhar',{fluxo:'criar_funcao',contexto:'Adicionar cálculo de porcentagem.'})).structuredContent;
+  assert.match(feature.id,/^[a-f0-9-]{36}$/);
+  await page.getByRole('button',{name:'Iniciar criar uma função',exact:true}).click();
+  const featureQuestion=page.getByLabel('Qual função você quer adicionar?',{exact:true});
+  await featureQuestion.waitFor();
+  assert.equal(await featureQuestion.inputValue(),'Adicionar cálculo de porcentagem.');
+  assert.equal((await call('reversaship_status',{id:feature.id})).structuredContent.status,'aguarda_resposta_no_app');
+  await page.getByRole('button',{name:'Enviar resposta',exact:true}).click();
+  await page.getByText('Função fixture recebida',{exact:true}).first().waitFor();
+  const featureLaunches=await app.evaluate(()=>globalThis.mcpLab.launches.slice(-2));
+  assert.deepEqual(featureLaunches.map(({entry,action})=>({entry,action})),[
+    {entry:{skill:'reversa-forward',args:[]},action:'start'},
+    {entry:{skill:'reversa-forward',args:[]},action:'answer'}
+  ]);
+  assert.equal(featureLaunches[1].value.feature,'Adicionar cálculo de porcentagem.');
+  assert.equal((await call('reversaship_status',{id:feature.id})).structuredContent.status,'concluida');
+  await page.getByRole('button',{name:'Escolher outro trabalho',exact:true}).click();
+  await app.evaluate(()=>{globalThis.mcpLab.launches=[];});
   const started=await call('reversaship_encaminhar',{fluxo:'documentar',profundidade:'completa',organizacao:'uso'});
   assert.equal(started.isError,undefined,JSON.stringify(started));
   assert.equal(await page.getByLabel('Contexto do pedido MCP').count(),0);
