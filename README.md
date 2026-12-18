@@ -1,6 +1,12 @@
-# ReversaShip 0.1.45 para Windows
+# ReversaShip 0.1.46 para Windows
 
 Interface Windows para trabalhar com o [Reversa de Sandeco Macedo](https://github.com/sandeco/reversa). O Reversa é o motor separado que define os fluxos e os especialistas; o ReversaShip integra o motor, organiza os trabalhos e intermedeia as operações locais. Veja [créditos e licenças declaradas](CREDITOS.md).
+
+## Instalar ou atualizar no Windows
+
+Baixe o **ReversaShip Setup.exe** de [Releases](https://github.com/2ndplayer01-creator/ReversaShip/releases/latest) (o arquivo tem o número da versão) e abra. O mesmo instalador faz a primeira instalação ou substitui uma versão anterior instalada para o mesmo usuário, no mesmo local. Não precisa desinstalar nem instalar Node.js à parte. Seus projetos, contas, sessões e preferências ficam no perfil e não são apagados.
+
+Se o ReversaShip estiver aberto, encerre pelo ícone perto do relógio e clique em **Tentar novamente**. O instalador não força o fechamento. O instalador não tem assinatura digital; confirme a origem e o SHA-256 publicado.
 
 ## Primeiros passos
 
@@ -20,19 +26,11 @@ O [adendo da 0.1.40](_reversa_sdd/adendo-0.1.40.md) detalha os passos, a verific
 
 ## Como testar no Windows
 
-Com Node.js e npm compatíveis com o lockfile, rode `npm ci`.
-
-| Camada | Comando | O que testa |
-| --- | --- | --- |
-| **Bronze** | `npm run test:bronze` | Regras, estados e estrutura dos fluxos. |
-| **Prata** | `npm run test:prata` | Integração entre componentes: contas, sessões, arquivos e deploy simulado. |
-| **Ouro** | `npm run test:ouro` | Aplicativo desktop no Electron e tutorial renderizado, em perfil isolado no Windows. |
-
-`npm test` é o atalho rápido (Bronze + Prata). No Windows, `npm run test:todos` roda as três camadas. Veja o [guia Medallion](test/MEDALLION.md) para os limites e modos opcionais. Não use seu perfil nem um servidor de produção nos testes.
+Com Node.js e npm compatíveis com o lockfile, rode `npm ci` e depois `npm test`. Esse comando roda a suíte completa, inclusive a janela do Electron e o tutorial. Ele usa perfis de laboratório; não habilite testes reais com contas ou servidores de produção. A organização interna e os limites estão no [guia de testes](test/MEDALLION.md).
 
 Para empacotar no Windows, consulte as instruções de espaço em disco abaixo. Antes de executar qualquer instalador, confira a procedência e o SHA-256. O build local não publica no GitHub.
 
-Veja as [notas da 0.1.45](_reversa_sdd/adendo-0.1.45.md), as [notas da 0.1.44](_reversa_sdd/adendo-0.1.44.md), as [mudanças da 0.1.43](_reversa_sdd/adendo-0.1.43.md) e o [histórico da 0.1.42](_reversa_sdd/adendo-0.1.42.md).
+Veja as [notas da 0.1.46](_reversa_sdd/adendo-0.1.46.md), as [notas da 0.1.45](_reversa_sdd/adendo-0.1.45.md), as [notas da 0.1.44](_reversa_sdd/adendo-0.1.44.md), as [mudanças da 0.1.43](_reversa_sdd/adendo-0.1.43.md) e o [histórico da 0.1.42](_reversa_sdd/adendo-0.1.42.md).
 Perfis, contas, sessões, registros internos, credenciais, instaladores e receitas de clientes não pertencem ao repositório. Instalação local não equivale a publicar código, artefato ou projetos no GitHub.
 
 ## Rodada original

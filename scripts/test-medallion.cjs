@@ -34,32 +34,15 @@ if (!equal(assigned, discovered)) {
     '\nArquivo ausente: ' + (extra.join(', ') || '-'));
 }
 
-const mode = process.argv[2];
-if (mode === '--list') {
-  for (const tier of tiers) console.log(tier + ': ' + suites[tier].join(', '));
-  process.exit(0);
-}
+if (process.argv.length !== 2) fail('Use npm test no Windows para rodar a suíte completa.');
+if (process.platform !== 'win32') fail('A suíte completa precisa do Windows para abrir o aplicativo desktop.');
 
-if (![...tiers, 'rapido', 'todos'].includes(mode) || process.argv.length !== 3)
-  fail('Uso: node scripts/test-medallion.cjs bronze|prata|ouro|rapido|todos|--list');
-
-if (['ouro', 'todos'].includes(mode) && process.platform !== 'win32')
-  fail('Rode a camada Ouro no Windows.');
-
-const run = mode === 'todos' ? tiers : mode === 'rapido' ? ['bronze', 'prata'] : [mode];
-for (const tier of run) {
-  console.log('\nMedallion: ' + tier + ' (' + suites[tier].length + ' suítes)');
-  if (tier === 'ouro') {
-    const proof = spawnSync(require('electron'), ['scripts/test-tour-desktop.cjs'], {
-      cwd: root, stdio: 'inherit', windowsHide: true,
-    });
-    if (proof.error) fail(proof.error.message);
-    if (proof.status !== 0) process.exit(proof.status ?? 1);
-  }
-  const child = spawnSync(process.execPath, ['--test', ...suites[tier].map(name => 'test/' + name)], {
-    cwd: root,
-    stdio: 'inherit',
-  });
-  if (child.error) fail(child.error.message);
-  if (child.status !== 0) process.exit(child.status ?? 1);
-}
+const replay = spawnSync(require('electron'), ['scripts/test-tour-desktop.cjs'], {
+  cwd: root, stdio: 'inherit', windowsHide: true,
+});
+if (replay.error) fail(replay.error.message);
+const cases = spawnSync(process.execPath, ['--test', '--test-concurrency=2', ...assigned.map(name => 'test/' + name)], {
+  cwd: root, stdio: 'inherit',
+});
+if (cases.error) fail(cases.error.message);
+if (replay.status !== 0 || cases.status !== 0) process.exit(1);

@@ -160,7 +160,7 @@ async function run(){
   await delay(160);a((await read()).top>0,'description scrolls via keyboard');
   await key('Escape',27);a(!(await state()).open);
   a(['rs-tutorial','rs-mobile-nav'].includes((await state()).active),'focus restored to the launcher or its visible mobile menu');a.equal(BrowserWindow.getAllWindows().length,1);a.deepEqual(requests,[]);
-  console.log('OURO: '+zoom.n+' steps fit at 200%; completion, backward navigation, skip, replay and keyboard scrolling passed offline.');
+  console.log('Tutorial: '+zoom.n+' passos conferidos a 200%, com conclusão, volta, pulo, replay e rolagem pelo teclado, sem rede.');
  }finally{win.destroy()}
 }
 app.whenReady().then(run).then(()=>app.exit(0),err=>{console.error(err);app.exit(1)});

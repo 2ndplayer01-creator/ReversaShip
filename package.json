@@ -1,19 +1,14 @@
 {
   "name": "reversaship",
-  "version": "0.1.45",
+  "version": "0.1.46",
   "description": "Interface Windows para trabalhar com o Reversa no PC e preparar entregas para produção",
   "productName": "ReversaShip",
   "private": true,
   "main": "desktop/main.cjs",
   "scripts": {
     "start": "electron .",
-    "test": "node scripts/test-medallion.cjs rapido",
+    "test": "node scripts/test-medallion.cjs",
     "dist": "node scripts/build-desktop.cjs",
-    "test:desktop": "node scripts/test-medallion.cjs ouro",
-    "test:bronze": "node scripts/test-medallion.cjs bronze",
-    "test:prata": "node scripts/test-medallion.cjs prata",
-    "test:ouro": "node scripts/test-medallion.cjs ouro",
-    "test:todos": "node scripts/test-medallion.cjs todos",
     "release:privada": "node scripts/release-private.cjs"
   },
   "dependencies": {
@@ -66,8 +61,10 @@
       "icon": "app/icon.ico"
     },
     "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "include": "build/installer.nsh"
     },
     "npmRebuild": false
   }
