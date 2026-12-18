@@ -1,6 +1,6 @@
 # ReversaShip
 
-**Entenda um projeto que já existe, faça a próxima mudança e acompanhe a entrega, tudo no mesmo app.**
+**Crie um projeto do zero ou entenda um que já existe, faça a próxima mudança e acompanhe a entrega, tudo no mesmo app.**
 
 O ReversaShip é um aplicativo para Windows construído sobre o [Reversa, de Sandeco Macedo](https://github.com/sandeco/reversa). O Reversa conduz os fluxos e o trabalho dos agentes. O ReversaShip reúne projetos, documentação, tarefas e publicação numa interface visual, sem precisar coordenar cada etapa pelo terminal.
 
