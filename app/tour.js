@@ -36,7 +36,7 @@
   const description=box.querySelector(':scope > div');
   const isScrollable=()=>description.scrollHeight>description.clientHeight;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  let index=0,last='',target,oldPoint=null,stopped=false;
+  let index=0,last='',target,marked=[],oldPoint=null,stopped=false;
   const stopMotion=()=>{for(const a of cursor.getAnimations({subtree:true}))a.cancel()};
   function leave(){
    if(stopped)return;
@@ -82,15 +82,23 @@
   function layout(event){
    if(stopped||!target||!end.hidden)return;
    const play=!event;
-   target.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
-   const r=target.getBoundingClientRect(),W=host.clientWidth,H=host.clientHeight;
+   const anchor=marked.length?target.closest('.project-actions')||target.closest('.task-list'):target;
+   (anchor||target).scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
+   const rects=(marked.length?marked:[target]).map(node=>node.getBoundingClientRect());
+   const r={left:Math.min(...rects.map(rect=>rect.left)),top:Math.min(...rects.map(rect=>rect.top)),
+    right:Math.max(...rects.map(rect=>rect.right)),bottom:Math.max(...rects.map(rect=>rect.bottom))};
+   const W=host.clientWidth,H=host.clientHeight;
    const l=Math.max(5,r.left),t=Math.max(5,r.top),b=Math.min(H-5,r.bottom),right=Math.min(W-5,r.right);
    if(l>=right||t>=b){fail();return}
    Object.assign(ring.style,{left:(l-4)+'px',top:(t-4)+'px',width:(right-l+8)+'px',height:(b-t+8)+'px'});
    box.style.removeProperty('--height');
    const w=box.offsetWidth,h=box.offsetHeight,gap=20,pad=12,cx=(l+right)/2,cy=(t+b)/2;
    let x=clamp(cx-w/2,pad,W-w-pad),y=clamp(cy-h/2,pad,H-h-pad),edge;
-   if(W-right>=gap+w+pad){x=right+gap;edge='left'}
+   if(marked.length&&H<=420){
+    // A compact catalog stays entirely above its own explanation.
+    y=b+10;edge='pinned';
+    box.style.setProperty('--height',Math.max(0,H-y-pad)+'px');
+   }else if(W-right>=gap+w+pad){x=right+gap;edge='left'}
    else if(l>=gap+w+pad){x=l-gap-w;edge='right'}
    else{
     const down=H-b>=h+gap+pad||H-b>=t;
@@ -113,7 +121,7 @@
    point(Math.round(px)-2,Math.round(py)-2,play);
   }
   function fail(){
-   stopMotion();target=null;
+   stopMotion();target=null;marked=marked.filter(Boolean);
    ring.hidden=cursor.hidden=true;
    box.style.cssText='top:50%;left:50%;transform:translate(-50%,-50%)';
    box.querySelector('h2').textContent='Cena indisponível';
@@ -146,8 +154,13 @@
     window.lucide.createIcons({root:scene,attrs:{width:16,height:16,'stroke-width':1.65}});
     last=item.frame;
    }
-   target=scene.querySelector('[data-film="'+item.at+'"]');
-   if(!target)return fail();
+   scene.dataset.panorama=item.panorama||'';
+   for(const node of marked)node.removeAttribute('data-film-mark');
+   const byFilm=at=>scene.querySelector('[data-film="'+at+'"]');
+   target=byFilm(item.at);
+   marked=(item.together||[]).map(byFilm);
+   if(!target||marked.some(node=>!node))return fail();
+   for(const node of marked)node.setAttribute('data-film-mark','');
    const shell=scene.querySelector('#rr-sessions');
    if(shell)shell.dataset.rail=target.closest('.shell-rail')?'open':'closed';
    ring.setAttribute('aria-label',item.label+' · avançar no tutorial');
@@ -157,7 +170,7 @@
    box.querySelector('p').textContent=item.text;
    description.scrollTop=0;
    back.disabled=index===0;
-   next.textContent=index===tape.length-1?'Concluir':'Próximo';
+   next.textContent=item.panorama==='open'?'Abrir Mais fluxos':index===tape.length-1?'Concluir':'Próximo';
    layout();
    (reverse&&!back.disabled?back:next).focus({preventScroll:true});
   }

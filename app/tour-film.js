@@ -159,356 +159,44 @@ window.reversaFilm = {
   },
   {
    "group": 2,
-   "frame": "new",
-   "at": 10,
-   "label": "Criar um projeto novo",
-   "text": "Comece por uma ideia. O Reversa cria o planejamento e documenta o projeto desde o início.",
-   "path": "new/greenfield"
-  },
-  {
-   "group": 2,
-   "frame": "new",
-   "at": 11,
-   "label": "Abrir projeto existente",
-   "text": "Escolha a pasta onde já está o código. Os projetos detectados na pasta-base também aparecem no menu lateral."
-  },
-  {
-   "group": 2,
    "frame": "more",
    "at": 14,
-   "label": "Documentar projeto",
-   "text": "Entenda um app existente antes de mexer nele. Escolha o que o Reversa deve analisar ou revisar."
-  },
-  {
-   "group": 2,
-   "frame": "flow-docs-standard",
-   "at": 16,
-   "label": "Documentar o app",
-   "text": "Mapeia o código, registra regras e explica como as partes do app se conectam.",
-   "path": "docs/standard"
-  },
-  {
-   "group": 2,
-   "frame": "flow-docs-reviewer",
-   "at": 16,
-   "label": "Revisar documentação",
-   "text": "Procura contradições e lacunas na documentação já gerada. A revisão cruzada depende do nível e das ferramentas disponíveis.",
-   "path": "docs/reviewer"
-  },
-  {
-   "group": 2,
-   "frame": "flow-docs-site",
-   "at": 16,
-   "label": "Gerar site da documentação",
-   "text": "Organiza a documentação em páginas navegáveis para compartilhar a leitura com a equipe.",
-   "path": "docs/site"
-  },
-  {
-   "group": 2,
-   "frame": "flow-docs-n8n",
-   "at": 16,
-   "label": "Documentar automação n8n",
-   "text": "Transforma a exportação de uma automação em um mapa das etapas e das decisões do fluxo.",
-   "path": "docs/n8n"
-  },
-  {
-   "group": 2,
-   "frame": "flow-extra-extract-soul",
-   "at": 14,
-   "label": "Resumir a essência do app",
-   "text": "Explica para quem o app foi feito, o problema que resolve e as decisões que guiam o projeto.",
-   "path": "extra/extract-soul"
-  },
-  {
-   "group": 2,
-   "frame": "flow-extra-visor",
-   "at": 14,
-   "label": "Documentar telas por capturas",
-   "text": "Use capturas para descrever o que aparece em cada tela e como a pessoa navega entre elas.",
-   "path": "extra/visor"
-  },
-  {
-   "group": 2,
-   "frame": "flow-extra-data-master",
-   "at": 14,
-   "label": "Mapear o banco de dados",
-   "text": "Identifica tabelas, relações e regras que ajudam a entender onde ficam os dados.",
-   "path": "extra/data-master"
-  },
-  {
-   "group": 2,
-   "frame": "flow-extra-design-system",
-   "at": 14,
-   "label": "Catalogar o sistema de design",
-   "text": "Reúne os padrões de cor, tipografia e componentes para manter as próximas telas consistentes.",
-   "path": "extra/design-system"
-  },
-  {
-   "group": 2,
-   "frame": "more",
-   "at": 15,
-   "label": "Consertar algo",
-   "text": "Use quando o resultado difere do que você esperava. Para corrigir, o projeto precisa estar documentado."
-  },
-  {
-   "group": 2,
-   "frame": "flow-bug-standard",
-   "at": 16,
-   "label": "Corrigir um defeito",
-   "text": "Parta de uma falha que você consegue descrever. A triagem indica se cabe uma correção expressa.",
-   "path": "bug/standard"
-  },
-  {
-   "group": 2,
-   "frame": "flow-bug-inspect",
-   "at": 16,
-   "label": "Investigar uma área com problemas",
-   "text": "Quando o sintoma ainda é vago, examine uma área e reúna evidências antes de corrigir.",
-   "path": "bug/inspect"
-  },
-  {
-   "group": 2,
-   "frame": "flow-extra-debugger-debate",
-   "at": 14,
-   "label": "Comparar hipóteses de um defeito",
-   "text": "Compare explicações para um defeito difícil antes de decidir onde alterar o código.",
-   "path": "extra/debugger-debate"
-  },
-  {
-   "group": 2,
-   "frame": "flow-extra-debugger-graph",
-   "at": 14,
-   "label": "Ver relações entre defeitos",
-   "text": "Veja se falhas diferentes afetam a mesma regra ou têm uma causa em comum.",
-   "path": "extra/debugger-graph"
-  },
-  {
-   "group": 2,
-   "frame": "more",
-   "at": 16,
-   "label": "Criar uma função",
-   "text": "Peça um comportamento novo e diga como conferir se deu certo. O Reversa usa a documentação como base."
-  },
-  {
-   "group": 2,
-   "frame": "flow-feature-standard",
-   "at": 16,
-   "label": "Ciclo completo",
-   "text": "Defina o comportamento, planeje as mudanças e acompanhe a implementação e os testes.",
-   "path": "feature/standard"
-  },
-  {
-   "group": 2,
-   "frame": "flow-feature-quick",
-   "at": 16,
-   "label": "Expresso",
-   "text": "Para uma mudança pequena e bem delimitada. O Reversa verifica se o caminho curto se aplica.",
-   "path": "feature/quick"
-  },
-  {
-   "group": 2,
-   "frame": "flow-feature-amend",
-   "at": 16,
-   "label": "Ajustar função já entregue",
-   "text": "Altere uma função que já foi entregue mantendo a ligação com os requisitos anteriores.",
-   "path": "feature/amend"
-  },
-  {
-   "group": 2,
-   "frame": "flow-extra-resume",
-   "at": 14,
-   "label": "Retomar uma função pausada",
-   "text": "Retome a função que ficou pausada a partir do ponto registrado.",
-   "path": "extra/resume"
-  },
-  {
-   "group": 2,
-   "frame": "flow-extra-sync",
-   "at": 14,
-   "label": "Atualizar a documentação de uma entrega",
-   "text": "Atualize as especificações para incorporar o que a equipe já entregou.",
-   "path": "extra/sync"
-  },
-  {
-   "group": 2,
-   "frame": "more",
-   "at": 17,
-   "label": "Brainstorm",
-   "text": "Compare ideias e escolha o primeiro passo antes de construir.",
-   "path": "brainstorm/idea"
-  },
-  {
-   "group": 2,
-   "frame": "more",
-   "at": 18,
-   "label": "Otimizar",
-   "text": "Melhore o que já funciona. Escolha entre desempenho e interface."
-  },
-  {
-   "group": 2,
-   "frame": "flow-optimize-improve",
-   "at": 16,
-   "label": "Desempenho e manutenção",
-   "text": "Encontre o que deixa o app lento ou difícil de manter e compare os resultados da melhoria.",
-   "path": "optimize/improve"
-  },
-  {
-   "group": 2,
-   "frame": "flow-optimize-interface",
-   "at": 16,
-   "label": "Revisar/redesenhar interface",
-   "text": "Revise a navegação e a apresentação das telas. Escolha o que deve mudar no desenho.",
-   "path": "optimize/interface"
-  },
-  {
-   "group": 2,
-   "frame": "more",
-   "at": 19,
-   "label": "Migrar/reconstruir",
-   "text": "Prepare uma mudança de tecnologia ou uma reconstrução a partir das especificações."
-  },
-  {
-   "group": 2,
-   "frame": "flow-migrate-migration",
-   "at": 16,
-   "label": "Planejar migração",
-   "text": "Planeje a troca de tecnologia e identifique o que precisa ser preservado.",
-   "path": "migrate/migration"
-  },
-  {
-   "group": 2,
-   "frame": "flow-migrate-rebuild",
-   "at": 16,
-   "label": "Reconstruir pelas especificações",
-   "text": "Use as especificações para reconstruir o comportamento do sistema em outra base.",
-   "path": "migrate/rebuild"
-  },
-  {
-   "group": 2,
-   "frame": "more",
-   "at": 21,
-   "label": "Pedido personalizado",
-   "text": "Escreva o que precisa com suas palavras e, se quiser, peça ajuda para melhorar o texto antes de enviar.",
-   "path": "custom/request"
+   "together": [
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21
+   ],
+   "panorama": "main",
+   "label": "Fluxos principais",
+   "text": "Esses são os fluxos principais da aba Trabalho."
   },
   {
    "group": 2,
    "frame": "more",
    "at": 22,
-   "label": "Mais fluxos",
-   "text": "Encontre trabalhos especializados, como estimar um orçamento ou visualizar a arquitetura."
-  },
-  {
-   "group": 2,
-   "frame": "family-pricing",
-   "at": 16,
-   "label": "Leitura completa",
-   "text": "Descubra o que falta definir para calcular o preço do app ou de um serviço.",
-   "path": "extra/pricing"
-  },
-  {
-   "group": 2,
-   "frame": "family-pricing",
-   "at": 17,
-   "label": "Escolher como cobrar",
-   "text": "Compare formas de vender o produto, como assinatura e licença.",
-   "path": "extra/pricing-advisor"
-  },
-  {
-   "group": 2,
-   "frame": "family-pricing",
-   "at": 18,
-   "label": "Definir o perfil de cobrança",
-   "text": "Organize custos e critérios que vão orientar os orçamentos.",
-   "path": "extra/pricing-profile"
-  },
-  {
-   "group": 2,
-   "frame": "family-pricing",
-   "at": 19,
-   "label": "Pesquisar preços de referência",
-   "text": "Busque referências de mercado para comparar com os preços que está considerando.",
-   "path": "extra/pricing-research"
-  },
-  {
-   "group": 2,
-   "frame": "family-pricing",
-   "at": 20,
-   "label": "Simular preços do app",
-   "text": "Compare preços e veja quantos clientes seriam necessários para atingir sua meta.",
-   "path": "extra/pricing-product"
-  },
-  {
-   "group": 2,
-   "frame": "family-pricing",
-   "at": 21,
-   "label": "Dimensionar uma função",
-   "text": "Estime o tamanho de uma função a partir do planejamento e das tarefas.",
-   "path": "extra/pricing-size"
-  },
-  {
-   "group": 2,
-   "frame": "family-pricing",
-   "at": 22,
-   "label": "Orçar uma função",
-   "text": "Converta o tamanho estimado da função em cenários de orçamento.",
-   "path": "extra/pricing-estimate"
+   "panorama": "open",
+   "label": "Abrir Mais fluxos",
+   "text": "Clique em Mais fluxos para abrir a lista de trabalhos adicionais."
   },
   {
    "group": 2,
    "frame": "extra",
-   "at": 17,
-   "label": "Definir princípios do projeto",
-   "text": "Registre decisões que o Reversa deve levar em conta nos próximos trabalhos.",
-   "path": "extra/principles"
-  },
-  {
-   "group": 2,
-   "frame": "family-arquitetura-3d",
    "at": 16,
-   "label": "Explorar a arquitetura em 3D",
-   "text": "Explore a estrutura do sistema e as dependências entre módulos em três dimensões.",
-   "path": "extra/arquitetura-3d"
-  },
-  {
-   "group": 2,
-   "frame": "family-arquitetura-3d",
-   "at": 17,
-   "label": "Visualizar relações entre dados",
-   "text": "Mostre como elementos de um conjunto de dados estão conectados.",
-   "path": "extra/especialista-d3"
-  },
-  {
-   "group": 2,
-   "frame": "family-arquitetura-3d",
-   "at": 18,
-   "label": "Criar gráficos interativos",
-   "text": "Escolha como comparar valores e acompanhar mudanças em um gráfico interativo.",
-   "path": "extra/highcharts-visualizer"
-  },
-  {
-   "group": 2,
-   "frame": "family-selo-generativo",
-   "at": 16,
-   "label": "Criar um selo visual",
-   "text": "Crie um identificador visual para representar o projeto.",
-   "path": "extra/selo-generativo"
-  },
-  {
-   "group": 2,
-   "frame": "family-selo-generativo",
-   "at": 17,
-   "label": "Preparar instruções para uma imagem",
-   "text": "Organize a descrição de uma imagem em instruções estruturadas para um gerador.",
-   "path": "extra/image-prompt-json"
-  },
-  {
-   "group": 2,
-   "frame": "extra",
-   "at": 20,
-   "label": "Entender os agentes",
-   "text": "Conheça o papel de cada agente e descubra quem pode ajudar em cada etapa.",
-   "path": "extra/agents-help"
+   "together": [
+    16,
+    17,
+    18,
+    19,
+    20
+   ],
+   "panorama": "extra",
+   "label": "Fluxos adicionais",
+   "text": "Aqui ficam os trabalhos adicionais. Agora vamos documentar a calculadora."
   },
   {
    "group": 3,
@@ -578,7 +266,21 @@ window.reversaFilm = {
    "frame": "machine",
    "at": 12,
    "label": "Casa de máquinas",
-   "text": "Aqui apareceram os agentes de verdade: mapeamento, análise do código, regras da calculadora, arquitetura, documentação e revisão."
+   "text": "Esta tela é fictícia, mas a atividade veio da documentação real da calculadora. O Scout fez o reconhecimento e o Arqueólogo examinou o código em seguida."
+  },
+  {
+   "group": 3,
+   "frame": "machineAnalysis",
+   "at": 18,
+   "label": "Analisar o código",
+   "text": "Na gravação, o Detetive levantou as regras da calculadora e depois o Arquiteto organizou a estrutura. A lista mostra a ordem registrada, não agentes trabalhando ao mesmo tempo."
+  },
+  {
+   "group": 3,
+   "frame": "machineReview",
+   "at": 18,
+   "label": "Escrever e revisar",
+   "text": "O Redator escreveu os documentos, Design System catalogou a interface e o Revisor conferiu o material. Agora veja como a tarefa aparece na aba Tarefas."
   },
   {
    "group": 3,
@@ -1085,18 +787,6 @@ window.reversaFilm = {
    27,
    28
   ],
-  "new": [
-   0,
-   15,
-   16,
-   17,
-   4,
-   18,
-   19,
-   20,
-   21,
-   22
-  ],
   "more": [
    0,
    1,
@@ -1108,313 +798,6 @@ window.reversaFilm = {
    7,
    26,
    27,
-   28
-  ],
-  "flow-docs-standard": [
-   0,
-   1,
-   51,
-   17,
-   4,
-   56,
-   25,
-   57,
-   58,
-   59,
-   60,
-   61
-  ],
-  "flow-docs-reviewer": [
-   0,
-   1,
-   51,
-   17,
-   4,
-   56,
-   25,
-   57,
-   62,
-   59,
-   63,
-   61
-  ],
-  "flow-docs-site": [
-   0,
-   1,
-   51,
-   17,
-   4,
-   56,
-   25,
-   57,
-   58,
-   59,
-   64,
-   61
-  ],
-  "flow-docs-n8n": [
-   0,
-   1,
-   51,
-   17,
-   4,
-   56,
-   25,
-   57,
-   58,
-   59,
-   65,
-   66
-  ],
-  "flow-extra-extract-soul": [
-   0,
-   1,
-   51,
-   17,
-   4,
-   56,
-   25,
-   57,
-   67,
-   59,
-   68,
-   69
-  ],
-  "flow-extra-visor": [
-   0,
-   1,
-   51,
-   17,
-   4,
-   56,
-   25,
-   57,
-   70,
-   59,
-   71,
-   69
-  ],
-  "flow-extra-data-master": [
-   0,
-   1,
-   51,
-   17,
-   4,
-   56,
-   25,
-   57,
-   72,
-   59,
-   73,
-   69
-  ],
-  "flow-extra-design-system": [
-   0,
-   1,
-   51,
-   17,
-   4,
-   56,
-   25,
-   57,
-   74,
-   59,
-   75,
-   69
-  ],
-  "flow-bug-standard": [
-   0,
-   1,
-   51,
-   17,
-   4,
-   56,
-   25,
-   57,
-   76,
-   59,
-   77,
-   78
-  ],
-  "flow-bug-inspect": [
-   0,
-   1,
-   51,
-   17,
-   4,
-   56,
-   25,
-   57,
-   76,
-   59,
-   79,
-   66
-  ],
-  "flow-extra-debugger-debate": [
-   0,
-   1,
-   51,
-   17,
-   4,
-   56,
-   25,
-   57,
-   80,
-   59,
-   81,
-   69
-  ],
-  "flow-extra-debugger-graph": [
-   0,
-   1,
-   51,
-   17,
-   4,
-   56,
-   25,
-   57,
-   82,
-   59,
-   83,
-   69
-  ],
-  "flow-feature-standard": [
-   0,
-   1,
-   51,
-   17,
-   4,
-   56,
-   25,
-   57,
-   84,
-   59,
-   85,
-   78
-  ],
-  "flow-feature-quick": [
-   0,
-   1,
-   51,
-   17,
-   4,
-   56,
-   25,
-   57,
-   84,
-   59,
-   86,
-   61
-  ],
-  "flow-feature-amend": [
-   0,
-   1,
-   51,
-   17,
-   4,
-   56,
-   25,
-   57,
-   84,
-   59,
-   87,
-   61
-  ],
-  "flow-extra-resume": [
-   0,
-   1,
-   51,
-   17,
-   4,
-   56,
-   25,
-   57,
-   88,
-   59,
-   89,
-   69
-  ],
-  "flow-extra-sync": [
-   0,
-   1,
-   51,
-   17,
-   4,
-   56,
-   25,
-   57,
-   90,
-   59,
-   91,
-   69
-  ],
-  "flow-optimize-improve": [
-   0,
-   1,
-   51,
-   17,
-   4,
-   56,
-   25,
-   57,
-   92,
-   59,
-   93,
-   66
-  ],
-  "flow-optimize-interface": [
-   0,
-   1,
-   51,
-   17,
-   4,
-   56,
-   25,
-   57,
-   92,
-   59,
-   94,
-   66
-  ],
-  "flow-migrate-migration": [
-   0,
-   1,
-   51,
-   17,
-   4,
-   56,
-   25,
-   57,
-   95,
-   59,
-   96,
-   61
-  ],
-  "flow-migrate-rebuild": [
-   0,
-   1,
-   51,
-   17,
-   4,
-   56,
-   25,
-   57,
-   95,
-   59,
-   97,
-   66
-  ],
-  "family-pricing": [
-   0,
-   1,
-   51,
-   17,
-   4,
-   56,
-   25,
-   57,
-   98,
-   99,
    28
   ],
   "extra": [
@@ -1429,32 +812,6 @@ window.reversaFilm = {
    100,
    101,
    78
-  ],
-  "family-arquitetura-3d": [
-   0,
-   1,
-   51,
-   17,
-   4,
-   56,
-   25,
-   57,
-   102,
-   103,
-   66
-  ],
-  "family-selo-generativo": [
-   0,
-   1,
-   51,
-   17,
-   4,
-   56,
-   25,
-   57,
-   104,
-   105,
-   69
   ],
   "work": [
    0,
@@ -1814,6 +1171,12 @@ window.reversaFilm = {
   ],
   "percentual-resultado": [
    163
+  ],
+  "machineAnalysis": [
+   164
+  ],
+  "machineReview": [
+   165
   ]
  },
  "chunks": [
@@ -1977,10 +1340,12 @@ window.reversaFilm = {
   "<section><p>aluno@servidor-exemplo.invalid · /srv/calculadora-gerenciada</p><div class=\"update-summary\" data-film=\"10\"><strong>Atualização verificada</strong><small>Calculadora de exemplo · 9f8e7d6c9f8e → a1b2c3d4a1b2</small></div><ol class=\"update-steps\"><li data-step=\"test\" title=\"10/11/2026, 11:00:00 · Comprovante de demonstração\"><span data-film=\"11\">✓ Testes locais</span><small>11:00:00</small></li><li data-step=\"preflight\" title=\"10/11/2026, 11:00:05 · Comprovante de demonstração\"><span data-film=\"12\">✓ Pré-checagem do destino</span><small>11:00:05</small></li><li data-step=\"backup\" title=\"10/11/2026, 11:00:10 · Comprovante de demonstração\"><span data-film=\"13\">✓ Backup</span><small>11:00:10</small></li><li data-step=\"restore\" title=\"10/11/2026, 11:00:15 · Comprovante de demonstração\"><span data-film=\"14\">✓ Ensaio de restauração isolado</span><small>11:00:15</small></li><li data-step=\"stage\" title=\"10/11/2026, 11:00:20 · Comprovante de demonstração\"><span data-film=\"15\">✓ Enviar revisão por SSH</span><small>11:00:20</small></li><li data-step=\"activate\" title=\"10/11/2026, 11:00:25 · Comprovante de demonstração\"><span data-film=\"16\">✓ Ativar revisão</span><small>11:00:25</small></li><li data-step=\"verify\" title=\"10/11/2026, 11:00:30 · Comprovante de demonstração\"><span data-film=\"17\">✓ Verificar serviço</span><small>11:00:30</small></li></ol>",
   "<details class=\"update-proof\"><summary data-film=\"18\">Conferir versão e comprovantes</summary></details><p class=\"rr-minor\" role=\"status\"></p><div class=\"update-action\"></div></section></section></section></section>",
   "<section id=\"rr-sessions\" lang=\"pt-BR\" aria-label=\"ReversaShip\">\n <aside class=\"shell-rail\">\n  <div class=\"brand-line\"><span class=\"brand-mark\">R</span><span class=\"brand-type\">Reversa<span>Ship</span></span><button id=\"rs-mobile-nav\" type=\"button\" aria-expanded=\"false\" aria-controls=\"rs-rail-body\">Projetos</button></div>\n  <div id=\"rs-rail-body\">\n   <button id=\"rs-add\" class=\"rail-add\" type=\"button\" data-film=\"0\"><i data-lucide=\"folder-plus\"></i>Iniciar projeto</button>\n   <div class=\"rail-label\">Projetos<button type=\"button\" id=\"rs-choose\" aria-label=\"Escolher projetos no menu\" aria-haspopup=\"dialog\" data-film=\"1\">Escolher</button></div><nav id=\"rs-projects\" aria-label=\"Seus projetos\"><button class=\"rail-project\" type=\"button\" aria-label=\"Abrir Calculadora de exemplo · Produção SSH conectada · Aguardando o Reversa\" aria-current=\"page\" data-film=\"2\"><span class=\"ssh-folder\"><i data-lucide=\"folder\"></i><span class=\"ssh-corner connected\">✓</span></span><span>Calculadora de exemplo</span><span class=\"rail-status\"></span></button></nav>\n   <div class=\"rail-foot\"><button id=\"rs-accounts\" type=\"button\" data-film=\"3\"><i data-lucide=\"key-round\"></i>Contas conectadas</button><details id=\"rs-help\"><summary data-film=\"4\">Ajuda</summary></details></div>\n  </div>\n </aside>\n <main class=\"shell-main\">\n  <header class=\"workspace-head\">\n   <div class=\"project-identity\"><h1 id=\"rs-workspace\" data-film=\"5\">Calculadora de exemplo</h1><p id=\"rs-location\">C:\\Projetos\\Calculadora de exemplo</p></div>\n   <button id=\"rs-environments\" class=\"rr-back project-launch\" type=\"button\" data-film=\"6\"><i data-lucide=\"server\"></i>Ambiente e produção</button>\n   <button id=\"rs-project-github\" class=\"rr-back project-launch\" type=\"button\" data-film=\"7\"><i data-lucide=\"git-branch\"></i>GitHub do projeto</button>\n   <label id=\"rs-question-policy\">\n    <span>Perguntas do projeto</span>\n    <select id=\"rs-question-mode\" aria-label=\"Perguntas do projeto\" aria-describedby=\"rs-question-help\" data-film=\"8\">\n     <option value=\"chat\">Responder perguntas na hora</option>\n     <option value=\"file\" selected=\"\">Reunir perguntas pro final</option>\n    </select>\n    <span id=\"rs-question-help\" class=\"rr-sr\">Vale para as dúvidas que podem esperar. Quando o Reversa precisa de uma decisão para continuar, ele pergunta na etapa correspondente.</span>\n   </label>\n  </header>\n  <nav id=\"rs-nav\" aria-label=\"Seções do projeto\"><button class=\"work-tab\" type=\"button\" aria-current=\"page\" data-film=\"9\"><i data-lucide=\"panels-top-left\"></i><span>Trabalho</span></button><button class=\"work-tab\" type=\"button\" data-film=\"10\"><i data-lucide=\"list-checks\"></i><span>Tarefas</span></button><button class=\"work-tab\" type=\"button\" data-film=\"11\"><i data-lucide=\"book-open\"></i><span>Documentação</span></button><button class=\"work-tab\" type=\"button\" data-film=\"12\"><i data-lucide=\"workflow\"></i><span>Casa de máquinas</span></button></nav>\n  <section class=\"work-body\"><section id=\"rs-progress\" class=\"work-progress\" aria-label=\"Andamento do trabalho\">\n    <div class=\"progress-head\"><strong id=\"rs-run-state\">Aguardando o Reversa</strong><span id=\"rs-run-agent\"></span></div>\n    \n   </section><h2 id=\"rr-title\" data-film=\"13\">Aguardando o Reversa</h2><p id=\"rr-intro\" data-film=\"14\">Documentar projeto</p><div id=\"rr-content\"><h3 class=\"work-caption\"><i data-lucide=\"activity\"></i>Etapa atual</h3><article class=\"work-markdown work-result\" aria-label=\"Etapa atual\"><p>O Reversa recebeu o pedido de documentação e iniciou o mapeamento da calculadora.</p>\n</article></div><div id=\"rr-actions\"></div><div id=\"rr-session-foot\"><button class=\"rr-back\" type=\"button\" disabled=\"\" title=\"Disponível quando a sessão estiver livre e as perguntas obrigatórias estiverem resolvidas.\" data-film=\"15\">Escolher outro trabalho</button><button class=\"rr-back\" type=\"button\" data-film=\"16\">Ver em Tarefas</button><button class=\"rr-back\" type=\"button\" data-film=\"17\">Casa de máquinas</button></div></section>\n  \n </main>\n</section>",
-  "<section id=\"rr-sessions\" lang=\"pt-BR\" aria-label=\"ReversaShip\">\n <aside class=\"shell-rail\">\n  <div class=\"brand-line\"><span class=\"brand-mark\">R</span><span class=\"brand-type\">Reversa<span>Ship</span></span><button id=\"rs-mobile-nav\" type=\"button\" aria-expanded=\"false\" aria-controls=\"rs-rail-body\">Projetos</button></div>\n  <div id=\"rs-rail-body\">\n   <button id=\"rs-add\" class=\"rail-add\" type=\"button\" data-film=\"0\"><i data-lucide=\"folder-plus\"></i>Iniciar projeto</button>\n   <div class=\"rail-label\">Projetos<button type=\"button\" id=\"rs-choose\" aria-label=\"Escolher projetos no menu\" aria-haspopup=\"dialog\" data-film=\"1\">Escolher</button></div><nav id=\"rs-projects\" aria-label=\"Seus projetos\"><button class=\"rail-project\" type=\"button\" aria-label=\"Abrir Calculadora de exemplo · Produção SSH conectada · Documentação em execução\" aria-current=\"page\" data-film=\"2\"><span class=\"ssh-folder\"><i data-lucide=\"folder\"></i><span class=\"ssh-corner connected\">✓</span></span><span>Calculadora de exemplo</span><span class=\"rail-status\"></span></button></nav>\n   <div class=\"rail-foot\"><button id=\"rs-accounts\" type=\"button\" data-film=\"3\"><i data-lucide=\"key-round\"></i>Contas conectadas</button><details id=\"rs-help\"><summary data-film=\"4\">Ajuda</summary></details></div>\n  </div>\n </aside>\n <main class=\"shell-main\">\n  <header class=\"workspace-head\">\n   <div class=\"project-identity\"><h1 id=\"rs-workspace\" data-film=\"5\">Calculadora de exemplo</h1><p id=\"rs-location\">C:\\Projetos\\Calculadora de exemplo</p></div>\n   <button id=\"rs-environments\" class=\"rr-back project-launch\" type=\"button\" data-film=\"6\"><i data-lucide=\"server\"></i>Ambiente e produção</button>\n   <button id=\"rs-project-github\" class=\"rr-back project-launch\" type=\"button\" data-film=\"7\"><i data-lucide=\"git-branch\"></i>GitHub do projeto</button>\n   <label id=\"rs-question-policy\">\n    <span>Perguntas do projeto</span>\n    <select id=\"rs-question-mode\" aria-label=\"Perguntas do projeto\" aria-describedby=\"rs-question-help\" data-film=\"8\">\n     <option value=\"chat\">Responder perguntas na hora</option>\n     <option value=\"file\" selected=\"\">Reunir perguntas pro final</option>\n    </select>\n    <span id=\"rs-question-help\" class=\"rr-sr\">Vale para as dúvidas que podem esperar. Quando o Reversa precisa de uma decisão para continuar, ele pergunta na etapa correspondente.</span>\n   </label>\n  </header>\n  <nav id=\"rs-nav\" aria-label=\"Seções do projeto\"><button class=\"work-tab\" type=\"button\" data-film=\"9\"><i data-lucide=\"panels-top-left\"></i><span>Trabalho</span></button><button class=\"work-tab\" type=\"button\" data-film=\"10\"><i data-lucide=\"list-checks\"></i><span>Tarefas</span></button><button class=\"work-tab\" type=\"button\" data-film=\"11\"><i data-lucide=\"book-open\"></i><span>Documentação</span></button><button class=\"work-tab\" type=\"button\" aria-current=\"page\" data-film=\"12\"><i data-lucide=\"workflow\"></i><span>Casa de máquinas</span></button></nav>\n  <section class=\"work-body\"><h2 id=\"rr-title\"></h2><p id=\"rr-intro\"></p><div id=\"rr-content\"><section class=\"cm\" aria-label=\"Casa de máquinas\"><div class=\"cm-top\"><div class=\"cm-tabs\"><button class=\"cm-tool-tab\" type=\"button\" aria-pressed=\"true\" data-film=\"13\">Fluxo da tarefa</button><button class=\"cm-tool-tab\" type=\"button\" aria-pressed=\"false\" data-film=\"14\">Todos os agentes</button></div><button class=\"cm-tool\" type=\"button\" data-film=\"15\"><i data-lucide=\"sliders-horizontal\"></i>Modelo do projeto</button></div><p class=\"cm-model-current cm-project-model\">Modelo do projeto · OpenAI · Conta fictícia · Modelo fictício · Padrão do modelo</p><div class=\"cm-foot\"><span>Calculadora de exemplo · Documentar projeto · Documentação em execução</span><button class=\"cm-tool\" type=\"button\" data-film=\"16\">Ver etapa atual</button></div><div class=\"cm-layout\"><section class=\"cm-board\" aria-label=\"Mapa dos agentes\"><div class=\"cm-panel-head\"><h2>Fluxo entre agentes</h2><span class=\"cm-mode\">Sessão do projeto</span></div><div><div class=\"film-doc-evidence\"><strong>Etapas registradas na demonstração</strong><ol><li>Mapeamento</li><li>Análise do código</li><li>Regras da calculadora</li><li>Arquitetura</li><li>Documentação</li><li>Revisão</li></ol></div></div><div class=\"cm-foot\"><span>Documentação em execução</span></div></section><aside class=\"cm-log\" aria-label=\"Tarefas e etapas\"><div class=\"cm-log-head\"><h2>Tarefas e etapas</h2></div><div class=\"cm-task\" data-film=\"17\"><strong>Documentar projeto</strong><small>Documentação em execução</small></div><ol class=\"cm-list\"><li class=\"rr-minor\" data-film=\"18\">Nenhuma etapa em aberto.</li></ol></aside></div></section></div><div id=\"rr-actions\"></div><div id=\"rr-session-foot\"></div></section>\n  \n </main>\n</section>",
+  "<section id=\"rr-sessions\" lang=\"pt-BR\" aria-label=\"ReversaShip\">\n <aside class=\"shell-rail\">\n  <div class=\"brand-line\"><span class=\"brand-mark\">R</span><span class=\"brand-type\">Reversa<span>Ship</span></span><button id=\"rs-mobile-nav\" type=\"button\" aria-expanded=\"false\" aria-controls=\"rs-rail-body\">Projetos</button></div>\n  <div id=\"rs-rail-body\">\n   <button id=\"rs-add\" class=\"rail-add\" type=\"button\" data-film=\"0\"><i data-lucide=\"folder-plus\"></i>Iniciar projeto</button>\n   <div class=\"rail-label\">Projetos<button type=\"button\" id=\"rs-choose\" aria-label=\"Escolher projetos no menu\" aria-haspopup=\"dialog\" data-film=\"1\">Escolher</button></div><nav id=\"rs-projects\" aria-label=\"Seus projetos\"><button class=\"rail-project\" type=\"button\" aria-label=\"Abrir Calculadora de exemplo · Produção SSH conectada · Documentação em execução\" aria-current=\"page\" data-film=\"2\"><span class=\"ssh-folder\"><i data-lucide=\"folder\"></i><span class=\"ssh-corner connected\">✓</span></span><span>Calculadora de exemplo</span><span class=\"rail-status\"></span></button></nav>\n   <div class=\"rail-foot\"><button id=\"rs-accounts\" type=\"button\" data-film=\"3\"><i data-lucide=\"key-round\"></i>Contas conectadas</button><details id=\"rs-help\"><summary data-film=\"4\">Ajuda</summary></details></div>\n  </div>\n </aside>\n <main class=\"shell-main\">\n  <header class=\"workspace-head\">\n   <div class=\"project-identity\"><h1 id=\"rs-workspace\" data-film=\"5\">Calculadora de exemplo</h1><p id=\"rs-location\">C:\\Projetos\\Calculadora de exemplo</p></div>\n   <button id=\"rs-environments\" class=\"rr-back project-launch\" type=\"button\" data-film=\"6\"><i data-lucide=\"server\"></i>Ambiente e produção</button>\n   <button id=\"rs-project-github\" class=\"rr-back project-launch\" type=\"button\" data-film=\"7\"><i data-lucide=\"git-branch\"></i>GitHub do projeto</button>\n   <label id=\"rs-question-policy\">\n    <span>Perguntas do projeto</span>\n    <select id=\"rs-question-mode\" aria-label=\"Perguntas do projeto\" aria-describedby=\"rs-question-help\" data-film=\"8\">\n     <option value=\"chat\">Responder perguntas na hora</option>\n     <option value=\"file\" selected=\"\">Reunir perguntas pro final</option>\n    </select>\n    <span id=\"rs-question-help\" class=\"rr-sr\">Vale para as dúvidas que podem esperar. Quando o Reversa precisa de uma decisão para continuar, ele pergunta na etapa correspondente.</span>\n   </label>\n  </header>\n  <nav id=\"rs-nav\" aria-label=\"Seções do projeto\"><button class=\"work-tab\" type=\"button\" data-film=\"9\"><i data-lucide=\"panels-top-left\"></i><span>Trabalho</span></button><button class=\"work-tab\" type=\"button\" data-film=\"10\"><i data-lucide=\"list-checks\"></i><span>Tarefas</span></button><button class=\"work-tab\" type=\"button\" data-film=\"11\"><i data-lucide=\"book-open\"></i><span>Documentação</span></button><button class=\"work-tab\" type=\"button\" aria-current=\"page\" data-film=\"12\"><i data-lucide=\"workflow\"></i><span>Casa de máquinas</span></button></nav>\n  <section class=\"work-body\"><h2 id=\"rr-title\"></h2><p id=\"rr-intro\"></p><div id=\"rr-content\"><section class=\"cm\" aria-label=\"Casa de máquinas\"><div class=\"cm-top\"><div class=\"cm-tabs\"><button class=\"cm-tool-tab\" type=\"button\" aria-pressed=\"true\" data-film=\"13\">Fluxo da tarefa</button><button class=\"cm-tool-tab\" type=\"button\" aria-pressed=\"false\" data-film=\"14\">Todos os agentes</button></div><button class=\"cm-tool\" type=\"button\" data-film=\"15\"><i data-lucide=\"sliders-horizontal\"></i>Modelo do projeto</button></div><p class=\"cm-model-current cm-project-model\">Modelo do projeto · OpenAI · Conta fictícia · Modelo fictício · Padrão do modelo</p><div class=\"cm-foot\"><span>Calculadora de exemplo · Documentar projeto · Documentação em execução</span><button class=\"cm-tool\" type=\"button\" data-film=\"16\">Ver etapa atual</button></div><div class=\"cm-layout\"><section class=\"cm-board\" aria-label=\"Mapa dos agentes\"><div class=\"cm-panel-head\"><h2>Fluxo entre agentes</h2><span class=\"cm-mode\">Sessão do projeto</span></div><div><div class=\"film-doc-evidence\"><strong>Atividade gravada · em ordem</strong><ol><li><strong>Scout</strong> · Mapeou os arquivos da calculadora.</li><li class=\"film-agent-current\"><strong>Arqueólogo</strong> · Examina o código existente. <span>Em ação na gravação</span></li></ol></div></div><div class=\"cm-foot\"><span>Documentação em execução</span></div></section><aside class=\"cm-log\" aria-label=\"Tarefas e etapas\"><div class=\"cm-log-head\"><h2>Tarefas e etapas</h2></div><div class=\"cm-task\" data-film=\"17\"><strong>Documentar projeto</strong><small>Documentação em execução</small></div><ol class=\"cm-list\"><li class=\"rr-minor\" data-film=\"18\"><strong>Arqueólogo</strong> · Examinou o código existente.</li></ol></aside></div></section></div><div id=\"rr-actions\"></div><div id=\"rr-session-foot\"></div></section>\n  \n </main>\n</section>",
   "<section id=\"rr-sessions\" lang=\"pt-BR\" aria-label=\"ReversaShip\">\n <aside class=\"shell-rail\">\n  <div class=\"brand-line\"><span class=\"brand-mark\">R</span><span class=\"brand-type\">Reversa<span>Ship</span></span><button id=\"rs-mobile-nav\" type=\"button\" aria-expanded=\"false\" aria-controls=\"rs-rail-body\">Projetos</button></div>\n  <div id=\"rs-rail-body\">\n   <button id=\"rs-add\" class=\"rail-add\" type=\"button\" data-film=\"0\"><i data-lucide=\"folder-plus\"></i>Iniciar projeto</button>\n   <div class=\"rail-label\">Projetos<button type=\"button\" id=\"rs-choose\" aria-label=\"Escolher projetos no menu\" aria-haspopup=\"dialog\" data-film=\"1\">Escolher</button></div><nav id=\"rs-projects\" aria-label=\"Seus projetos\"><button class=\"rail-project\" type=\"button\" aria-label=\"Abrir Calculadora de exemplo · Produção SSH conectada · Documentação em revisão\" aria-current=\"page\" data-film=\"2\"><span class=\"ssh-folder\"><i data-lucide=\"folder\"></i><span class=\"ssh-corner connected\">✓</span></span><span>Calculadora de exemplo</span><span class=\"rail-status\"></span></button></nav>\n   <div class=\"rail-foot\"><button id=\"rs-accounts\" type=\"button\" data-film=\"3\"><i data-lucide=\"key-round\"></i>Contas conectadas</button><details id=\"rs-help\"><summary data-film=\"4\">Ajuda</summary></details></div>\n  </div>\n </aside>\n <main class=\"shell-main\">\n  <header class=\"workspace-head\">\n   <div class=\"project-identity\"><h1 id=\"rs-workspace\" data-film=\"5\">Calculadora de exemplo</h1><p id=\"rs-location\">C:\\Projetos\\Calculadora de exemplo</p></div>\n   <button id=\"rs-environments\" class=\"rr-back project-launch\" type=\"button\" data-film=\"6\"><i data-lucide=\"server\"></i>Ambiente e produção</button>\n   <button id=\"rs-project-github\" class=\"rr-back project-launch\" type=\"button\" data-film=\"7\"><i data-lucide=\"git-branch\"></i>GitHub do projeto</button>\n   <label id=\"rs-question-policy\">\n    <span>Perguntas do projeto</span>\n    <select id=\"rs-question-mode\" aria-label=\"Perguntas do projeto\" aria-describedby=\"rs-question-help\" data-film=\"8\">\n     <option value=\"chat\">Responder perguntas na hora</option>\n     <option value=\"file\" selected=\"\">Reunir perguntas pro final</option>\n    </select>\n    <span id=\"rs-question-help\" class=\"rr-sr\">Vale para as dúvidas que podem esperar. Quando o Reversa precisa de uma decisão para continuar, ele pergunta na etapa correspondente.</span>\n   </label>\n  </header>\n  <nav id=\"rs-nav\" aria-label=\"Seções do projeto\"><button class=\"work-tab\" type=\"button\" data-film=\"9\"><i data-lucide=\"panels-top-left\"></i><span>Trabalho</span></button><button class=\"work-tab\" type=\"button\" aria-current=\"page\" data-film=\"10\"><i data-lucide=\"list-checks\"></i><span>Tarefas</span></button><button class=\"work-tab\" type=\"button\" data-film=\"11\"><i data-lucide=\"book-open\"></i><span>Documentação</span></button><button class=\"work-tab\" type=\"button\" data-film=\"12\"><i data-lucide=\"workflow\"></i><span>Casa de máquinas</span></button></nav>\n  <section class=\"work-body\"><h2 id=\"rr-title\" data-film=\"13\">Tarefas</h2><p id=\"rr-intro\"></p><div id=\"rr-content\"><section class=\"tasks-now\" aria-label=\"Tarefa atual\"><h3>Tarefa atual</h3><strong>Documentar projeto</strong><p>Aguardando o Reversa</p><small>Fluxo iniciado por você · Demonstração</small><button class=\"rr-back\" type=\"button\" data-film=\"14\">Abrir em Trabalho</button></section><section class=\"tasks-pending\" aria-label=\"Tarefas pendentes\"><h3 data-film=\"15\">Pendentes</h3><p class=\"rr-minor\" data-film=\"16\">Nenhum pedido pendente.</p></section></div><div id=\"rr-actions\"></div><div id=\"rr-session-foot\"></div></section>\n  \n </main>\n</section>",
   "<section id=\"rr-sessions\" lang=\"pt-BR\" aria-label=\"ReversaShip\">\n <aside class=\"shell-rail\">\n  <div class=\"brand-line\"><span class=\"brand-mark\">R</span><span class=\"brand-type\">Reversa<span>Ship</span></span><button id=\"rs-mobile-nav\" type=\"button\" aria-expanded=\"false\" aria-controls=\"rs-rail-body\">Projetos</button></div>\n  <div id=\"rs-rail-body\">\n   <button id=\"rs-add\" class=\"rail-add\" type=\"button\" data-film=\"0\"><i data-lucide=\"folder-plus\"></i>Iniciar projeto</button>\n   <div class=\"rail-label\">Projetos<button type=\"button\" id=\"rs-choose\" aria-label=\"Escolher projetos no menu\" aria-haspopup=\"dialog\" data-film=\"1\">Escolher</button></div><nav id=\"rs-projects\" aria-label=\"Seus projetos\"><button class=\"rail-project\" type=\"button\" aria-label=\"Abrir Calculadora de exemplo · Produção SSH conectada\" aria-current=\"page\" data-film=\"2\"><span class=\"ssh-folder\"><i data-lucide=\"folder\"></i><span class=\"ssh-corner connected\">✓</span></span><span>Calculadora de exemplo</span></button></nav>\n   <div class=\"rail-foot\"><button id=\"rs-accounts\" type=\"button\" data-film=\"3\"><i data-lucide=\"key-round\"></i>Contas conectadas</button><details id=\"rs-help\"><summary data-film=\"4\">Ajuda</summary></details></div>\n  </div>\n </aside>\n <main class=\"shell-main\">\n  <header class=\"workspace-head\">\n   <div class=\"project-identity\"><h1 id=\"rs-workspace\" data-film=\"5\">Calculadora de exemplo</h1><p id=\"rs-location\">C:\\Projetos\\Calculadora de exemplo</p></div>\n   <button id=\"rs-environments\" class=\"rr-back project-launch\" type=\"button\" data-film=\"6\"><i data-lucide=\"server\"></i>Ambiente e produção</button>\n   <button id=\"rs-project-github\" class=\"rr-back project-launch\" type=\"button\" data-film=\"7\"><i data-lucide=\"git-branch\"></i>GitHub do projeto</button>\n   <label id=\"rs-question-policy\">\n    <span>Perguntas do projeto</span>\n    <select id=\"rs-question-mode\" aria-label=\"Perguntas do projeto\" aria-describedby=\"rs-question-help\" data-film=\"8\">\n     <option value=\"chat\">Responder perguntas na hora</option>\n     <option value=\"file\" selected=\"\">Reunir perguntas pro final</option>\n    </select>\n    <span id=\"rs-question-help\" class=\"rr-sr\">Vale para as dúvidas que podem esperar. Quando o Reversa precisa de uma decisão para continuar, ele pergunta na etapa correspondente.</span>\n   </label>\n  </header>\n  <nav id=\"rs-nav\" aria-label=\"Seções do projeto\"><button class=\"work-tab\" type=\"button\" data-film=\"9\"><i data-lucide=\"panels-top-left\"></i><span>Trabalho</span></button><button class=\"work-tab\" type=\"button\" data-film=\"10\"><i data-lucide=\"list-checks\"></i><span>Tarefas</span></button><button class=\"work-tab\" type=\"button\" aria-current=\"page\" data-film=\"11\"><i data-lucide=\"book-open\"></i><span>Documentação</span></button><button class=\"work-tab\" type=\"button\" data-film=\"12\"><i data-lucide=\"workflow\"></i><span>Casa de máquinas</span></button></nav>\n  <section class=\"work-body\"><h2 id=\"rr-title\" data-film=\"13\">Documentos do projeto</h2><p id=\"rr-intro\" data-film=\"14\">38 documentos gerados e revisados nesta demonstração.</p><div id=\"rr-content\"><section class=\"sdd-nav\" aria-label=\"Navegação da documentação\"><div class=\"sdd-meta\"><span>Nível · <strong>Completa</strong></span><details class=\"sdd-evidence\"><summary data-film=\"15\">Arquivos do projeto</summary></details></div></section><p class=\"rr-minor\" data-film=\"16\"><strong>Regra da soma</strong> · A soma deveria retornar 5 para 2 + 3. A execução retornou 6: o ramo de soma multiplicava os valores.</p><ul class=\"film-doc-evidence\"><li>Arquitetura · architecture.md</li><li>Regras de cálculo · calculo/requirements.md</li><li>Relatório de confiança · confidence-report.md</li></ul></div><div id=\"rr-actions\"><button class=\"rr-back\" type=\"button\" data-film=\"17\">Ir para Trabalho</button></div><div id=\"rr-session-foot\"></div></section>\n  \n </main>\n</section>",
-  "<section class=\"film-calc\"><div class=\"film-expression\">200 × 10% =</div><div id=\"calculator\">\n    <input id=\"display\" type=\"text\" readonly aria-label=\"Display\" data-film=\"0\" value=\"20\">\n    <div id=\"keys\">\n        <button type=\"button\" class=\"key key--operator\" data-key=\"+\" aria-label=\"plus\">+</button>\n        <button type=\"button\" class=\"key\" data-key=\"7\">7</button>\n        <button type=\"button\" class=\"key\" data-key=\"8\">8</button>\n        <button type=\"button\" class=\"key\" data-key=\"9\">9</button>\n        <button type=\"button\" class=\"key key--operator\" data-key=\"-\" aria-label=\"minus\">-</button>\n        <button type=\"button\" class=\"key\" data-key=\"4\">4</button>\n        <button type=\"button\" class=\"key\" data-key=\"5\">5</button>\n        <button type=\"button\" class=\"key\" data-key=\"6\">6</button>\n        <button type=\"button\" class=\"key key--operator\" data-key=\"*\" aria-label=\"multiply\">*</button>\n        <button type=\"button\" class=\"key\" data-key=\"1\">1</button>\n        <button type=\"button\" class=\"key\" data-key=\"2\">2</button>\n        <button type=\"button\" class=\"key\" data-key=\"3\">3</button>\n        <button type=\"button\" class=\"key key--operator\" data-key=\"/\" aria-label=\"divide\">/</button>\n        <button type=\"button\" class=\"key\" data-key=\"0\">0</button>\n        <button type=\"button\" class=\"key\" data-key=\".\" aria-label=\"decimal point\">.</button>\n        <button type=\"button\" class=\"key key--equals\" data-action=\"equals\" aria-label=\"equals\">=</button>\n        <button type=\"button\" class=\"key key--clear\" data-action=\"clear\" aria-label=\"clear\" style=\"grid-column: 1 / 4\">C</button>\n        <button type=\"button\" class=\"key key--operator\" data-key=\"%\" aria-label=\"percent\">%</button>\n    </div>\n</div><small>Calculadora de exemplo · Aaron Kuyucu</small></section>"
+  "<section class=\"film-calc\"><div class=\"film-expression\">200 × 10% =</div><div id=\"calculator\">\n    <input id=\"display\" type=\"text\" readonly aria-label=\"Display\" data-film=\"0\" value=\"20\">\n    <div id=\"keys\">\n        <button type=\"button\" class=\"key key--operator\" data-key=\"+\" aria-label=\"plus\">+</button>\n        <button type=\"button\" class=\"key\" data-key=\"7\">7</button>\n        <button type=\"button\" class=\"key\" data-key=\"8\">8</button>\n        <button type=\"button\" class=\"key\" data-key=\"9\">9</button>\n        <button type=\"button\" class=\"key key--operator\" data-key=\"-\" aria-label=\"minus\">-</button>\n        <button type=\"button\" class=\"key\" data-key=\"4\">4</button>\n        <button type=\"button\" class=\"key\" data-key=\"5\">5</button>\n        <button type=\"button\" class=\"key\" data-key=\"6\">6</button>\n        <button type=\"button\" class=\"key key--operator\" data-key=\"*\" aria-label=\"multiply\">*</button>\n        <button type=\"button\" class=\"key\" data-key=\"1\">1</button>\n        <button type=\"button\" class=\"key\" data-key=\"2\">2</button>\n        <button type=\"button\" class=\"key\" data-key=\"3\">3</button>\n        <button type=\"button\" class=\"key key--operator\" data-key=\"/\" aria-label=\"divide\">/</button>\n        <button type=\"button\" class=\"key\" data-key=\"0\">0</button>\n        <button type=\"button\" class=\"key\" data-key=\".\" aria-label=\"decimal point\">.</button>\n        <button type=\"button\" class=\"key key--equals\" data-action=\"equals\" aria-label=\"equals\">=</button>\n        <button type=\"button\" class=\"key key--clear\" data-action=\"clear\" aria-label=\"clear\" style=\"grid-column: 1 / 4\">C</button>\n        <button type=\"button\" class=\"key key--operator\" data-key=\"%\" aria-label=\"percent\">%</button>\n    </div>\n</div><small>Calculadora de exemplo · Aaron Kuyucu</small></section>",
+  "<section id=\"rr-sessions\" lang=\"pt-BR\" aria-label=\"ReversaShip\">\n <aside class=\"shell-rail\">\n  <div class=\"brand-line\"><span class=\"brand-mark\">R</span><span class=\"brand-type\">Reversa<span>Ship</span></span><button id=\"rs-mobile-nav\" type=\"button\" aria-expanded=\"false\" aria-controls=\"rs-rail-body\">Projetos</button></div>\n  <div id=\"rs-rail-body\">\n   <button id=\"rs-add\" class=\"rail-add\" type=\"button\" data-film=\"0\"><i data-lucide=\"folder-plus\"></i>Iniciar projeto</button>\n   <div class=\"rail-label\">Projetos<button type=\"button\" id=\"rs-choose\" aria-label=\"Escolher projetos no menu\" aria-haspopup=\"dialog\" data-film=\"1\">Escolher</button></div><nav id=\"rs-projects\" aria-label=\"Seus projetos\"><button class=\"rail-project\" type=\"button\" aria-label=\"Abrir Calculadora de exemplo · Produção SSH conectada · Documentação em execução\" aria-current=\"page\" data-film=\"2\"><span class=\"ssh-folder\"><i data-lucide=\"folder\"></i><span class=\"ssh-corner connected\">✓</span></span><span>Calculadora de exemplo</span><span class=\"rail-status\"></span></button></nav>\n   <div class=\"rail-foot\"><button id=\"rs-accounts\" type=\"button\" data-film=\"3\"><i data-lucide=\"key-round\"></i>Contas conectadas</button><details id=\"rs-help\"><summary data-film=\"4\">Ajuda</summary></details></div>\n  </div>\n </aside>\n <main class=\"shell-main\">\n  <header class=\"workspace-head\">\n   <div class=\"project-identity\"><h1 id=\"rs-workspace\" data-film=\"5\">Calculadora de exemplo</h1><p id=\"rs-location\">C:\\Projetos\\Calculadora de exemplo</p></div>\n   <button id=\"rs-environments\" class=\"rr-back project-launch\" type=\"button\" data-film=\"6\"><i data-lucide=\"server\"></i>Ambiente e produção</button>\n   <button id=\"rs-project-github\" class=\"rr-back project-launch\" type=\"button\" data-film=\"7\"><i data-lucide=\"git-branch\"></i>GitHub do projeto</button>\n   <label id=\"rs-question-policy\">\n    <span>Perguntas do projeto</span>\n    <select id=\"rs-question-mode\" aria-label=\"Perguntas do projeto\" aria-describedby=\"rs-question-help\" data-film=\"8\">\n     <option value=\"chat\">Responder perguntas na hora</option>\n     <option value=\"file\" selected=\"\">Reunir perguntas pro final</option>\n    </select>\n    <span id=\"rs-question-help\" class=\"rr-sr\">Vale para as dúvidas que podem esperar. Quando o Reversa precisa de uma decisão para continuar, ele pergunta na etapa correspondente.</span>\n   </label>\n  </header>\n  <nav id=\"rs-nav\" aria-label=\"Seções do projeto\"><button class=\"work-tab\" type=\"button\" data-film=\"9\"><i data-lucide=\"panels-top-left\"></i><span>Trabalho</span></button><button class=\"work-tab\" type=\"button\" data-film=\"10\"><i data-lucide=\"list-checks\"></i><span>Tarefas</span></button><button class=\"work-tab\" type=\"button\" data-film=\"11\"><i data-lucide=\"book-open\"></i><span>Documentação</span></button><button class=\"work-tab\" type=\"button\" aria-current=\"page\" data-film=\"12\"><i data-lucide=\"workflow\"></i><span>Casa de máquinas</span></button></nav>\n  <section class=\"work-body\"><h2 id=\"rr-title\"></h2><p id=\"rr-intro\"></p><div id=\"rr-content\"><section class=\"cm\" aria-label=\"Casa de máquinas\"><div class=\"cm-top\"><div class=\"cm-tabs\"><button class=\"cm-tool-tab\" type=\"button\" aria-pressed=\"true\" data-film=\"13\">Fluxo da tarefa</button><button class=\"cm-tool-tab\" type=\"button\" aria-pressed=\"false\" data-film=\"14\">Todos os agentes</button></div><button class=\"cm-tool\" type=\"button\" data-film=\"15\"><i data-lucide=\"sliders-horizontal\"></i>Modelo do projeto</button></div><p class=\"cm-model-current cm-project-model\">Modelo do projeto · OpenAI · Conta fictícia · Modelo fictício · Padrão do modelo</p><div class=\"cm-foot\"><span>Calculadora de exemplo · Documentar projeto · Documentação em execução</span><button class=\"cm-tool\" type=\"button\" data-film=\"16\">Ver etapa atual</button></div><div class=\"cm-layout\"><section class=\"cm-board\" aria-label=\"Mapa dos agentes\"><div class=\"cm-panel-head\"><h2>Fluxo entre agentes</h2><span class=\"cm-mode\">Sessão do projeto</span></div><div><div class=\"film-doc-evidence\"><strong>Atividade gravada · em ordem</strong><ol><li><strong>Scout</strong> · Mapeou os arquivos da calculadora.</li><li><strong>Arqueólogo</strong> · Examinou o código existente.</li><li><strong>Detetive</strong> · Levantou as regras de cálculo.</li><li class=\"film-agent-current\"><strong>Arquiteto</strong> · Organiza a arquitetura do projeto. <span>Em ação na gravação</span></li></ol></div></div><div class=\"cm-foot\"><span>Documentação em execução</span></div></section><aside class=\"cm-log\" aria-label=\"Tarefas e etapas\"><div class=\"cm-log-head\"><h2>Tarefas e etapas</h2></div><div class=\"cm-task\" data-film=\"17\"><strong>Documentar projeto</strong><small>Documentação em execução</small></div><ol class=\"cm-list\"><li class=\"rr-minor\" data-film=\"18\"><strong>Arquiteto</strong> · Organizou a arquitetura do projeto.</li></ol></aside></div></section></div><div id=\"rr-actions\"></div><div id=\"rr-session-foot\"></div></section>\n  \n </main>\n</section>",
+  "<section id=\"rr-sessions\" lang=\"pt-BR\" aria-label=\"ReversaShip\">\n <aside class=\"shell-rail\">\n  <div class=\"brand-line\"><span class=\"brand-mark\">R</span><span class=\"brand-type\">Reversa<span>Ship</span></span><button id=\"rs-mobile-nav\" type=\"button\" aria-expanded=\"false\" aria-controls=\"rs-rail-body\">Projetos</button></div>\n  <div id=\"rs-rail-body\">\n   <button id=\"rs-add\" class=\"rail-add\" type=\"button\" data-film=\"0\"><i data-lucide=\"folder-plus\"></i>Iniciar projeto</button>\n   <div class=\"rail-label\">Projetos<button type=\"button\" id=\"rs-choose\" aria-label=\"Escolher projetos no menu\" aria-haspopup=\"dialog\" data-film=\"1\">Escolher</button></div><nav id=\"rs-projects\" aria-label=\"Seus projetos\"><button class=\"rail-project\" type=\"button\" aria-label=\"Abrir Calculadora de exemplo · Produção SSH conectada · Documentação em execução\" aria-current=\"page\" data-film=\"2\"><span class=\"ssh-folder\"><i data-lucide=\"folder\"></i><span class=\"ssh-corner connected\">✓</span></span><span>Calculadora de exemplo</span><span class=\"rail-status\"></span></button></nav>\n   <div class=\"rail-foot\"><button id=\"rs-accounts\" type=\"button\" data-film=\"3\"><i data-lucide=\"key-round\"></i>Contas conectadas</button><details id=\"rs-help\"><summary data-film=\"4\">Ajuda</summary></details></div>\n  </div>\n </aside>\n <main class=\"shell-main\">\n  <header class=\"workspace-head\">\n   <div class=\"project-identity\"><h1 id=\"rs-workspace\" data-film=\"5\">Calculadora de exemplo</h1><p id=\"rs-location\">C:\\Projetos\\Calculadora de exemplo</p></div>\n   <button id=\"rs-environments\" class=\"rr-back project-launch\" type=\"button\" data-film=\"6\"><i data-lucide=\"server\"></i>Ambiente e produção</button>\n   <button id=\"rs-project-github\" class=\"rr-back project-launch\" type=\"button\" data-film=\"7\"><i data-lucide=\"git-branch\"></i>GitHub do projeto</button>\n   <label id=\"rs-question-policy\">\n    <span>Perguntas do projeto</span>\n    <select id=\"rs-question-mode\" aria-label=\"Perguntas do projeto\" aria-describedby=\"rs-question-help\" data-film=\"8\">\n     <option value=\"chat\">Responder perguntas na hora</option>\n     <option value=\"file\" selected=\"\">Reunir perguntas pro final</option>\n    </select>\n    <span id=\"rs-question-help\" class=\"rr-sr\">Vale para as dúvidas que podem esperar. Quando o Reversa precisa de uma decisão para continuar, ele pergunta na etapa correspondente.</span>\n   </label>\n  </header>\n  <nav id=\"rs-nav\" aria-label=\"Seções do projeto\"><button class=\"work-tab\" type=\"button\" data-film=\"9\"><i data-lucide=\"panels-top-left\"></i><span>Trabalho</span></button><button class=\"work-tab\" type=\"button\" data-film=\"10\"><i data-lucide=\"list-checks\"></i><span>Tarefas</span></button><button class=\"work-tab\" type=\"button\" data-film=\"11\"><i data-lucide=\"book-open\"></i><span>Documentação</span></button><button class=\"work-tab\" type=\"button\" aria-current=\"page\" data-film=\"12\"><i data-lucide=\"workflow\"></i><span>Casa de máquinas</span></button></nav>\n  <section class=\"work-body\"><h2 id=\"rr-title\"></h2><p id=\"rr-intro\"></p><div id=\"rr-content\"><section class=\"cm\" aria-label=\"Casa de máquinas\"><div class=\"cm-top\"><div class=\"cm-tabs\"><button class=\"cm-tool-tab\" type=\"button\" aria-pressed=\"true\" data-film=\"13\">Fluxo da tarefa</button><button class=\"cm-tool-tab\" type=\"button\" aria-pressed=\"false\" data-film=\"14\">Todos os agentes</button></div><button class=\"cm-tool\" type=\"button\" data-film=\"15\"><i data-lucide=\"sliders-horizontal\"></i>Modelo do projeto</button></div><p class=\"cm-model-current cm-project-model\">Modelo do projeto · OpenAI · Conta fictícia · Modelo fictício · Padrão do modelo</p><div class=\"cm-foot\"><span>Calculadora de exemplo · Documentar projeto · Documentação em execução</span><button class=\"cm-tool\" type=\"button\" data-film=\"16\">Ver etapa atual</button></div><div class=\"cm-layout\"><section class=\"cm-board\" aria-label=\"Mapa dos agentes\"><div class=\"cm-panel-head\"><h2>Fluxo entre agentes</h2><span class=\"cm-mode\">Sessão do projeto</span></div><div><div class=\"film-doc-evidence\"><strong>Atividade gravada · em ordem</strong><ol><li><strong>Scout</strong> · Mapeou os arquivos da calculadora.</li><li><strong>Arqueólogo</strong> · Examinou o código existente.</li><li><strong>Detetive</strong> · Levantou as regras de cálculo.</li><li><strong>Arquiteto</strong> · Organizou a arquitetura do projeto.</li><li><strong>Redator</strong> · Escreveu a documentação.</li><li><strong>Design System</strong> · Catalogou elementos da interface.</li><li class=\"film-agent-current\"><strong>Revisor</strong> · Confere a documentação gerada. <span>Em ação na gravação</span></li></ol></div></div><div class=\"cm-foot\"><span>Documentação em execução</span></div></section><aside class=\"cm-log\" aria-label=\"Tarefas e etapas\"><div class=\"cm-log-head\"><h2>Tarefas e etapas</h2></div><div class=\"cm-task\" data-film=\"17\"><strong>Documentar projeto</strong><small>Documentação em execução</small></div><ol class=\"cm-list\"><li class=\"rr-minor\" data-film=\"18\"><strong>Revisor</strong> · Conferiu a documentação gerada.</li></ol></aside></div></section></div><div id=\"rr-actions\"></div><div id=\"rr-session-foot\"></div></section>\n  \n </main>\n</section>"
  ],
  "draft": false
 };

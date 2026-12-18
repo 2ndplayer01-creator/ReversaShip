@@ -1,6 +1,6 @@
 {
   "name": "reversaship",
-  "version": "0.1.41",
+  "version": "0.1.42",
   "description": "Interface Windows para trabalhar com o Reversa no PC e preparar entregas para produção",
   "productName": "ReversaShip",
   "private": true,

@@ -1,11 +1,11 @@
-# ReversaShip 0.1.41 para Windows
+# ReversaShip 0.1.42 para Windows
 
 Interface Windows para trabalhar com o [Reversa de Sandeco Macedo](https://github.com/sandeco/reversa). O Reversa é o motor separado que define os fluxos e os especialistas; o ReversaShip integra o motor, organiza os trabalhos e intermedeia as operações locais. Veja [créditos e licenças declaradas](CREDITOS.md).
 
 ## Primeiros passos
 
 - Use **Iniciar projeto** para abrir a pasta de um projeto existente ou começar um novo. **Contas conectadas** vincula a conta de IA; em **Casa de máquinas**, selecione o modelo do projeto.
-- O tutorial pode abrir no primeiro uso. Para rever, use **Ajuda → Tutorial**. Ele usa a calculadora de exemplo e dados fictícios na mesma janela, sem abrir conexões ou iniciar uma tarefa no seu projeto. Pode sair por **Pular tutorial** ou **Esc**.
+- O tutorial pode abrir no primeiro uso. Para rever, use **Ajuda → Tutorial**. Ele usa a calculadora de exemplo e dados fictícios na mesma janela, sem abrir conexões ou iniciar uma tarefa no seu projeto. Pode sair por **Pular tutorial** ou **Esc**. A conta de IA, o SSH, o GitHub e o deploy mostrados são fictícios. O panorama reúne os fluxos principais e **Mais fluxos**, antes dos exemplos na calculadora.
 - Em **Trabalho → Como funcionam os fluxos**, consulte os percursos e o que esperar de cada um. Essa ajuda não executa os fluxos.
 - Acompanhe pedidos e resultados em **Tarefas** e leia os documentos na aba **Documentação**.
 
@@ -22,9 +22,9 @@ O [adendo da 0.1.40](_reversa_sdd/adendo-0.1.40.md) detalha os passos, a verific
 
 Com Node.js e npm compatíveis com o lockfile, rode `npm ci`. Use `npm test` para Bronze + Prata; para incluir o aplicativo desktop, use `npm run test:todos` num Windows de laboratório. Veja o [guia Medallion](test/MEDALLION.md) para a cobertura, os limites e os modos opcionais. Não use seu perfil ou servidor de produção nos testes.
 
-O instalador desta entrega é NSIS para Windows x64 e não tem assinatura digital. Confira a procedência e o SHA-256 antes de executar; o build local não publica no GitHub.
+Para empacotar no Windows, consulte as instruções de espaço em disco abaixo. Antes de executar qualquer instalador, confira a procedência e o SHA-256. O build local não publica no GitHub.
 
-Veja também as [notas da 0.1.41](_reversa_sdd/adendo-0.1.41.md).
+Veja as [notas da entrega 0.1.42](_reversa_sdd/adendo-0.1.42.md) e o [histórico da 0.1.41](_reversa_sdd/adendo-0.1.41.md).
 Perfis, contas, sessões, registros internos, credenciais, instaladores e receitas de clientes não pertencem ao repositório. Instalação local não equivale a publicar código, artefato ou projetos no GitHub.
 
 ## Rodada original

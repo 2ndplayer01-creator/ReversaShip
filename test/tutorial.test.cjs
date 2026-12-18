@@ -26,26 +26,28 @@ test('a reprodução tem alvos únicos e não contém superfícies externas ou c
   }
 });
 
-test('o panorama inclui uma entrada por percurso do catálogo do renderer', () => {
-  const source=read('workspace.js');
-  const declaration = (from,to) => {
-    const a=source.indexOf('const '+from+'='), b=source.indexOf(to,a);
-    assert(a>=0 && b>a);
-    return source.slice(a,b);
-  };
-  const catalog = vm.runInNewContext(declaration('workPaths','function pathFor')+
-    declaration('extraSections','for(const [,entries] of extraSections')+
-    'workPaths.extra=extraSections.flatMap(group=>group[1]);workPaths');
-  const expected = Object.entries(catalog).flatMap(([k,rows]) => rows.map(([path]) => k+'/'+path)).sort();
-  assert.deepEqual(tape.filter(step=>step.path).map(step=>step.path).sort(),expected);
-  assert.ok(tape.filter(step=>step.path).every(step=>step.group===2));
+test('o panorama agrupa todos os cartões principais e adicionais e abre Mais fluxos entre os dois', () => {
+  const panorama=tape.filter(step=>step.group===2);
+  assert.deepEqual(panorama.map(step=>step.panorama),['main','open','extra']);
+  for(const [mode,expected] of [
+    ['main',['Documentar projeto','Consertar algo','Criar uma função','Brainstorm','Otimizar','Migrar/reconstruir','Preparar deploy','Pedido personalizado']],
+    ['extra',['Precificação','Definir princípios do projeto','Mapas e gráficos','Imagens e identidade visual','Entender os agentes']]
+  ]){
+    const step=panorama.find(s=>s.panorama===mode);
+    assert.equal(new Set(step.together).size,expected.length);
+    const buttons=Array.from(html(step.frame).matchAll(/<button[^>]*aria-label="([^"]+)" data-film="(\d+)"[^>]*>/g));
+    assert.deepEqual(step.together.map(id=>buttons.find(b=>Number(b[2])===id)?.[1]),expected);
+  }
+  assert.match(html(panorama[1].frame),new RegExp('aria-label="Mais fluxos" data-film="'+panorama[1].at+'"'));
+  assert.equal(panorama[1].together,undefined);
+  assert.equal(tape[tape.indexOf(panorama.at(-1))+1].group,3);
 });
 
 test('conta, projeto, conexões, panorama, três exercícios e dois destinos de entrega', () => {
   assert.equal(tape[0].label,'Contas conectadas');
   let cursor=-1;
   for (const name of ['connected','project','setup','ssh-check','ssh-done','github-done','questions','questions-file',
-    'flow-docs-standard','flow-bug-standard','flow-feature-standard','work','docs','waiting','machine','tracking','pending',
+    'more','extra','work','docs','waiting','machine','tracking','pending',
     'sum','request-bug','reference','request-feature','deploy-entry','deploy-new','deploy-existing','deploy-plan','deploy','review','send','sent','managed','managed-test','managed-confirm','managed-result']) {
     cursor=tape.findIndex((s,i)=>i>cursor && s.frame===name);
     assert.notEqual(cursor,-1,name);

@@ -41,14 +41,44 @@ async function run(){
   });
   a(await open());
   const first=await state();
-  const final=await act(()=>{
-   const q=s=>document.querySelector('#rs-film').shadowRoot.querySelector(s);
-   const count=window.reversaFilm.tape.length;
-   for(let i=1;i<count;i++)q('.film-note footer button:last-child').click();
-   const title=q('.film-note h2').textContent;
-   q('.film-note footer button:last-child').click();
-   return title;
+  const flow=()=>act(()=>{
+   const r=document.querySelector('#rs-film').shadowRoot,q=s=>r.querySelector(s);
+   return {phase:q('.film-scene').dataset.panorama,marked:r.querySelectorAll('[data-film-mark]').length,
+    action:q('.film-note footer button:last-child').textContent};
   });
+  await act(()=>{
+   const r=document.querySelector('#rs-film').shadowRoot;
+   for(const item of window.reversaFilm.tape){
+    if(item.panorama==='main')break;
+    r.querySelector('.film-note footer button:last-child').click();
+   }
+  });
+  a.deepEqual(await flow(),{phase:'main',marked:8,action:'Próximo'});
+  await key('ArrowRight',39);
+  a.deepEqual(await flow(),{phase:'open',marked:0,action:'Abrir Mais fluxos'});
+  await act(()=>document.querySelector('#rs-film').shadowRoot.querySelector('.film-ring').click());
+  a.deepEqual(await flow(),{phase:'extra',marked:5,action:'Próximo'});
+  await key('ArrowLeft',37);
+  a.equal((await flow()).phase,'open');
+  await key('Escape',27);
+  a(await open());
+  const {final,recorded}=await act(()=>{
+   const q=s=>document.querySelector('#rs-film').shadowRoot.querySelector(s);
+   const recorded=[],tape=window.reversaFilm.tape;
+   for(const [i,item] of tape.entries()){
+    if(['machine','machineAnalysis','machineReview'].includes(item.frame)){
+     const rows=Array.from(q('.film-doc-evidence').querySelectorAll('li'));
+     const active=rows.find(row=>row.classList.contains('film-agent-current'));
+     recorded.push({roles:rows.map(row=>row.querySelector('strong').textContent),active:active?.querySelector('strong').textContent,painted:active?.getBoundingClientRect().height>0});
+    }
+    if(i<tape.length-1)q('.film-note footer button:last-child').click();
+   }
+   const final=q('.film-note h2').textContent;
+   q('.film-note footer button:last-child').click();
+   return {final,recorded};
+  });
+  const roles=['Scout','Arqueólogo','Detetive','Arquiteto','Redator','Design System','Revisor'];
+  a.deepEqual(recorded,[2,4,7].map(n=>({roles:roles.slice(0,n),active:roles[n-1],painted:true})),'recorded roles and active agent per scene');
   a((await state()).complete);
   await key('ArrowLeft',37);
   const returned=await state();
@@ -64,7 +94,7 @@ async function run(){
   wc.setZoomFactor(2);await delay(150);a(await open());
   const zoom=await act(()=>{
    const r=document.querySelector('#rs-film').shadowRoot,q=s=>r.querySelector(s),n=window.reversaFilm.tape.length;
-   const invalid=[],positions=[];let scrollable=-1;
+   const invalid=[],positions=[],clippedCards=[];let scrollable=-1;
    const totals=Object.groupBy(window.reversaFilm.tape,item=>item.group),seen={};
    for(let i=0;i<n;i++){
     const desc=q('.film-note>div');
@@ -77,11 +107,18 @@ async function run(){
      const b=el.getBoundingClientRect();
      if(b.top<0||b.left<0||b.bottom>innerHeight+1||b.right>innerWidth+1)invalid.push(i);
     }
+    const note=q('.film-note').getBoundingClientRect();
+    for(const card of r.querySelectorAll('[data-film-mark]')){
+     const b=card.getBoundingClientRect();
+     const covered=Math.min(note.right,b.right)>Math.max(note.left,b.left)&&Math.min(note.bottom,b.bottom)>Math.max(note.top,b.top);
+     if(!b.height||covered||b.top<0||b.left<0||b.bottom>innerHeight+1||b.right>innerWidth+1)clippedCards.push({name:card.getAttribute('aria-label'),i,covered,top:b.top,bottom:b.bottom});
+    }
     q('.film-note footer button:last-child').click();
    }
    q('.film-done button').click();
-   return {invalid,positions,scrollable,n};
+   return {invalid,positions,clippedCards,scrollable,n};
   });
+  a.deepEqual(zoom.clippedCards,[],'all cards in both gold overviews visible at 200%');
   a.deepEqual(zoom.positions,[],'each visible position reflects its true chapter position');
   a.deepEqual(zoom.invalid,[],'all tutorial controls visible at 200% zoom');
   a(zoom.scrollable>=0,'test must exercise actual description overflow');

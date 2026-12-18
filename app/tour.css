@@ -58,3 +58,32 @@
 .film-calc .key--operator{color:#4f46e5;background:#eef0ff;border-color:transparent}
 .film-calc .key--equals{color:white;background:#4f46e5}
 .film-calc .key--clear{color:#e5484d;background:#fff1f1}
+
+/* At the overview, show both catalogs as groups, without repeating card descriptions. */
+.film-scene[data-panorama]:not([data-panorama=""]) #rr-sessions .project-actions,
+.film-scene[data-panorama=extra] #rr-sessions #rr-content>.task-list{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;
+}
+.film-scene[data-panorama]:not([data-panorama=""]) #rr-sessions .project-actions>.task-list{display:contents}
+.film-scene[data-panorama]:not([data-panorama=""]) #rr-sessions #rr-content :is(.gate-hint,.route-guide,.paper-stack,.action-copy,.task-text small,.arrow){display:none}
+.film-scene[data-panorama]:not([data-panorama=""]) #rr-sessions #rr-content :is(.doc-action,.task-row){
+ box-sizing:border-box;min-height:38px;display:flex;align-items:center;gap:6px;padding:4px 9px;margin:0;
+ border:1px solid var(--edge);border-radius:8px;background:var(--soft);overflow-wrap:anywhere;
+}
+.film-scene[data-panorama]:not([data-panorama=""]) #rr-sessions #rr-content button strong{font-size:clamp(11px,2.4vw,14px);line-height:1.12}
+.film-scene[data-panorama]:not([data-panorama=""]) #rr-sessions .icon-cell{width:23px;height:23px}
+.film-scene[data-panorama]:not([data-panorama=""]) #rr-sessions #rr-content [data-film-mark]{
+ border-color:#a46b21;box-shadow:inset 0 0 0 1px var(--gold);
+}
+@media(max-height:420px){
+ .film-scene[data-panorama]:not([data-panorama=""]) #rr-sessions :is(.shell-rail,.workspace-head,#rs-nav,#rr-title,#rr-intro,#rs-back-flows){display:none}
+ .film-scene[data-panorama]:not([data-panorama=""]) #rr-sessions{display:block}
+ .film-scene[data-panorama]:not([data-panorama=""]) #rr-sessions .work-body{padding:3px 0 0}
+ .film-scene[data-panorama]:not([data-panorama=""]) #rr-sessions #rr-title:not(:empty)~#rr-content{margin-top:0}
+ .film-scene[data-panorama=extra] #rr-sessions #rr-content>.task-list{margin-top:0}
+ .film-scene[data-panorama]:not([data-panorama=""]) #rr-sessions #rr-content :is(.doc-action,.task-row){min-height:26px}
+ .film-scene[data-panorama]:not([data-panorama=""]) #rr-sessions .icon-cell{display:none}
+}
+
+.film-agent-current{font-weight:500;color:var(--ink);padding-inline-start:3px}
+.film-agent-current span{color:#7a4a12;background:#fff3d5;border:1px solid #d39b43;border-radius:12px;padding:1px 6px;font-size:.82em;white-space:normal}
