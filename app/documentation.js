@@ -150,12 +150,14 @@ window.reversaDocuments=(()=>{
   function references(markdown,folder,text,source){
     const refs=[];
     if(!markdown)return refs;
-    let heading=null;
+    let heading=null,subject=null;
     const tokens=markdown.parse(text,{});
     for(const [i,token] of tokens.entries()){
       if(token.type!=='inline')continue;
       if(tokens[i-1]?.type==='heading_open'){
         heading={line:token.map?.[0]+1,label:token.content};
+        if(tokens[i-1].tag==='h1')subject=null;
+        else if(tokens[i-1].tag==='h2'||!subject)subject=token.content;
       }
       const children=token.children||[];
       for(const [i,child] of children.entries()){
@@ -164,7 +166,7 @@ window.reversaDocuments=(()=>{
           const {file,fragment,line}=resolveLink(child.attrGet('href'),source,folder);
           const close=children.findIndex((part,j)=>j>i&&part.type==='link_close');
           const caption=children.slice(i+1,close<0?i+1:close).map(part=>part.content||'').join('').trim();
-          if(file)refs.push({...heading,file,caption,fragment,destinationLine:line});
+          if(file)refs.push({...heading,file,caption,fragment,destinationLine:line,subject});
         }catch{/* An invalid link stays in the original reader. */}
       }
     }
@@ -180,24 +182,82 @@ window.reversaDocuments=(()=>{
     node.className=cls;if(label)node.setAttribute('aria-label',label);
     parent.append(node);return node;
   }
-  function fileTree(parent,sources,open){
+  const filePreferences=new WeakMap();
+  function fileTree(parent,project,map,indexLinks,open){
+    const prefs=filePreferences.get(project)||{mode:'subject',expanded:new Set()};
+    filePreferences.set(project,prefs);
     const tree=group(parent,'details','sdd-tree');
-    tree.append(element('summary','Todos os arquivos'));
-    const dirs=new Map([['',tree]]);
-    for(const [file,name] of sources){
-      const parts=name.split('/'),leaf=parts.pop();
-      let parent=tree,path='';
-      for(const part of parts){
-        path+=part+'/';
-        if(!dirs.has(path)){
-          const node=group(parent,'details','');
-          node.append(element('summary',part));
-          dirs.set(path,node);
-        }
-        parent=dirs.get(path);
-      }
-      action(parent,leaf,()=>open({file}));
+    const disclosure=element('summary','Todos os arquivos');
+    tree.append(disclosure);
+    tree.open=!!prefs.open;
+    const toolbar=group(tree,'fieldset','sdd-file-modes');
+    toolbar.append(element('legend','Organizar arquivos'));
+    const contents=group(tree,'div','sdd-file-content');
+    const caption=group(contents,'p','sdd-file-count');
+    const files=group(contents,'div','sdd-file-list');
+    let rendered=false;
+    function switchMode(mode,checked){
+      const label=group(toolbar,'label','');
+      const input=element('input');
+      input.type='radio';input.name='sdd-file-order';input.value=mode;input.checked=prefs.mode===mode;
+      label.append(input,element('span',checked));
+      input.onchange=()=>{if(input.checked){prefs.mode=mode;render()}};
     }
+    switchMode('subject','Por assunto');
+    switchMode('folder','Ver por pasta');
+    function fileLink(parent,file,title,path){
+      const item=action(parent,title,()=>open({file}));
+      item.dataset.sourceFile=file;
+      if(path)item.append(element('small',path));
+      return item;
+    }
+    function folderView(){
+      const dirs=new Map([['',files]]);
+      for(const [file,name] of map.sources){
+        const parts=name.split('/'),leaf=parts.pop();
+        let container=files,path='';
+        for(const part of parts){
+          path+=part+'/';
+          if(!dirs.has(path)){
+            const node=group(container,'details','sdd-file-folder');
+            node.append(element('summary',part));
+            dirs.set(path,node);
+          }
+          container=dirs.get(path);
+        }
+        fileLink(container,file,leaf);
+      }
+    }
+    function subjectView(){
+      for(const bucket of window.reversaSdd.catalog(project.docs,map,indexLinks)){
+        const details=group(files,'details','sdd-file-subject');
+        const summary=element('summary'),caption=element('span',bucket.label);
+        const count=bucket.entries.length;
+        summary.setAttribute('aria-label',bucket.label+', '+count+(count===1?' arquivo':' arquivos'));
+        summary.append(caption,element('small',String(count)));
+        details.append(summary);
+        details.open=prefs.expanded.has(bucket.label);
+        details.ontoggle=()=>details.open?prefs.expanded.add(bucket.label):prefs.expanded.delete(bucket.label);
+        const list=group(details,'ul','sdd-file-group');
+        for(const {file,title,path} of bucket.entries){
+          const item=element('li');
+          list.append(item);fileLink(item,file,title,path);
+        }
+      }
+    }
+    function render(){
+      rendered=true;
+      files.replaceChildren();
+      files.dataset.order=prefs.mode;
+      caption.textContent=map.sources.size===1?'1 arquivo no acervo':map.sources.size+' arquivos no acervo';
+      if(prefs.mode==='folder')folderView();else subjectView();
+    }
+    disclosure.onclick=()=>{if(!tree.open&&!rendered)render()};
+    tree.ontoggle=()=>{
+      prefs.open=tree.open;
+      if(tree.open&&!rendered)render();
+    };
+    if(tree.open)render();
   }
 
   const queries=new WeakMap();
@@ -255,6 +315,7 @@ window.reversaDocuments=(()=>{
     helper.textContent='Busque por um assunto, um título ou pelo nome de um arquivo.';
     const results=group(nav,'div','sdd-results');
     const list=group(nav,'div','sdd-map');
+    const indexLinks=map.index?references(markdown,project.path,docs[map.index],map.index):[];
     if(map.index){
       const start=group(list,'section','sdd-start','Comece aqui');
       start.append(element('h3','Comece aqui'));
@@ -262,7 +323,7 @@ window.reversaDocuments=(()=>{
       const heading=article.match(/^#\s+(.+)$/m)?.[1]?.trim();
       action(start,!heading||heading.toLowerCase()==='comece aqui'?'Abrir guia do projeto':heading,()=>jump({file:map.index}));
       const used=new Set();
-      const destinations=references(markdown,project.path,article,map.index).filter(link=>{
+      const destinations=indexLinks.filter(link=>{
         const id=[link.file,link.fragment,link.destinationLine].join(':');
         if(!link.caption||link.file===map.index||!map.sources.has(link.file)||used.has(id))return false;
         used.add(id);return true;
@@ -303,7 +364,7 @@ window.reversaDocuments=(()=>{
         if(area.related.length)links(group(parts,'div','sdd-related'),area.related);
       }
     }
-    fileTree(nav,map.sources,jump);
+    fileTree(nav,project,map,indexLinks,jump);
     const loose=!map.areas.length&&!map.overview.some(x=>/\/(readme|index|prd)\.md$/i.test('/'+x.file));
     function filter(){
       const query=input.value.trim();

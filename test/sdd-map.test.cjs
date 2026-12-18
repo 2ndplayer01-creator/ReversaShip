@@ -106,3 +106,44 @@ test('a busca encontra pelo nome de arquivo ou pasta, mesmo quando o texto usa o
   assert.deepEqual(search(docs,'recepcao grade agenda'),expected);
   assert.deepEqual(search(docs,'GRADE-AGENDA.MD'),expected);
 });
+
+
+test('o acervo aplica o primeiro assunto do indice, ignora destinos externos e preserva cada arquivo uma vez',()=>{
+  const {build,catalog}=require('../app/sdd-map.js');
+  const docs={
+    'manual/index.md':'# Roteiro',
+    'manual/guias/entrada.md':'# Entrada',
+    'manual/guias/regras.md':'# Regras',
+    'manual/historico/2023.md':'# Versao 2023',
+    'manual/diagrams/a.md':'# Topologia',
+  };
+  const map=build(docs,{folder:'manual'});
+  const refs=[
+    {subject:'Uso diario',file:'manual/guias/entrada.md',fragment:'inicio'},
+    {subject:'Segundo assunto',file:'manual/guias/entrada.md',fragment:'fim'},
+    {subject:'Fora do acervo',file:'https://docs.example.invalid/index.md'},
+    {subject:'Uso diario',file:'manual/guias/regras.md'},
+    {subject:'Indice',file:'manual/index.md'}
+  ];
+  const groups=catalog(docs,map,refs);
+  assert.deepEqual(groups.map(x=>x.label),['Uso diario','Visão geral','Histórico','Fluxogramas']);
+  assert.deepEqual(groups[0].entries.map(item=>item.path),['guias/entrada.md','guias/regras.md']);
+  assert.deepEqual(groups.flatMap(x=>x.entries.map(item=>item.file)).sort(),Object.keys(docs).sort());
+});
+
+test('sem indice, tipos conhecidos e pastas livres agrupam arquivos sem configuracao por projeto',()=>{
+  const {build,catalog}=require('../app/sdd-map.js');
+  const docs={
+    '_reversa_sdd/robotica/requirements.md':'# Paletizador',
+    '_reversa_sdd/robotica/diagram.md':'# Eixos',
+    '_reversa_sdd/playbooks/triagem.md':'# Alertas',
+    '_reversa_sdd/api/auth.md':'# Autenticacao',
+    '_reversa_sdd/architecture.md':'# Plataforma',
+    '_reversa_sdd/ideias.md':'# Ideias futuras'
+  };
+  const map=build(docs);
+  assert.equal(map.index,undefined);
+  const byTitle=Object.fromEntries(catalog(docs,map).flatMap(group=>group.entries.map(item=>[item.title,group.label])));
+  assert.deepEqual(byTitle,{Paletizador:'Módulos e especificações',Eixos:'Fluxogramas',Alertas:'Playbooks',
+    Autenticacao:'Dados e integrações',Plataforma:'Referência técnica','Ideias futuras':'Documentos gerais'});
+});

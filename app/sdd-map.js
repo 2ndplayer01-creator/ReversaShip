@@ -85,6 +85,48 @@
     return {index,areas,overview,sources,coverage,evidence,level:levels.get(meta.level)||'Não identificado',partial};
   }
 
+  // Folder rules are generic to Reversa and common Markdown projects. A valid
+  // link under an index section wins; the same file belongs to one category.
+  function catalog(docs,map,references=[]){
+    const groups=new Map(),subjects=new Map();
+    const knownAreas=new Set(map.areas.map(area=>fold(area.folder)));
+    function category(label){
+      const key=fold(label);
+      if(!groups.has(key))groups.set(key,{label,entries:[]});
+      return groups.get(key);
+    }
+    for(const ref of references){
+      const subject=ref.subject?.trim().replace(/[*_`]/g,'');
+      if(!subject||ref.file===map.index||!map.sources.has(ref.file)||subjects.has(ref.file))continue;
+      subjects.set(ref.file,category(subject));
+    }
+    const typed=[
+      ['Fluxogramas',/^(?:flowcharts?|fluxogramas?|sequence-diagrams?|diagrams?|diagramas?)(?:[-_\s]|$)/],
+      ['Hist\u00f3rico',/^(?:addenda|adendos?|adrs?|historico|history|changes?|changelogs?|decisions?|decisoes?|records?|registros?)(?:[-_\s]|$)/],
+      ['Interface e experi\u00eancia',/^(?:ui|ux|screens?|telas?|design[-_\s]system|acessibilidade|accessibility)(?:[-_\s]|$)/],
+      ['Dados e integra\u00e7\u00f5es',/^(?:db|database|dados|openapi|apis?|integrations?|integracoes?|schema|erd|data[-_\s]dictionary)(?:[-_\s]|$)/],
+      ['Guias de uso',/^(?:user[-_\s]stories|historias[-_\s]de[-_\s]usuario|guias?|guides?|manual|tutoriais?|tutorials?)(?:[-_\s]|$)/],
+      ['Testes e verifica\u00e7\u00f5es',/^(?:qa|tests?|testes?|verification|validation|traceability|rastreabilidade|confidence|gaps|lacunas)(?:[-_\s]|$)/],
+      ['Refer\u00eancia t\u00e9cnica',/^(?:architecture|arquitetura|c4|code[-_\s]analysis|dependencies|dependencias|deployment|deploy|install|permissions|permissoes|state[-_\s]machines|inventory|inventario|contracts?|contratos?|security|seguranca|infra|reference|referencia)(?:[-_\s]|$)/]
+    ];
+    for(const [file,path] of map.sources){
+      const parts=path.split('/'),leaf=parts.pop(),fileKey=fold(leaf).replace(/\.md$/,'');
+      const folder=fold(parts.join('/'));
+      const first=parts[0];
+      const knownType=typed.find(([,rule])=>parts.some(part=>rule.test(fold(part)))||rule.test(fileKey));
+      const label=knownType?.[0]||
+        (parts.some(part=>/^(?:modules?|modulos?|specs?|especificacoes|features?)$/i.test(part))||knownAreas.has(folder)?'M\u00f3dulos e especifica\u00e7\u00f5es':null)||
+        (file===map.index||/^(?:readme|index|prd|overview|domain|questions|soul)$/.test(fileKey)?'Vis\u00e3o geral':null)||
+        (first?fileLabel(first).replace(/^./,ch=>ch.toLocaleUpperCase('pt-BR')):'Documentos gerais');
+      (subjects.get(file)||category(label)).entries.push({file,path,title:title(docs[file],fileLabel(leaf))});
+    }
+    const compare=new Intl.Collator('pt-BR',{numeric:true,sensitivity:'base'});
+    return [...groups.values()].filter(group=>group.entries.length).map(group=>{
+      group.entries.sort((a,b)=>compare.compare(a.title,b.title)||compare.compare(a.path,b.path));
+      return group;
+    });
+  }
+
   function search(docs,query){
     const words=[...new Set(fold(query).trim().split(/\s+/).filter(Boolean))];
     if(!words.length)return [];
@@ -110,5 +152,5 @@
     }
     return result.sort((a,b)=>Number(b.heading)-Number(a.heading));
   }
-  return {build,search};
+  return {build,search,catalog};
 });
