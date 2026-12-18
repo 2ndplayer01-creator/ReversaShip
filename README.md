@@ -20,7 +20,15 @@ O [adendo da 0.1.40](_reversa_sdd/adendo-0.1.40.md) detalha os passos, a verific
 
 ## Como testar no Windows
 
-Com Node.js e npm compatíveis com o lockfile, rode `npm ci`. Use `npm test` para Bronze + Prata; para incluir o aplicativo desktop, use `npm run test:todos` num Windows de laboratório. Veja o [guia Medallion](test/MEDALLION.md) para a cobertura, os limites e os modos opcionais. Não use seu perfil ou servidor de produção nos testes.
+Com Node.js e npm compatíveis com o lockfile, rode `npm ci`.
+
+| Camada | Comando | O que testa |
+| --- | --- | --- |
+| **Bronze** | `npm run test:bronze` | Regras, estados e estrutura dos fluxos. |
+| **Prata** | `npm run test:prata` | Integração entre componentes: contas, sessões, arquivos e deploy simulado. |
+| **Ouro** | `npm run test:ouro` | Aplicativo desktop no Electron e tutorial renderizado, em perfil isolado no Windows. |
+
+`npm test` é o atalho rápido (Bronze + Prata). No Windows, `npm run test:todos` roda as três camadas. Veja o [guia Medallion](test/MEDALLION.md) para os limites e modos opcionais. Não use seu perfil nem um servidor de produção nos testes.
 
 Para empacotar no Windows, consulte as instruções de espaço em disco abaixo. Antes de executar qualquer instalador, confira a procedência e o SHA-256. O build local não publica no GitHub.
 
