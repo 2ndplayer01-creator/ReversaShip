@@ -50,7 +50,7 @@ window.reversaLocalProduction = function ({body,actions,status,dlg,h,btn,action,
     if(running){
       const box=summary((running.verified?'Site em execução':'Verificação HTTP pendente')+' · '+short(running.commit));
       box.append(h('small',running.url+(running.verified?' · HTTP 200 e conteúdo conferido':'')),
-        h('small','Privado neste PC enquanto o ReversaShip estiver aberto.'));
+        h('small','O site roda neste PC. Consulte o estado do túnel para saber se está acessível de fora.'));
       const controls=h('div',undefined,'cm-model-actions');
       if(running.previous)btn(controls,'Voltar para '+short(running.previous),
         ()=>change('rollback',{commit:running.previous},'Versão anterior restaurada.'),'rr-back');
@@ -106,8 +106,9 @@ window.reversaLocalProduction = function ({body,actions,status,dlg,h,btn,action,
       return;
     }
     action('Consultar status',()=>request('Consultando…',()=>desktop['local-access'](args),access));
-    if(result.state==='on'){
-      body.append(h('strong','Túnel ativo'));
+    if(result.state==='on'||result.state==='unverified'){
+      body.append(h('strong',result.state==='on'?'Túnel ativo e verificado por HTTPS':'Conector em execução, acesso HTTPS não confirmado'));
+      if(result.origin)body.append(text(result.origin));
       action('Desligar túnel',()=>request('Desligando…',()=>desktop['local-switch']({...args,action:'stop'}),access));
     } else if(result.state==='stopped')body.append(h('strong','Túnel desligado'));
     else if(result.state==='off'&&result.ticket){

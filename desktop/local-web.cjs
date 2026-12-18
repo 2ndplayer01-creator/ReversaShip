@@ -15,9 +15,13 @@ function respond(slot,request,response){
   response.setHeader('Cache-Control','no-store');
   response.setHeader('X-Content-Type-Options','nosniff');
   response.setHeader('Cross-Origin-Resource-Policy','same-origin');
-  if(request.headers.host!==host+':'+slot.port)return response.writeHead(400).end();
+  if(request.headers.host!==host+':'+slot.port&&(!slot.proof||request.headers.host!==slot.proof.alias))return response.writeHead(400).end();
   if(!['GET','HEAD'].includes(request.method))return response.writeHead(405).end();
   const url=request.url.split('?')[0];
+  if (slot.proof?.path===url){
+    response.writeHead(200,{'X-ReversaShip-Revision':version.commit,'Content-Type':'text/plain'});
+    return response.end(request.method==='HEAD'?undefined:slot.proof.token);
+  }
   const item=version.files.get(url==='/'?'index.html':url.startsWith('/')?url.slice(1):'');
   if(!item)return response.writeHead(404).end();
   response.writeHead(200,{
@@ -73,6 +77,15 @@ class LocalWeb {
     return state;
   }
 
+  publicProof(project,scope){
+    const slot=this.sites.get(identity(project));
+    if(!slot||slot.proof||slot.current.commit!==scope.commit||slot.id!==scope.binding||scope.endpoint!=='http://'+host+':'+slot.port||
+       scope.service!=='public-web')throw Error(changed);
+    const proof={path:'/.well-known/reversaship-'+randomUUID(),token:randomUUID(),alias:'rs-'+randomUUID()+'.invalid'};
+    slot.proof=proof;
+    return {...proof,revoke:()=>{if(slot.proof===proof)delete slot.proof;}};
+  }
+
   async prepare(project,input){
     const slot=this.sites.get(identity(project));
     if(typeof input.site!=='string'||!input.site)throw Error('Indique uma pasta pública versionada com index.html. Sem essa saída, a produção local não pode iniciar.');
@@ -83,6 +96,7 @@ class LocalWeb {
   async change(project,input){
     const key=identity(project);
     const slot=this.sites.get(key);
+    if(slot?.proof)throw Error('Desligue o túnel antes de mudar a versão ou desligar o site.');
     if(input.confirmed!==true||input.current!==(slot?.id??null))throw Error(changed);
     if(input.action==='stop'&&slot){
       await close(slot);

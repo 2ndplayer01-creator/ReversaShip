@@ -22,6 +22,7 @@ const { shutdownProcesses } = require('./process.cjs');
 const updateProfiles = require('./update-profile.cjs');
 const deploy = require('./deploy.cjs');
 const {LocalWeb} = require('./local-web.cjs');
+const {CloudflareLocal} = require('./cloudflare-local.cjs');
 const {LocalAccess} = require('./local-access.cjs');
 const { rememberKey } = require('./ssh-agent.cjs');
 
@@ -206,15 +207,17 @@ function registerHandlers() {
   async function requireSimpleDelivery(project) {
     if (await updateProfiles.configured(project)) throw Error('Use o plano de atualização em Ambiente e produção para esta revisão.');
   }
-  const access = new LocalAccess(local);
   const web = new LocalWeb(local);
-  app.once('before-quit', () => web.shutdown());
+  const connector = new CloudflareLocal(path.join(store.folder,'cloudflare-tunnels'),web);
+  const access = new LocalAccess(local,connector);
+  app.once('before-quit', () => {connector.shutdown();web.shutdown();});
   const reviewLocal = async (project,choice) => ({...await web.review(project),supported:access.supports(choice)});
   handle('local-production', ({key,choice}) => reviewLocal(projectAt(key),choice));
   for (const [channel,operation] of [['local-prepare','prepare'],['local-web','change']]) {
     handle(channel, ({key,choice,...input}) => {
       const project = projectAt(key);
       return sessions.exclusive(project, async () => {
+        if (connector.locked() && operation==='change') throw Error('Desligue o túnel antes de mudar a versão ou desligar o site.');
         await web[operation](project,input);
         return reviewLocal(project,choice);
       });

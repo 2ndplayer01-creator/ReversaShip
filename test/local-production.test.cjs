@@ -227,3 +227,109 @@ test('recovers only marked stale preparations belonging to this project',async t
   for(const dir of keep)assert.equal(await fs.readFile(path.join(dir,'codigo.zip'),'utf8'),'partial');
   assert.deepEqual((await fs.readdir(path.join(version,input.commit))).sort(),['codigo.zip','plano.json']);
 });
+
+test('Cloudflare escolhido explicitamente fixa a origem autorizada e exige prova HTTPS',async t=>{
+  const {CloudflareLocal}=require('../desktop/cloudflare-local.cjs');
+  const {EventEmitter}=require('node:events');
+  const {base,project}=await fixture(t);
+  const web=new LocalWeb(base);
+  t.after(()=>web.shutdown());
+  const commit=await release(project,{'public/index.html':'pagina A'});
+  const probePort=await reserve();
+  const port=probePort.address().port;
+  await free(probePort);
+  const prepared=await local.prepare(base,project,{site:'public',host:'demo.example.com',port,commit},async()=>new Set());
+  const start={current:null,action:'start',confirmed:true,commit,port,hash:prepared.saved.site.hash};
+  await web.change(project,start);
+  const profile=await fs.mkdtemp(path.join(base,'tunnel-test-'));
+  const fake='00000000-0000-0000-0000-000000000099';
+  const credential=path.join(profile,'demo.example.com.json');
+  await fs.writeFile(credential,JSON.stringify({AccountTag:'2'.repeat(32),TunnelID:fake,TunnelSecret:'a'.repeat(40)}));
+  let allow=false,hang=false,killed=0,calls=0,config,child;
+  const connector=new CloudflareLocal(profile,web,{
+    binary:async()=>'/cloudflared-test',
+    spawn:(_binary,args,options)=>{
+      calls++;
+      assert.deepEqual(args,['tunnel','--config',args[2],'--no-autoupdate','run',fake]);
+      assert.equal(options.stdio,'ignore');
+      config=JSON.parse(require('node:fs').readFileSync(args[2]));
+      child=new EventEmitter();
+      child.kill=()=>{killed++;if(!hang)queueMicrotask(()=>child.emit('close'));};
+      return child;
+    },
+    proof:async(origin,challenge,expected)=>{
+      assert.equal(origin,'https://demo.example.com');
+      assert.equal(expected,commit);
+      const response=await fetch('http://127.0.0.1:'+port+challenge.path);
+      assert.equal(await response.text(),challenge.token);
+      assert.equal(response.headers.get('x-reversaship-revision'),commit);
+      return allow;
+    },
+    delay:async()=>{},attempts:1,exitWait:20
+  });
+  t.after(()=>connector.shutdown());
+  const access=new LocalAccess(base,connector);
+  assert.deepEqual(await access.check(project,'usar cloudflare qualquer'),{state:'unavailable'});
+  const args={choice:'Cloudflare Tunnel',action:'start',confirmed:true};
+  await assert.rejects(access.change(project,args),/verificar/);
+  assert.equal(calls,0);
+  args.ticket=(await access.check(project,args.choice)).ticket;
+  await assert.rejects(access.change(project,args),/HTTPS/);
+  assert.equal(calls,1);assert.equal(killed,1);assert.equal(connector.locked(),false);
+  allow=true;
+  args.ticket=(await access.check(project,args.choice)).ticket;
+  assert.equal((await access.change(project,args)).state,'on');
+  assert.deepEqual(config.ingress,[
+    {hostname:'demo.example.com',service:'http://127.0.0.1:'+port,originRequest:{httpHostHeader:config.ingress[0].originRequest.httpHostHeader}},
+    {service:'http_status:404'}
+  ]);
+  const hostAlias=config.ingress[0].originRequest.httpHostHeader;
+  assert.match(hostAlias,/^rs-[a-f0-9-]+\.invalid$/);
+  const originStatus=host=>new Promise((resolve,reject)=>{
+    const req=require('node:http').get({host:'127.0.0.1',port,headers:{host}},response=>{response.resume();resolve(response.statusCode);});
+    req.on('error',reject);
+  });
+  assert.equal(await originStatus(hostAlias),200);
+  assert.equal(config['credentials-file'],credential);
+  assert.doesNotMatch(JSON.stringify(config),/aaaaaaaaaaaaaaaaaaaa/);
+  const stop={action:'stop',current:(await web.review(project)).running.id,confirmed:true};
+  await assert.rejects(web.change(project,stop),/Desligue/);
+  allow=false;
+  assert.equal((await access.check(project,args.choice)).state,'unverified');
+  hang=true;
+  await assert.rejects(access.change(project,{choice:args.choice,action:'stop'}),/revogado/);
+  assert.equal(connector.locked(),true);
+  assert.equal(await originStatus(hostAlias),400);
+  assert.equal(await originStatus('127.0.0.1:'+port),200);
+  hang=false;
+  assert.equal((await access.change(project,{choice:args.choice,action:'stop'})).state,'stopped');
+  assert.equal(connector.locked(),false);
+  await web.change(project,stop);
+  assert.deepEqual(await fs.readdir(profile),['demo.example.com.json']);
+});
+
+test('fechar o app durante a verificacao impede registrar o tunel como ativo',async t=>{
+  const {CloudflareLocal}=require('../desktop/cloudflare-local.cjs');
+  const {EventEmitter}=require('node:events');
+  const root=await fs.mkdtemp(path.join(os.tmpdir(),'rs-close-tunnel-'));
+  t.after(()=>fs.rm(root,{recursive:true,force:true}));
+  const child=new EventEmitter();
+  let revoked=false,starts=0,markProbe,finishProbe;
+  const begun=new Promise(resolve=>{markProbe=resolve;});
+  const finishing=new Promise(resolve=>{finishProbe=resolve;});
+  child.kill=()=>{queueMicrotask(()=>child.emit('close'));};
+  const adapter=new CloudflareLocal(root,{publicProof:()=>({path:'/probe',token:'fake',alias:'random.invalid',
+    revoke:()=>{revoked=true;}})},
+  {credential:async()=>({file:path.join(root,'fake.json'),id:'fake-tunnel'}),binary:async()=>'/fake.exe',
+    spawn:()=>{starts++;return child;},proof:()=>{markProbe();return finishing;},attempts:1,delay:async()=>{}});
+  const starting=adapter.start('project',{origin:'https://demo.example.com',endpoint:'http://127.0.0.1:55121',commit:'a'.repeat(40)});
+  const rejected=assert.rejects(starting,/HTTPS/);
+  await begun;
+  adapter.shutdown();
+  assert.equal(revoked,true);
+  finishProbe(true);
+  await rejected;
+  assert.equal(adapter.locked(),false);
+  assert.equal(starts,1);
+  assert.deepEqual(await fs.readdir(root),[]);
+});

@@ -14,19 +14,19 @@ class LocalAccess {
   }
 
   supports(choice) {
-    return !!this.connector && typeof choice==='string' && this.connector.id===choice.trim();
+    return !!this.connector && typeof choice==='string' && (this.connector.matches?.(choice)??(this.connector.id===choice.trim()));
   }
   async check(project,choice) {
     this.tickets.delete(project);
     const adapter=this.connector;
     if (!this.supports(choice)) return {state:'unavailable'};
     const identity=digest([project.key,project.folder]);
-    const web=await adapter.status(identity);
+    const web=await adapter.status(identity,project);
     if (!web || !['on','off'].includes(web.state)) throw Error(refused);
     // Allow revoking an existing binding even after the working copy changes.
     if(web.state==='on'){
       if(web.project!==identity) throw Error(refused);
-      return {state:'on'};
+      return web.healthy===false?{state:'unverified'}:{state:'on',origin:web.origin};
     }
     const {saved,commit,dev}=await local.inspect(this.base,project);
     if (!saved || !saved.host || web.project!==identity || web.commit!==commit ||
@@ -35,7 +35,7 @@ class LocalAccess {
         web.origin!=='https://'+saved.host) throw Error(refused);
     const ticket=randomUUID();
     this.tickets.set(project,{ticket,fingerprint:digest(web),expires:Date.now()+120000});
-    return {state:'off',ticket,origin:web.origin,endpoint:web.endpoint,commit};
+    return {state:'off',ticket,origin:web.origin,endpoint:web.endpoint,commit,binding:web.binding};
   }
 
   async change(project,{choice,action,ticket,confirmed}) {
@@ -45,7 +45,7 @@ class LocalAccess {
     if (!this.supports(choice)) throw Error(refused);
     const identity=digest([project.key,project.folder]);
     if (action==='stop') {
-      if ((await this.check(project,choice)).state!=='on') throw Error(refused);
+      if (!['on','unverified'].includes((await this.check(project,choice)).state)) throw Error(refused);
       await adapter.stop(identity);
       const result=await adapter.status(identity);
       if (result?.state!=='off'||result.project!==identity)throw Error('Desligamento sem confirmação. Consulte o status.');
@@ -56,12 +56,12 @@ class LocalAccess {
     const current=this.tickets.get(project);
     this.tickets.delete(project);
     if (!current||current.fingerprint!==previous.fingerprint||review.state!=='off') throw Error(refused);
-    await adapter.start(identity,{commit:review.commit,origin:review.origin,endpoint:review.endpoint,service:'public-web'});
-    const result=await adapter.status(identity);
+    await adapter.start(identity,{commit:review.commit,origin:review.origin,endpoint:review.endpoint,binding:review.binding,service:'public-web'},project);
+    const result=await adapter.status(identity,project);
     if (result?.state!=='on'||result.project!==identity||result.origin!==review.origin||
         result.endpoint!==review.endpoint||result.commit!==review.commit||result.service!=='public-web'||result.isolated!==true||result.healthy!==true)
-      throw Error('Ativação sem confirmação. Consulte o status antes de repetir.');
-    return {state:'on'};
+      {await adapter.stop(identity);throw Error('Ativação sem confirmação. Consulte o status antes de repetir.');}
+    return {state:'on',origin:review.origin};
   }
 }
 module.exports={LocalAccess};
