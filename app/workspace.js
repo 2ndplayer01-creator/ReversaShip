@@ -3746,11 +3746,19 @@ function models(){
  }
  log.append(heading);
  const taskTitle=h('div',undefined,'cm-task'),taskStatus=h('small');taskTitle.append(h('strong',task?.name||'Nenhuma tarefa em aberto'),taskStatus);log.append(taskTitle);
- if(work.review&&task?.task?.runId===work.review.task&&!task.current){
+ if(work.review){
   const owner=jTask(p,work.review.task);
   if(owner){
+   // A delivery can be closed while its questions remain actionable.
+   // Show the review, not the closed task or its completed steps.
+   const pending=h('section',undefined,'work-panel work-panel-head');
+   pending.setAttribute('aria-label','Revisão de documentação pendente');
+   const caption=h('div',undefined,'review-caption');
+   caption.append(h('strong',window.reversaWork.reviewLabel(work.review)),h('small',owner.name));
    const accessible=p.journey?.id===owner.id||!work.busy&&owner.result;
-   btn(taskTitle,accessible?reviewAction(work.review):'Ver em Tarefas',()=>accessible?openReview(p,owner):show('Tarefas'),'cm-tool');
+   pending.append(caption);
+   btn(pending,accessible?reviewAction(work.review):'Ver em Tarefas',()=>accessible?openReview(p,owner):show('Tarefas'),'cm-tool');
+   layout.before(pending);
   }
  }
  if(task?.task?.runId)showCheckpoint(jTask(p,task.task.runId),taskTitle);

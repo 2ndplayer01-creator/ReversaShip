@@ -30,3 +30,5 @@ Antes de redistribuir o instalador, confira que os avisos de terceiros acompanha
 Para a etapa posterior à validação, veja [publicação privada de versões](release-privada.md).
 
 - **Leitor de documentação:** atualizar apenas os metadados renova o mapa, sem recarregar o diagrama que já está aberto. Mudanças no conteúdo continuam atualizando o leitor.
+
+- **Casa de Máquinas:** revisões com perguntas ainda pendentes ficam num cartão próprio, com contagem e retorno à revisão, mesmo quando a tarefa encerrada já saiu do painel. O rascunho e o vínculo entre abas são preservados.

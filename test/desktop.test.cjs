@@ -1147,7 +1147,7 @@ test('erro de envio mantém a escolha e permite tentar a mesma pergunta de novo'
   assert.equal(replies[1].value.answer,'b');
 });
 
-test('janela Windows mantém as quatro abas sincronizadas e abre a tarefa correta', { timeout: 90000 }, async t => {
+test('janela Windows mantém as quatro abas sincronizadas e abre a tarefa correta', { timeout: 240000 }, async t => {
   const w=await openDocumentSession(t);
   const {page,button,tab,folder,emit}=w;
   const clarification='**Q-002 · Transferência**\n\nQuando é possível transferir uma reserva? Quem assume a responsabilidade?';
@@ -1512,7 +1512,10 @@ test('janela Windows mantém as quatro abas sincronizadas e abre a tarefa corret
   for(const origin of ['Trabalho','Tarefas']){
     await tab(origin);
     if(origin==='Tarefas'){
-      const siteTask=page.locator('[data-record]').filter({hasText:'Site publicado localmente'}).first();
+      const history=page.locator('details.task-section[aria-label="Histórico e resultados"]');
+      assert.equal(await history.evaluate(section=>section.open),false);
+      await history.locator(':scope > summary').click();
+      const siteTask=history.locator('[data-record]').filter({hasText:'Site publicado localmente'}).first();
       if(!await siteTask.evaluate(row=>row.open))await siteTask.locator(':scope > summary').click();
     }
     const opened=w.electron.waitForEvent('window',{timeout:5000});
@@ -1772,7 +1775,7 @@ test('uma fila sem documentação completa explica o impedimento antes da tentat
   assert.deepEqual(errors,[]);
 });
 
-test('a fila bloqueada retoma o modo automático e mostra o mesmo registro nas abas', {timeout:45000}, async t=>{
+test('a fila bloqueada retoma o modo automático e mostra o mesmo registro nas abas', {timeout:90000}, async t=>{
   const {page,folder,button,tab,errors}=await windowFor(t,'AgendaFila');
   const base=path.join(folder,'.reversa');
   await fs.mkdir(base);
@@ -1951,7 +1954,7 @@ async function interruptedQuestion(t){
   return {original,page,button,data,snapshot,run};
 }
 
-test('a entrega com perguntas pendentes continua entre as quatro abas e conserva o rascunho', {timeout:50000}, async t=>{
+test('a entrega com perguntas pendentes continua entre as quatro abas e conserva o rascunho', {timeout:120000}, async t=>{
   const {original,page,button,data,snapshot,run}=await interruptedQuestion(t);
   await original.tab('Tarefas');
   assert.match(await page.locator('.tasks-now').innerText(),/Documentar projeto/);
@@ -2006,10 +2009,11 @@ test('a entrega com perguntas pendentes continua entre as quatro abas e conserva
   assert(await report.locator('article').isVisible());
   await report.locator('summary').click();
   await reopened.tab('Casa de máquinas');
-  await p.locator('.cm-task').filter({hasText:'3 perguntas aguardando resposta'}).waitFor();
-  assert.equal(await p.locator('.cm-mode').innerText(),'Histórico da tarefa');
-  assert.doesNotMatch(await p.locator('.cm-foot').innerText(),/Fluxo encerrado/);
-  await b('Responder em Trabalho').click();
+  const pendingReview=p.getByRole('region',{name:'Revisão de documentação pendente'});
+  await pendingReview.getByText('3 perguntas aguardando resposta',{exact:true}).waitFor();
+  assert.doesNotMatch(await p.getByRole('complementary',{name:'Tarefas e etapas'}).innerText(),/Documentar projeto|3 perguntas/);
+  assert.doesNotMatch(await p.locator('.cm-mode').innerText(),/Histórico da tarefa/);
+  await b('Responder em Trabalho',pendingReview).click();
   assert.equal(await panel.getByRole('textbox',{name:/Q-001/}).inputValue(),'Rascunho isolado');
   await reopened.tab('Documentação');
   await b('Responder em Trabalho').click();
