@@ -15,3 +15,5 @@ O [conector Cloudflare Tunnel](../producao-local-publica.md) fica desligado por 
 O build gera o instalador Windows e o checksum localmente e recolhe sua própria bancada. A publicação em GitHub Releases é uma etapa explícita no repositório privado autorizado. Não é atualização automática: no app, **GitHub do projeto → Abrir GitHub Releases** abre a página; confira a origem e o SHA-256 antes de instalar.
 
 Os backups, perfis, arquivos do projeto, sessões e históricos não são descartáveis. **Ambiente e produção → Espaço no PC** oferece revisão das sobras reconhecidas e dos backups, sem uma exclusão geral de pastas.
+
+A limpeza das consultas isoladas do ReversaShip (ajuda de respostas e observação da execução) só recolhe suas pastas marcadas após o processo encerrar. Em nova execução, verifica sobras reconhecidas com mais de 24 horas e processos comprovadamente encerrados. Deixa itens desconhecidos ou em uso. Não altera o Reversa e não é uma faxina automática nos projetos.
