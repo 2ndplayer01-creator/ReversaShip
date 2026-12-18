@@ -41,7 +41,7 @@ const replay = spawnSync(require('electron'), ['scripts/test-tour-desktop.cjs'],
   cwd: root, stdio: 'inherit', windowsHide: true,
 });
 if (replay.error) fail(replay.error.message);
-const cases = spawnSync(process.execPath, ['--test', '--test-concurrency=2', ...assigned.map(name => 'test/' + name)], {
+const cases = spawnSync(process.execPath, ['--test', '--test-concurrency=1', ...assigned.map(name => 'test/' + name)], {
   cwd: root, stdio: 'inherit',
 });
 if (cases.error) fail(cases.error.message);

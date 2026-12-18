@@ -1,6 +1,6 @@
 # Documentação do ReversaShip para Windows
 
-**Versão 0.1.46.** Comece pelas [notas desta entrega](adendo-0.1.46.md). Veja também as [notas da 0.1.45](adendo-0.1.45.md). Consulte a [0.1.43](adendo-0.1.43.md) para a primeira revisão da aba Documentação. Consulte a [0.1.42](adendo-0.1.42.md) para as mudanças do tutorial. O texto abaixo conserva a extração histórica da **0.1.36**.
+**Versão 0.2.0.** Comece pelas [notas desta entrega](adendo-0.2.0.md). Veja também as [notas da 0.1.45](adendo-0.1.45.md). Consulte a [0.1.43](adendo-0.1.43.md) para a primeira revisão da aba Documentação. Consulte a [0.1.42](adendo-0.1.42.md) para as mudanças do tutorial. O texto abaixo conserva a extração histórica da **0.1.36**.
 
 O **ReversaShip** é a interface Windows que reúne projetos, conversas de trabalho, tarefas e documentos. O **Reversa**, criado por **Sandeco Macedo**, é o motor que define os fluxos, especialistas e arquivos de retomada. O manifesto desta cópia declara Reversa 1.3.7. A interface apresenta as escolhas, acompanha a execução e intermedeia operações locais e integrações.
 

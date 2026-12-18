@@ -979,7 +979,12 @@ test('o relatório sem perguntas abre completo e a navegação não envia instru
   await button(/^Inventário da entrega.*inventory\.md/).click();
   await page.getByRole('heading',{name:'Inventário da entrega'}).waitFor();
   const diagram=page.locator('.document-diagram');
-  try {await button('Ampliar diagrama',diagram).click()}
+  try {
+    const expand=button('Ampliar diagrama',diagram);
+    // Mermaid carrega em um iframe isolado. Aguarde a renderização, não apenas a abertura do documento.
+    await expand.waitFor({state:'visible',timeout:30000});
+    await expand.click();
+  }
   catch(error){
     const frames=await Promise.all(page.frames().map(async f=>[f.url().split('/').at(-1),await f.evaluate(()=>[document.readyState,typeof window.mermaid,document.querySelector('.document-diagram')?.innerText]).catch(()=>null)]));
     throw Error(JSON.stringify({frames,errors}),{cause:error});
