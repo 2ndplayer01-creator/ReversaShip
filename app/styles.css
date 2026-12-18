@@ -584,6 +584,7 @@ body{margin:0;padding:12px 16px}
 #rr-sessions .sdd-nav .sdd-start>button{justify-self:start;width:max-content;max-width:100%;text-decoration:underline;text-underline-offset:3px}
 #rr-sessions .sdd-start-links{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px;margin-top:8px}
 #rr-sessions .sdd-start-links button.sdd-link{border-top:1px solid var(--edge);min-height:37px;padding:7px 0}
+#rr-sessions .sdd-start-category{display:block;margin-bottom:2px;font-size:.72rem;font-weight:700;letter-spacing:.03em;color:var(--ink);opacity:.8}
 #rr-sessions .sdd-map>.sdd-links{gap:4px 20px;margin:0 0 14px}
 #rr-sessions .sdd-catalog-title{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;margin:20px 0 7px}
 #rr-sessions .sdd-catalog-title h3{margin:0}

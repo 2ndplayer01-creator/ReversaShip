@@ -20,4 +20,3 @@ A produção local só serve arquivos estáticos já construídos e revisados. N
 5. Antes de mudar a revisão ou desligar o site, desligue o túnel. Se o HTTPS deixar de responder, consulte o estado: o conector poderá estar em execução sem acesso confirmado. Desligar revoga imediatamente a rota da revisão e só confirma que o conector parou depois que o processo encerra. Sair do aplicativo revoga a rota e desliga o conector próprio; o cadastro DNS continua na Cloudflare.
 
 Com Cloudflare Access ou outro controle na frente do site, a verificação anônima pode ser recusada. O app não envia credenciais HTTP nem desativa essas proteções. Nessa situação, não informa que o túnel está ativo.
-

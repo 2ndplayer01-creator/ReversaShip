@@ -216,7 +216,7 @@ window.reversaDocuments=(()=>{
     for(const line of map.evidence)evidence.append(element('p',line));
     if(meta.folder)evidence.append(element('p','Pasta de origem · '+meta.folder));
     else if(!map.evidence.length)evidence.append(element('p','Ainda não há arquivos Markdown para consultar.'));
-    if(visual)action(row,'Abrir versão visual',visual,'rr-back');
+    if(visual&&!section)action(row,'Abrir versão visual',visual,'rr-back');
     if(!map.sources.size)return null;
 
     function jump(entry){
@@ -233,6 +233,7 @@ window.reversaDocuments=(()=>{
     if(section){
       const bar=group(nav,'div','sdd-options');
       action(bar,'Voltar ao mapa',()=>open(null),'rr-back');
+      if(visual)action(bar,'Abrir versão visual',visual,'rr-back');
       const caption=group(bar,'span','sdd-reader-caption');
       const current=docs[section].match(/^#\s+(.+)$/m)?.[1]?.trim()||map.sources.get(section);
       caption.textContent=current;
@@ -271,7 +272,15 @@ window.reversaDocuments=(()=>{
       const shortcuts=[...first,...destinations.filter(link=>!first.includes(link))].slice(0,6);
       if(shortcuts.length){
         const quick=group(start,'nav','sdd-start-links','Atalhos do guia');
-        links(quick,shortcuts.map(({file,caption,fragment,destinationLine})=>({file,label:caption,fragment,line:destinationLine})));
+        for(const {file,caption,label,fragment,destinationLine} of shortcuts){
+          const b=action(quick,caption,()=>jump({file,fragment,line:destinationLine}));
+          if(label&&label.toLowerCase()!=='comece aqui'){
+            const category=element('small',label);
+            category.className='sdd-start-category';
+            category.setAttribute('aria-hidden','true');
+            b.prepend(category);
+          }
+        }
       }
     }
     const overview=map.overview.filter(entry=>entry.file!==map.index);

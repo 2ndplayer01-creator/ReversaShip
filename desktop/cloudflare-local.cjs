@@ -149,4 +149,3 @@ class CloudflareLocal {
   }
 }
 module.exports={CloudflareLocal,credential};
-
