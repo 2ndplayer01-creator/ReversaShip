@@ -1,4 +1,4 @@
-# ReversaShip 0.1.44 para Windows
+# ReversaShip 0.1.45 para Windows
 
 Interface Windows para trabalhar com o [Reversa de Sandeco Macedo](https://github.com/sandeco/reversa). O Reversa é o motor separado que define os fluxos e os especialistas; o ReversaShip integra o motor, organiza os trabalhos e intermedeia as operações locais. Veja [créditos e licenças declaradas](CREDITOS.md).
 
@@ -24,7 +24,7 @@ Com Node.js e npm compatíveis com o lockfile, rode `npm ci`. Use `npm test` par
 
 Para empacotar no Windows, consulte as instruções de espaço em disco abaixo. Antes de executar qualquer instalador, confira a procedência e o SHA-256. O build local não publica no GitHub.
 
-Veja as [notas da 0.1.44](_reversa_sdd/adendo-0.1.44.md), as [mudanças da 0.1.43](_reversa_sdd/adendo-0.1.43.md) e o [histórico da 0.1.42](_reversa_sdd/adendo-0.1.42.md).
+Veja as [notas da 0.1.45](_reversa_sdd/adendo-0.1.45.md), as [notas da 0.1.44](_reversa_sdd/adendo-0.1.44.md), as [mudanças da 0.1.43](_reversa_sdd/adendo-0.1.43.md) e o [histórico da 0.1.42](_reversa_sdd/adendo-0.1.42.md).
 Perfis, contas, sessões, registros internos, credenciais, instaladores e receitas de clientes não pertencem ao repositório. Instalação local não equivale a publicar código, artefato ou projetos no GitHub.
 
 ## Rodada original

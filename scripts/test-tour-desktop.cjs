@@ -54,6 +54,17 @@ async function run(){
    }
   });
   a.deepEqual(await flow(),{phase:'main',marked:8,action:'Próximo'});
+  const main=await act(()=>{
+   const r=document.querySelector('#rs-film').shadowRoot;
+   const cards=Array.from(r.querySelectorAll('[data-film-mark]'));
+   return {
+    title:getComputedStyle(cards[0]).display,
+    order:cards.every((card,i)=>!i||card.getBoundingClientRect().top>=cards[i-1].getBoundingClientRect().bottom-1),
+    descriptions:cards.every(card=>card.querySelector('.action-copy,small').getBoundingClientRect().height>0),
+    illustration:cards[0].querySelector('.paper-stack').getBoundingClientRect().height>0
+   };
+  });
+  a.deepEqual(main,{title:'grid',order:true,descriptions:true,illustration:true},'overview preserves the app card layout and descriptions');
   await key('ArrowRight',39);
   a.deepEqual(await flow(),{phase:'open',marked:0,action:'Abrir Mais fluxos'});
   await act(()=>document.querySelector('#rs-film').shadowRoot.querySelector('.film-ring').click());
@@ -92,6 +103,20 @@ async function run(){
   await act(()=>document.querySelector('#rs-film').shadowRoot.querySelector('.film-note footer button:first-child').click());
   a.equal((await state()).active,'rs-tutorial');a(!(await state()).open);
   wc.setZoomFactor(2);await delay(150);a(await open());
+  await act(()=>{
+   const r=document.querySelector('#rs-film').shadowRoot;
+   const next=r.querySelector('.film-note footer button:last-child');
+   for(const step of window.reversaFilm.tape){
+    if(step.panorama==='main')break;
+    next.click();
+   }
+  });
+  const scroll=()=>act(()=>document.querySelector('#rs-film').shadowRoot.querySelector('.film-scene').scrollTop);
+  const before=await scroll();
+  await key('PageDown',34);
+  a((await scroll())>before,'the original-sized cards scroll from the keyboard');
+  await key('Escape',27);
+  a(await open());
   const zoom=await act(()=>{
    const r=document.querySelector('#rs-film').shadowRoot,q=s=>r.querySelector(s),n=window.reversaFilm.tape.length;
    const invalid=[],positions=[],clippedCards=[];let scrollable=-1;
@@ -107,18 +132,19 @@ async function run(){
      const b=el.getBoundingClientRect();
      if(b.top<0||b.left<0||b.bottom>innerHeight+1||b.right>innerWidth+1)invalid.push(i);
     }
-    const note=q('.film-note').getBoundingClientRect();
+    const scene=q('.film-scene');
     for(const card of r.querySelectorAll('[data-film-mark]')){
-     const b=card.getBoundingClientRect();
+     card.scrollIntoView({block:'center',inline:'nearest'});
+     const b=card.getBoundingClientRect(),note=q('.film-note').getBoundingClientRect();
      const covered=Math.min(note.right,b.right)>Math.max(note.left,b.left)&&Math.min(note.bottom,b.bottom)>Math.max(note.top,b.top);
-     if(!b.height||covered||b.top<0||b.left<0||b.bottom>innerHeight+1||b.right>innerWidth+1)clippedCards.push({name:card.getAttribute('aria-label'),i,covered,top:b.top,bottom:b.bottom});
+     if(!b.height||covered||b.top<0||b.left<0||b.bottom>scene.clientHeight+1||b.right>innerWidth+1)clippedCards.push({name:card.getAttribute('aria-label'),i,covered,top:b.top,bottom:b.bottom});
     }
     q('.film-note footer button:last-child').click();
    }
    q('.film-done button').click();
    return {invalid,positions,clippedCards,scrollable,n};
   });
-  a.deepEqual(zoom.clippedCards,[],'all cards in both gold overviews visible at 200%');
+  a.deepEqual(zoom.clippedCards,[],'every highlighted card can be scrolled fully into view at 200%');
   a.deepEqual(zoom.positions,[],'each visible position reflects its true chapter position');
   a.deepEqual(zoom.invalid,[],'all tutorial controls visible at 200% zoom');
   a(zoom.scrollable>=0,'test must exercise actual description overflow');

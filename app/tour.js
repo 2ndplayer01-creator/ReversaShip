@@ -23,7 +23,7 @@
   const css=[...document.styleSheets].filter(s=>/\/(styles|tour)\.css$/.test(s.href||''));
   sheet.replaceSync(css.map(s=>[...s.cssRules].map(rule=>rule.cssText).join('\n')).join('\n'));
   screen.adoptedStyleSheets=[sheet];
-  screen.innerHTML='<div class="film-scene" aria-hidden="true" inert></div>'+
+  screen.innerHTML='<div class="film-scene" aria-hidden="true"></div>'+
    '<button class="film-ring" type="button" tabindex="-1"></button>'+
    '<section class="film-note"><header><div><strong></strong><small class="film-position"></small></div><button type="button" aria-label="Fechar tutorial" title="Fechar (Esc)">×</button></header>'+
    '<div role="region" aria-label="Descrição do passo" aria-live="polite" aria-atomic="true"><h2></h2><p></p></div>'+
@@ -60,6 +60,9 @@
     const i=stops.indexOf(screen.activeElement);
     const destination=i<0?(event.shiftKey?stops.length-1:0):(i+(event.shiftKey?-1:1)+stops.length)%stops.length;
     stops[destination].focus({preventScroll:true});
+   }else if(marked.length&&['PageDown','PageUp'].includes(event.key)&&screen.activeElement!==description){
+    event.preventDefault();
+    scene.scrollBy({top:scene.clientHeight*.75*(event.key==='PageDown'?1:-1)});
    }else if(event.key==='ArrowRight'||event.key==='ArrowLeft'){
     event.preventDefault();
     if(!event.repeat)go(index+(event.key==='ArrowRight'?1:-1));
@@ -82,8 +85,8 @@
   function layout(event){
    if(stopped||!target||!end.hidden)return;
    const play=!event;
-   const anchor=marked.length?target.closest('.project-actions')||target.closest('.task-list'):target;
-   (anchor||target).scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
+   if(marked.length){layoutGroup(event);return}
+   target.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
    const rects=(marked.length?marked:[target]).map(node=>node.getBoundingClientRect());
    const r={left:Math.min(...rects.map(rect=>rect.left)),top:Math.min(...rects.map(rect=>rect.top)),
     right:Math.max(...rects.map(rect=>rect.right)),bottom:Math.max(...rects.map(rect=>rect.bottom))};
@@ -94,11 +97,7 @@
    box.style.removeProperty('--height');
    const w=box.offsetWidth,h=box.offsetHeight,gap=20,pad=12,cx=(l+right)/2,cy=(t+b)/2;
    let x=clamp(cx-w/2,pad,W-w-pad),y=clamp(cy-h/2,pad,H-h-pad),edge;
-   if(marked.length&&H<=420){
-    // A compact catalog stays entirely above its own explanation.
-    y=b+10;edge='pinned';
-    box.style.setProperty('--height',Math.max(0,H-y-pad)+'px');
-   }else if(W-right>=gap+w+pad){x=right+gap;edge='left'}
+   if(W-right>=gap+w+pad){x=right+gap;edge='left'}
    else if(l>=gap+w+pad){x=l-gap-w;edge='right'}
    else{
     const down=H-b>=h+gap+pad||H-b>=t;
@@ -119,6 +118,32 @@
    const px=l+Math.min(right-l-6,Math.max(8,(right-l)*.82));
    const py=b-Math.min(8,(b-t)/4);
    point(Math.round(px)-2,Math.round(py)-2,play);
+  }
+  function layoutGroup(event){
+   const W=host.clientWidth,H=host.clientHeight,pad=12,gap=14;
+   if(event?.type!=='scroll'){
+    scene.style.bottom='0px';
+    box.style.removeProperty('--height');
+    const h=box.offsetHeight,w=box.offsetWidth;
+    const rects=marked.map(node=>node.getBoundingClientRect());
+    const extent=rects.at(-1).bottom-rects[0].top;
+    const start=Math.max(0,scene.scrollTop+rects[0].top-pad);
+    const split=extent+gap+h+pad>H;
+    if(split)scene.style.bottom=(h+8)+'px';
+    scene.scrollTop=start;
+    const b=Math.min(scene.clientHeight,marked.at(-1).getBoundingClientRect().bottom);
+    box.style.left=clamp((W-w)/2,pad,W-w-pad)+'px';
+    box.style.top=(split?H-h-4:Math.min(H-h-pad,Math.max(pad,b+gap)))+'px';
+    box.dataset.edge='pinned';
+    description.tabIndex=isScrollable()?0:-1;
+   }
+   const shown=marked.map(node=>node.getBoundingClientRect()).filter(r=>r.bottom>4&&r.top<scene.clientHeight-4);
+   ring.hidden=!shown.length;cursor.hidden=!shown.length;
+   if(!shown.length)return;
+   const l=Math.max(5,Math.min(...shown.map(r=>r.left))),t=Math.max(5,shown[0].top);
+   const r=Math.min(W-5,Math.max(...shown.map(r=>r.right))),b=Math.min(scene.clientHeight-5,shown.at(-1).bottom);
+   Object.assign(ring.style,{left:(l-4)+'px',top:(t-4)+'px',width:(r-l+8)+'px',height:(b-t+8)+'px'});
+   point(Math.round(l+(r-l)*.82)-2,Math.round(b)-8,!event);
   }
   function fail(){
    stopMotion();target=null;marked=marked.filter(Boolean);
@@ -150,6 +175,7 @@
     // Only pre-rendered, audited frames bundled with this release.
     const template=document.createElement('template');
     template.innerHTML=parts[item.frame].map(i=>chunks[i]).join('');
+    for(const node of template.content.children)node.inert=true;
     scene.replaceChildren(template.content);
     window.lucide.createIcons({root:scene,attrs:{width:16,height:16,'stroke-width':1.65}});
     last=item.frame;
@@ -161,6 +187,9 @@
    marked=(item.together||[]).map(byFilm);
    if(!target||marked.some(node=>!node))return fail();
    for(const node of marked)node.setAttribute('data-film-mark','');
+   scene.toggleAttribute('data-grouped',!!marked.length);
+   ring.toggleAttribute('data-grouped',!!marked.length);
+   scene.style.bottom='';
    const shell=scene.querySelector('#rr-sessions');
    if(shell)shell.dataset.rail=target.closest('.shell-rail')?'open':'closed';
    ring.setAttribute('aria-label',item.label+' · avançar no tutorial');
@@ -178,6 +207,7 @@
   next.onclick=ring.onclick=()=>go(index+1);
   back.onclick=()=>go(index-1);
   window.addEventListener('keydown',keys,true);
+  scene.addEventListener('scroll',event=>{if(marked.length)layout(event)},{passive:true});
   window.addEventListener('resize',layout);
   reduced.addEventListener('change',layout);
   document.body.append(host);
