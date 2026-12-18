@@ -57,6 +57,7 @@ window.reversaLocalProduction = function ({body,actions,status,dlg,h,btn,action,
       btn(controls,'Desligar site',()=>change('stop',{},'Site desligado. A porta foi liberada.'),'rr-back');
       box.append(controls);
     }
+    if(state.supported)body.append(text('Cloudflare Tunnel experimental. A integração ainda não foi homologada em um domínio público.'));
     if(state.supported)action('Consultar acesso externo',()=>request('Conferindo o vínculo…',()=>desktop['local-access'](args),access));
     else body.append(text('Sem integração de túnel confirmada. O site fica privado neste PC.'));
     if(state.ssh)body.append(text('O cadastro SSH aponta para este PC. Isso não confirma acesso pela internet.'));
@@ -105,6 +106,7 @@ window.reversaLocalProduction = function ({body,actions,status,dlg,h,btn,action,
       body.append(h('strong','Sem integração de túnel confirmada'),text('O app não tem uma conexão verificada para essa escolha. O acesso externo continua sem confirmação. Nenhum túnel foi aberto pelo ReversaShip.'));
       return;
     }
+    body.append(text('Cloudflare Tunnel experimental. Use primeiro com um site de teste, sem dados sensíveis.'));
     action('Consultar status',()=>request('Consultando…',()=>desktop['local-access'](args),access));
     if(result.state==='on'||result.state==='unverified'){
       body.append(h('strong',result.state==='on'?'Túnel ativo e verificado por HTTPS':'Conector em execução, acesso HTTPS não confirmado'));

@@ -1,4 +1,6 @@
-# Produção local pública com Cloudflare Tunnel
+# Produção local pública com Cloudflare Tunnel (experimental)
+
+A integração foi verificada em testes locais, com HTTPS simulado. Ainda não foi homologada em um domínio público real. Comece com um site de teste, sem dados sensíveis. Não há telemetria adicionada pelo ReversaShip; ao ligar, o conector comunica-se com a Cloudflare e o app verifica o endereço HTTPS escolhido.
 
 A produção local só serve arquivos estáticos já construídos e revisados. Não expõe o backend, as pastas de desenvolvimento ou o banco. O ReversaShip só inicia o conector quando você autoriza o domínio, a versão e a porta mostrados na tela.
 

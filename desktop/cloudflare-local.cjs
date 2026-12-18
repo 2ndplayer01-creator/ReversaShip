@@ -2,7 +2,8 @@
 const fs=require('node:fs/promises');
 const path=require('node:path');
 const https=require('node:https');
-const {randomUUID}=require('node:crypto');
+const {randomUUID,createHash}=require('node:crypto');
+const fingerprint=value=>createHash('sha256').update(value).digest('hex');
 const {setTimeout:delay}=require('node:timers/promises');
 const {spawnTracked}=require('./process.cjs');
 const refused='O t\u00fanel n\u00e3o confirmou esta vers\u00e3o por HTTPS. O conector foi desligado.';
@@ -13,10 +14,11 @@ async function credential(root,host){
     if(path.relative(root,await fs.realpath(root))||path.relative(file,await fs.realpath(file)))throw Error();
     const stat=await fs.lstat(file);
     if(!stat.isFile()||stat.nlink!==1||stat.size>4096)throw Error();
-    const doc=JSON.parse(await fs.readFile(file,'utf8'));
+    const raw=await fs.readFile(file,'utf8');
+    const doc=JSON.parse(raw);
     if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(doc.TunnelID)||typeof doc.TunnelSecret!=='string'||doc.TunnelSecret.length<20||
         !/^[a-f0-9]{32}$/i.test(doc.AccountTag))throw Error();
-    return {file,id:doc.TunnelID};
+    return {file,id:doc.TunnelID,stamp:fingerprint(raw)};
   }catch{throw Error(missing);}
 }
 async function trustedBinary(root){
@@ -34,7 +36,7 @@ async function trustedBinary(root){
       await handle.read(signature,0,4,offset);
       if(signature.readUInt32LE()!==0x4550)throw Error();
     }finally{await handle.close();}
-    return candidate;
+    return {file:candidate,stamp:fingerprint(JSON.stringify([candidate,stat.ino,stat.size,stat.ctimeMs,stat.mtimeMs]))};
   }catch{throw Error('Coloque o executável oficial cloudflared.exe na pasta privada do túnel.');}
 }
 function proof(origin,probe,commit){
@@ -60,23 +62,24 @@ class CloudflareLocal {
   }
   matches(choice){return typeof choice==='string'&&choice.trim().toLowerCase()===this.id.toLowerCase();}
   locked(){return !!this.run;}
+  canStop(identity){return this.run?.project===identity;}
   async status(identity,project){
     const run=this.run;
     if(run){
       if(run.project!==identity)throw Error('Desligue o outro t\u00fanel do ReversaShip antes de trocar de projeto.');
       const healthy=!run.stopping&&!!(await this.ops.proof(run.origin,run.probe,run.commit).catch(()=>false));
       if(this.run!==run)return {state:'off',project:identity};
-      return {...run.scope,state:'on',project:identity,isolated:true,healthy};
+      return {...run.scope,state:'on',project:identity,isolated:true,healthy:healthy&&!run.stopping};
     }
     if(!project)return {state:'off',project:identity};
     const web=await this.web.review(project);
     if(!web.saved?.site||!web.saved.host||!web.running?.verified||web.running.commit!==web.commit||web.running.port!==web.saved.port){
       throw Error('Prepare e inicie o site est\u00e1tico nesta porta, com o dom\u00ednio HTTPS do t\u00fanel.');
     }
-    await this.ops.credential(this.root,web.saved.host);
-    await this.ops.binary();
+    const {stamp:secret}=await this.ops.credential(this.root,web.saved.host);
+    const {stamp:executable}=await this.ops.binary();
     return {state:'off',project:identity,commit:web.commit,origin:'https://'+web.saved.host,
-      endpoint:'http://127.0.0.1:'+web.saved.port,binding:web.running.id,service:'public-web',isolated:true,healthy:true};
+      endpoint:'http://127.0.0.1:'+web.saved.port,binding:web.running.id,inputs:fingerprint(JSON.stringify([secret,executable])),service:'public-web',isolated:true,healthy:true};
   }
   async start(identity,scope,project){
     if(this.run)throw Error('H\u00e1 outro t\u00fanel ativo ou ligando.');
@@ -84,8 +87,9 @@ class CloudflareLocal {
     const run={project:identity,scope,origin:scope.origin,commit:scope.commit};
     this.run=run;
     try{
-      const {file,id}=await this.ops.credential(this.root,host);
-      const binary=await this.ops.binary();
+      const {file,id,stamp:secret}=await this.ops.credential(this.root,host);
+      const {file:binary,stamp:executable}=await this.ops.binary();
+      if(scope.inputs!==fingerprint(JSON.stringify([secret,executable])))throw Error(refused);
       if(this.run!==run||run.stopping)throw Error();
       run.probe=this.web.publicProof(project,scope);
       // Cloudflared accepts JSON (a subset of YAML) for its local config.
@@ -97,7 +101,10 @@ class CloudflareLocal {
           {service:'http_status:404'}
         ]
       }),{flag:'wx',mode:0o600});
-      if(this.run!==run||run.stopping)throw Error();
+      const lastCredential=await this.ops.credential(this.root,host);
+      const lastBinary=await this.ops.binary();
+      if(this.run!==run||run.stopping||lastCredential.file!==file||lastBinary.file!==binary||
+         lastCredential.stamp!==secret||lastBinary.stamp!==executable)throw Error();
       const env=Object.fromEntries(Object.entries(process.env).filter(([key])=>/^(PATH|SYSTEMROOT|WINDIR|TEMP|TMP)$/i.test(key)));
       run.child=this.ops.spawn(binary,['tunnel','--config',config,'--no-autoupdate','run',id],{cwd:this.root,env,stdio:'ignore',detached:false});
       run.exited=new Promise(resolve=>{

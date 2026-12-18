@@ -34,7 +34,7 @@ class LocalAccess {
         web.endpoint!=='http://127.0.0.1:'+saved.port || dev.ports.includes(saved.port) ||
         web.origin!=='https://'+saved.host) throw Error(refused);
     const ticket=randomUUID();
-    this.tickets.set(project,{ticket,fingerprint:digest(web),expires:Date.now()+120000});
+    this.tickets.set(project,{ticket,fingerprint:digest(web),inputs:web.inputs,expires:Date.now()+120000});
     return {state:'off',ticket,origin:web.origin,endpoint:web.endpoint,commit,binding:web.binding};
   }
 
@@ -45,7 +45,8 @@ class LocalAccess {
     if (!this.supports(choice)) throw Error(refused);
     const identity=digest([project.key,project.folder]);
     if (action==='stop') {
-      if (!['on','unverified'].includes((await this.check(project,choice)).state)) throw Error(refused);
+      const canStop=adapter.canStop ? adapter.canStop(identity) : ['on','unverified'].includes((await this.check(project,choice)).state);
+      if (!canStop) throw Error(refused);
       await adapter.stop(identity);
       const result=await adapter.status(identity);
       if (result?.state!=='off'||result.project!==identity)throw Error('Desligamento sem confirmação. Consulte o status.');
@@ -56,7 +57,7 @@ class LocalAccess {
     const current=this.tickets.get(project);
     this.tickets.delete(project);
     if (!current||current.fingerprint!==previous.fingerprint||review.state!=='off') throw Error(refused);
-    await adapter.start(identity,{commit:review.commit,origin:review.origin,endpoint:review.endpoint,binding:review.binding,service:'public-web'},project);
+    await adapter.start(identity,{commit:review.commit,origin:review.origin,endpoint:review.endpoint,binding:review.binding,inputs:current.inputs,service:'public-web'},project);
     const result=await adapter.status(identity,project);
     if (result?.state!=='on'||result.project!==identity||result.origin!==review.origin||
         result.endpoint!==review.endpoint||result.commit!==review.commit||result.service!=='public-web'||result.isolated!==true||result.healthy!==true)
