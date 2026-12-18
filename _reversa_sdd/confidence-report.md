@@ -32,4 +32,4 @@ O responsável também informou que uma reconstrução limpa e 40 testes automat
 
 ## Revisão editorial após a recuperação dos testes
 
-O [registro das rodadas](../README.md#rodada-original) distingue a execução original de 40 casos, a comparação do pacote e a inspeção visual. Após recuperar os 19 arquivos, a suíte sem janela passou nos 196 casos, incluindo os anteriores. A execução com janela foi parcial. Esses resultados posteriores não alteram a classificação das evidências do Reversa.
+O [registro das rodadas](../manutencao.md#rodada-original) distingue a execução original de 40 casos, a comparação do pacote e a inspeção visual. Após recuperar os 19 arquivos, a suíte sem janela passou nos 196 casos, incluindo os anteriores. A execução com janela foi parcial. Esses resultados posteriores não alteram a classificação das evidências do Reversa.

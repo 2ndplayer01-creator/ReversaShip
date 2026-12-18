@@ -12,6 +12,6 @@
 
 A extração original examinou 72 arquivos nos quatro diretórios. A recuperação posterior de 19 arquivos de testes trouxe o total para 91. São 69 arquivos CJS, 14 JS, dois HTML e um de cada tipo CSS, PY, PS1, MD, ICO e PNG. A raiz da seleção contém os manifestos npm, .npmrc, .gitignore, README.md e CREDITOS.md. Nenhum pipeline CI, Compose de execução desta cópia, DDL ou migração de banco foi identificado. A interface pode administrar ambientes Compose de projetos.
 
-**Revisão editorial** · O comando `npm start` abre o Electron. O comando `npm test` seleciona 21 arquivos de teste sem janela. A suíte separada `npm run test:desktop` usa o arquivo recuperado `test/desktop.test.cjs`. O comando `npm run dist` prepara o GitHub CLI com PowerShell e gera o instalador NSIS x64. O [roteiro de testes](../README.md#como-testar-no-windows) separa as rodadas e seus limites.
+**Revisão editorial** · `npm start` abre o Electron. No Windows, `npm test` roda a suíte completa, incluindo a interface e o tutorial. `npm run dist` gera o instalador NSIS x64. Veja o [guia de testes](../test/MEDALLION.md) e o [guia de empacotamento](../manutencao.md).
 
 A análise agrupa as funções em projetos, tarefas, trabalho, documentação e integrações. Casa de máquinas integra o acompanhamento do trabalho.
