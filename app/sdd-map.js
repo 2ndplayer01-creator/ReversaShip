@@ -82,7 +82,7 @@
     if(!evidence.length&&meta.complete&&keys.length)evidence.push('O Reversa registrou as cinco etapas concluídas, sem etapas pendentes.'+
       (byName.has('confidence-report.md')?' Consulte o relatório de confiança para avaliar as lacunas.':''));
     else if(!evidence.length&&keys.length)evidence.push('Não há confirmação das cinco etapas nos metadados desta documentação.');
-    return {areas,overview,sources,coverage,evidence,level:levels.get(meta.level)||'Não identificado',partial};
+    return {index,areas,overview,sources,coverage,evidence,level:levels.get(meta.level)||'Não identificado',partial};
   }
 
   function search(docs,query){
@@ -103,6 +103,9 @@
         if(!hit||heading)hit={file,line:i+1,label,heading};
         if(heading)break;
       }
+      const slug=fold(file),prettyPath=slug.replace(/[-_./]/g,' ');
+      if(!hit&&words.every(word=>slug.includes(word)||prettyPath.includes(word)))
+        hit={file,line:1,label:title(text,fileLabel(file.split('/').at(-1))),heading:true};
       if(hit)result.push(hit);
     }
     return result.sort((a,b)=>Number(b.heading)-Number(a.heading));

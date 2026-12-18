@@ -30,6 +30,7 @@ window.reversaDocuments=(()=>{
     if(line)target.classList.add('cited-block');
     target.scrollIntoView({block:'start'});
     if(focus){target.tabIndex=-1;target.focus({preventScroll:true})}
+    return true;
   }
 
   function options(docs){
@@ -156,11 +157,14 @@ window.reversaDocuments=(()=>{
       if(tokens[i-1]?.type==='heading_open'){
         heading={line:token.map?.[0]+1,label:token.content};
       }
-      for(const child of token.children||[]){
+      const children=token.children||[];
+      for(const [i,child] of children.entries()){
         if(child.type!=='link_open')continue;
         try{
-          const {file}=resolveLink(child.attrGet('href'),source,folder);
-          if(file)refs.push({...heading,file});
+          const {file,fragment,line}=resolveLink(child.attrGet('href'),source,folder);
+          const close=children.findIndex((part,j)=>j>i&&part.type==='link_close');
+          const caption=children.slice(i+1,close<0?i+1:close).map(part=>part.content||'').join('').trim();
+          if(file)refs.push({...heading,file,caption,fragment,destinationLine:line});
         }catch{/* An invalid link stays in the original reader. */}
       }
     }
@@ -202,12 +206,13 @@ window.reversaDocuments=(()=>{
     const map=window.reversaSdd.build(docs,meta,(body,source)=>references(markdown,project.path,body,source));
     const section=Object.hasOwn(docs,project.docSection)?project.docSection:null;
     const nav=group(parent,'section','sdd-nav','Navegação da documentação');
+    nav.dataset.reader=section?'true':'false';
     const row=group(nav,'div','sdd-meta');
     const level=element('span','Nível · ');
     level.append(element('strong',map.level));row.append(level);
     const evidence=group(row,'details','sdd-evidence');
     evidence.append(element('summary',map.coverage));
-    if(map.partial){evidence.classList.add('is-partial');evidence.open=true}
+    if(map.partial)evidence.classList.add('is-partial');
     for(const line of map.evidence)evidence.append(element('p',line));
     if(meta.folder)evidence.append(element('p','Pasta de origem · '+meta.folder));
     else if(!map.evidence.length)evidence.append(element('p','Ainda não há arquivos Markdown para consultar.'));
@@ -228,6 +233,9 @@ window.reversaDocuments=(()=>{
     if(section){
       const bar=group(nav,'div','sdd-options');
       action(bar,'Voltar ao mapa',()=>open(null),'rr-back');
+      const caption=group(bar,'span','sdd-reader-caption');
+      const current=docs[section].match(/^#\s+(.+)$/m)?.[1]?.trim()||map.sources.get(section);
+      caption.textContent=current;
       const area=map.areas.find(x=>x.items.some(i=>i.file===section));
       if(area){
         const other=group(bar,'nav','sdd-links',area.name);
@@ -239,15 +247,46 @@ window.reversaDocuments=(()=>{
     const tools=group(nav,'div','sdd-tools');
     const input=element('input');input.type='search';input.placeholder='Buscar na documentação';input.maxLength=180;
     input.setAttribute('aria-label',input.placeholder);
-    tools.append(input);fileTree(tools,map.sources,jump);
+    tools.append(input);
+    const clear=action(tools,'Limpar',()=>{input.value='';input.dispatchEvent(new Event('input'));input.focus()},'sdd-clear');
+    clear.hidden=true;
+    const helper=group(nav,'p','sdd-search-hint');
+    helper.textContent='Busque por um assunto, um título ou pelo nome de um arquivo.';
     const results=group(nav,'div','sdd-results');
     const list=group(nav,'div','sdd-map');
-    if(map.overview.length)links(group(list,'nav','sdd-links','Visão geral do projeto'),map.overview);
+    if(map.index){
+      const start=group(list,'section','sdd-start','Comece aqui');
+      start.append(element('h3','Comece aqui'));
+      const article=docs[map.index];
+      const heading=article.match(/^#\s+(.+)$/m)?.[1]?.trim();
+      action(start,!heading||heading.toLowerCase()==='comece aqui'?'Abrir guia do projeto':heading,()=>jump({file:map.index}));
+      const used=new Set();
+      const destinations=references(markdown,project.path,article,map.index).filter(link=>{
+        const id=[link.file,link.fragment,link.destinationLine].join(':');
+        if(!link.caption||link.file===map.index||!map.sources.has(link.file)||used.has(id))return false;
+        used.add(id);return true;
+      });
+      const sections=new Set();
+      const first=destinations.filter(link=>{if(sections.has(link.label))return false;sections.add(link.label);return true});
+      const shortcuts=[...first,...destinations.filter(link=>!first.includes(link))].slice(0,6);
+      if(shortcuts.length){
+        const quick=group(start,'nav','sdd-start-links','Atalhos do guia');
+        links(quick,shortcuts.map(({file,caption,fragment,destinationLine})=>({file,label:caption,fragment,line:destinationLine})));
+      }
+    }
+    const overview=map.overview.filter(entry=>entry.file!==map.index);
+    if(overview.length){
+      list.append(element('h3','Visão geral'));
+      links(group(list,'nav','sdd-links','Visão geral do projeto'),overview);
+    }
     if(map.areas.length){
-      list.append(element('h3','Áreas e fluxos'));
+      const heading=group(list,'div','sdd-catalog-title');
+      heading.append(element('h3','Áreas e fluxos'),element('span',map.areas.length===1?'1 área':map.areas.length+' áreas'));
+      const catalog=group(list,'div','sdd-catalog');
+      const compact=map.areas.length>8;
       for(const area of map.areas){
-        const line=group(list,'section','sdd-area',area.name);
-        const name=group(line,'div','sdd-name');
+        const line=group(catalog,compact?'details':'section','sdd-area',area.name);
+        const name=group(line,compact?'summary':'div','sdd-name');
         name.append(element('strong',area.name));
         if(area.absent.length)name.append(element('small','Indisponível · '+area.absent.join(', ')));
         const parts=group(line,'div','sdd-links');
@@ -255,10 +294,11 @@ window.reversaDocuments=(()=>{
         if(area.related.length)links(group(parts,'div','sdd-related'),area.related);
       }
     }
+    fileTree(nav,map.sources,jump);
     const loose=!map.areas.length&&!map.overview.some(x=>/\/(readme|index|prd)\.md$/i.test('/'+x.file));
     function filter(){
       const query=input.value.trim();
-      results.replaceChildren();list.hidden=!!query;
+      results.replaceChildren();list.hidden=!!query;clear.hidden=!query;
       if(loose)for(const el of nav.parentElement.querySelectorAll(':scope > .rs-document,:scope > .document-location,:scope > .rr-label'))el.hidden=!!query;
       if(!query)return;
       const hits=window.reversaSdd.search(docs,query);

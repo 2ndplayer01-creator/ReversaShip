@@ -97,3 +97,12 @@ test('a busca encontra por assunto, preserva o arquivo original e oferece a linh
   assert.equal(record.file,'b/questions.md');assert.equal(record.label,'Q01 · Pastas de rede no Windows');
   assert.deepEqual(search({},'rede'),[]);assert.deepEqual(search(docs,' '),[]);
 });
+
+
+test('a busca encontra pelo nome de arquivo ou pasta, mesmo quando o texto usa outro título', () => {
+  const file='_reversa_sdd/recepção/grade-agenda.md';
+  const docs={[file]:'# Disponibilidade de horários\n\nConsulte a operação antes de reservar.'};
+  const expected=[{file,line:1,label:'Disponibilidade de horários',heading:true}];
+  assert.deepEqual(search(docs,'recepcao grade agenda'),expected);
+  assert.deepEqual(search(docs,'GRADE-AGENDA.MD'),expected);
+});

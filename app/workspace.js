@@ -2584,8 +2584,23 @@ function documentBody(project,section,value=project.docs[section],className='rs-
  }
  article.innerHTML=documentMarkdown.renderer.render(tokens,documentMarkdown.options,env);
  if(className==='rs-document')window.reversaDocuments.diagrams(article);
- documentHeadings(article);
+ const headings=documentHeadings(article);
  const {locate,resolveLink}=window.reversaDocuments;
+ if(className==='rs-document'){
+  const sections=headings.filter(heading=>heading.tagName==='H2');
+  if(sections.length>=3){
+   const outline=h('details',undefined,'sdd-outline'),items=h('ol');
+   outline.append(h('summary','Nesta página'),items);
+   for(const heading of sections){
+    const item=h('li'),link=h('button',heading.textContent,'sdd-outline-link');
+    link.type='button';
+    link.onclick=()=>{locate(article,{fragment:heading.dataset.docAnchor},true);heading.tabIndex=-1;heading.focus({preventScroll:true})};
+    item.append(link);items.append(item);
+   }
+   const title=headings.find(heading=>heading.tagName==='H1');
+   if(title)title.after(outline);else article.prepend(outline);
+  }
+ }
  const position=location||(className==='rs-document'&&project.docAnchor?.section===section?project.docAnchor:null);
  if(position?.line||position?.fragment)requestAnimationFrame(()=>{
   if(article.isConnected)locate(article,position);
@@ -2718,8 +2733,12 @@ const hasDocumentSite=p=>!!(desktop?documentationState.get(p)?.siteAvailable:p.s
 function openProjectDocument(p,target){
  if(active()!==p||s.page!=='Documentação'||target&&!Object.hasOwn(p.docs,target.file))return;
  p.docSection=target?.file||null;
- p.docAnchor=target?.line?{section:target.file,line:target.line}:null;
+ p.docAnchor=target?.line||target?.fragment?{section:target.file,line:target.line,fragment:target.fragment}:null;
  show('Documentação');
+ const article=content.querySelector('.rs-document');
+ if(article&&p.docAnchor&&window.reversaDocuments.locate(article,p.docAnchor,true))return;
+ const focus=target?(article?.querySelector('h1')||article||content.querySelector('.sdd-reader-caption')):content.querySelector('.sdd-tools input');
+ if(focus){if(target)focus.tabIndex=-1;focus.focus({preventScroll:true})}
 }
 function documentNavigation(p,parent){
  const meta=documentationState.get(p)||{};
