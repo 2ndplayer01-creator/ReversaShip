@@ -300,7 +300,7 @@ async function collectDocuments(project, base, appFolder) {
     await fs.writeFile(target, body);
     documents[name] = body;
   }
-  return { documents, destination };
+  return { documents, destination, omitted: files.length - Object.keys(documents).length };
 }
 
 async function applyDocuments(project, documents) {

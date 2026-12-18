@@ -1,0 +1,60 @@
+/* The only persistent control is Help. The film itself lives in a shadow root. */
+#rr-sessions #rs-help{color:var(--rail-dim);font-size:13px}
+#rr-sessions #rs-help summary,#rr-sessions #rs-tutorial{border-radius:6px;padding:7px 9px}
+#rr-sessions #rs-help summary:hover,#rr-sessions #rs-tutorial:hover{background:var(--rail-hover);color:var(--rail-ink)}
+#rr-sessions #rs-tutorial{width:100%;text-align:left;border:0;background:none;padding-left:26px}
+#rs-film{position:fixed;inset:0;z-index:2147483647;isolation:isolate;overflow:hidden;background:light-dark(#eef2f9,#101522);font:14px/1.47 "Segoe UI Variable Text","Segoe UI",sans-serif}
+:host{--gold:#ffcf62;--night:#171e30;--white:#f5f7ff}
+:host [hidden]{display:none!important}
+.film-scene{position:absolute;inset:0;overflow:auto;box-sizing:border-box;padding:12px 16px}
+.film-scene #rr-sessions:has(.film-modal)::before{content:"";position:fixed;inset:0;background:#10172d80;z-index:10}
+.film-scene #rr-sessions .film-modal{position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);z-index:11;max-height:calc(100% - 36px);overscroll-behavior:contain}
+.film-ring{position:absolute;z-index:20;padding:0;cursor:pointer;border:2px solid var(--gold);border-radius:9px;background:transparent;box-shadow:0 0 0 1px #502d18,0 0 0 200vmax rgba(6,12,27,.47)}
+.film-ring:hover{border-color:#ffe6a6}
+.film-note,.film-done{position:absolute;z-index:22;box-sizing:border-box;width:min(352px,calc(100% - 24px));color:var(--white);background:var(--night);border:1px solid #665737;border-radius:13px;padding:13px 17px 16px;box-shadow:0 13px 42px #070a155c}
+.film-note{display:flex;flex-direction:column;max-height:var(--height,calc(100% - 24px))}
+.film-note::before{content:"";position:absolute;width:13px;height:13px;background:var(--night);transform:rotate(45deg);border:solid #665737;border-width:0}
+.film-note[data-edge=pinned]::before{display:none}
+.film-note[data-edge=left]::before{left:-7px;top:calc(var(--tip) - 7px);border-width:0 0 1px 1px}
+.film-note[data-edge=right]::before{right:-7px;top:calc(var(--tip) - 7px);border-width:1px 1px 0 0}
+.film-note[data-edge=top]::before{top:-7px;left:calc(var(--tip) - 7px);border-width:1px 0 0 1px}
+.film-note[data-edge=bottom]::before{bottom:-7px;left:calc(var(--tip) - 7px);border-width:0 1px 1px 0}
+.film-note header,.film-note footer{display:flex;align-items:center;gap:8px;flex:none}
+.film-note header{justify-content:space-between;margin-bottom:4px}
+.film-position{display:block;margin-top:1px;color:#c5cde0;font-size:11px;line-height:1.25;font-variant-numeric:tabular-nums}
+.film-note strong,.film-done strong{font-size:13px;font-weight:600;color:var(--gold)}
+.film-note>div{overflow-y:auto;scrollbar-width:thin;overscroll-behavior:contain;min-height:0;overflow-wrap:anywhere}
+.film-note>div:focus-visible{outline:2px solid white;outline-offset:-2px;border-radius:3px}
+.film-note h2,.film-done h2{font-size:19px;letter-spacing:-.02em;margin:0;line-height:1.24;text-wrap:balance}
+.film-note p,.film-done p{font-size:14px;margin:7px 0 0;color:#dbe1ee;text-wrap:pretty}
+.film-note button,.film-done button{border:1px solid #4a566e;border-radius:7px;font:600 13px "Segoe UI",sans-serif;min-height:35px;padding:6px 12px;color:inherit;background:transparent;cursor:pointer}
+.film-note button:focus-visible,.film-done button:focus-visible{outline:2px solid white;outline-offset:2px}
+.film-note button:disabled{opacity:.5;cursor:default}
+.film-note header button{min-height:28px;width:28px;font:20px/1 "Segoe UI",sans-serif;padding:0;border:0;margin-right:-5px}
+.film-note footer{margin-top:16px;flex-wrap:wrap}
+.film-note footer button:first-child{margin-right:auto;padding:4px 1px;border:none;color:#d5dded;font-weight:500}
+.film-note footer button:last-child,.film-done button{background:var(--gold);border-color:transparent;color:#241b0c}
+.film-note button:hover:enabled,.film-done button:hover{background:#353d50}
+.film-note footer button:last-child:hover,.film-done button:hover{background:#ffdd8f}
+.film-cursor{position:absolute;left:0;top:0;z-index:21;width:24px;height:30px;pointer-events:none;transform-origin:2px 2px;filter:drop-shadow(0 2px 2px #131929a0)}
+.film-cursor svg{transform-origin:2px 2px;fill:var(--gold);stroke:#1a2030;stroke-width:1.8;stroke-linejoin:round}
+.film-cursor span{position:absolute;content:"";opacity:0;border:2px solid var(--gold);width:34px;height:34px;top:-17px;left:-17px;border-radius:50%}
+.film-done{left:50%;top:50%;transform:translate(-50%,-50%);width:min(400px,92%);padding:clamp(12px,6vh,26px);max-height:calc(100% - 24px);overflow:auto}
+.film-done h2{font-size:23px;margin-top:10px}
+.film-done button{margin-top:20px}
+@media(max-height:620px),(max-width:420px){
+ .film-note{padding:9px 13px 12px}
+ .film-note h2{font-size:17px}
+ .film-note footer{gap:5px;margin-top:10px}
+ .film-note footer button{padding:4px 8px}
+ .film-note p{font-size:13px;margin-top:4px}
+}
+.film-calc{box-sizing:border-box;min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#14161c;background:#f4f5f9;font:16px/1.4 system-ui}
+.film-expression{font-weight:600;font-size:22px}
+.film-calc #calculator{box-sizing:border-box;background:white;color-scheme:light;width:min(100%,340px);border-radius:24px;border:1px solid #e4e6ee;padding:20px;box-shadow:0 8px 24px #14161c0f}
+.film-calc #display{box-sizing:border-box;width:100%;height:clamp(45px,10vh,78px);padding:0 16px;border-radius:14px;border:0;text-align:right;font:600 2.2rem system-ui;margin-bottom:16px;background:#f4f5f9;color:#14161c}
+.film-calc #keys{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.film-calc button{height:clamp(33px,8vh,60px);border-radius:14px;color:#14161c;border:1px solid #e4e6ee;background:white;font:600 1.35rem system-ui}
+.film-calc .key--operator{color:#4f46e5;background:#eef0ff;border-color:transparent}
+.film-calc .key--equals{color:white;background:#4f46e5}
+.film-calc .key--clear{color:#e5484d;background:#fff1f1}

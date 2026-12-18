@@ -19,7 +19,7 @@ window.reversaStorage = function ({root,desktop,key,h,btn,roomDialog,opener}) {
   async function load(message) {
     const report=await desktop.storage(key);
     if (!dialog.open) return;
-    const {cache,backups,free,previous,blocked}=report;
+    const {cache,backups,builds=[],free,previous,blocked}=report;
     dialog.querySelector('.space-report')?.remove();
     const body=h('div',undefined,'space-report');
     dialog.append(body);
@@ -31,7 +31,11 @@ window.reversaStorage = function ({root,desktop,key,h,btn,roomDialog,opener}) {
       previous.protected?'Cache preservado por precaução.':previous.released?size(previous.released)+' liberados nesta abertura.':'Não havia nada para limpar nesta abertura.';
     body.append(h('p','Ao abrir, o ReversaShip limpa apenas o cache de páginas que pode recriar. '+note,'rr-minor'),
       h('p','Projetos, Git, bancos, anexos, sessões, credenciais, documentos e backups ficam fora da limpeza automática.','rr-minor'),
-      h('h4','Backups deste computador'));
+      h('h4','Artefatos de compilação'),
+      h('p',builds.length ? size(builds.reduce((sum,build)=>sum+build.bytes,0))+' em cópias de compilação antigas que podem ser recriadas. Esta lista não remove nenhum arquivo.' :
+        'Nenhuma cópia antiga de compilação reconhecida.','rr-minor'));
+    for (const build of builds) body.append(h('p',build.name+' (cópia descompactada): '+size(build.bytes),'rr-minor'));
+    body.append(h('h4','Backups deste computador'));
     const allowed=backups.filter(row=>row.reviewable);
     const text=allowed.length?size(allowed.reduce((total,b)=>total+b.bytes,0))+' para revisar. Só a cópia escolhida vai para a Lixeira, após confirmação.':'Nenhum backup disponível para remoção.';
     body.append(h('p',text+' A cópia mais recente com programa e perfil fica protegida.','rr-minor'));

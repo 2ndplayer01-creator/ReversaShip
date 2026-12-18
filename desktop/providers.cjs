@@ -112,7 +112,7 @@ class Codex {
     return (await this.rpc.call('account/read', { refreshToken: false }))?.account;
   }
 
-  login(open) { return login(this,open); }
+  login(open,signal) { return login(this,open,undefined,signal); }
 
   async requireAccount() {
     if (!identityOf(await this.accountInfo(),this.account?.identity)) throw Error(loginNeeded);

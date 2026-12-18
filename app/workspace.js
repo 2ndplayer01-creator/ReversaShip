@@ -106,6 +106,8 @@ const catalog=[
 const directorySnapshot=[];
 const desktop=window.reversaDesktop;
 let discoveredFolders=[],nativeTree=[];
+const projectList=window.reversaList;
+let startingDesktop=Boolean(desktop),scanning=false,scanFailure='';
 let githubProfiles=[],githubAuth=null;
 const desktopReports=new Map(),desktopBindings=new Map(),desktopOpening=new Map();
 function currentDirectorySnapshot(){
@@ -152,7 +154,7 @@ function resolvedScanFolders(scan){
  return folders;
 }
 function runFolderScan(){
- const first=!usableScan(s.folderScan);
+ const first=!usableScan(s.folderScan)||s.folderScan.incomplete===true;
  const scan=first?{version:1,known:{},decisions:{},questions:{}}:s.folderScan;
  const latest={first,dirs:[],files:[]},order=[];
  // A newly created project may have only subfolders until the first code is written.
@@ -168,7 +170,7 @@ function runFolderScan(){
    if(!previous)latest.dirs.push(path);
    for(const file of additions){entry.files.push(file);latest.files.push(path+'\\'+file)}
    if(entry.base==='empty')entry.base=base;
-   const createdHere=created.has((defaultProjectFolder+'\\'+path).toLowerCase());
+   const createdHere=created.has(projectList.join(defaultProjectFolder,path).toLowerCase());
    if(createdHere&&!scan.decisions[key])entry.base='project';
    const possibleContainer=!createdHere&&!previous&&parentRole==='group'&&!node.entryFile&&files.length>0&&files.every(f=>/\.(md|txt|pdf)$/i.test(f))&&children.filter(child=>child.entryFile).length>=2;
    if(possibleContainer)entry.base='group';
@@ -242,10 +244,14 @@ function project(name,path,kind,parts=[],coverage=[],verified=false){
  return {engine:engine(),name,path,kind,parts,coverage,verified,docs:{},sitePages:{},siteRev:0,copied:0,rev:0,stage:null,pending:null,purpose:null,depth:''};
 }
 function defaults(){
+ if(desktop)return {v:3,revision:0,formDrafts:{},page:'Novo',id:null,projects:{},accounts:[],provider:'openai',github:false,area:null,section:null};
  const id='local/ReversaShip',p=project('ReversaShip','C:\\Projetos\\ReversaShip','local');
  return {v:3,revision:0,formDrafts:{},page:'Projeto',id,projects:{[id]:p},accounts:[],provider:'openai',github:false,area:null,section:null};
 }
-let s=defaults();const active=()=>s.projects[s.id];const complete=p=>typeof p.sessionDocumented==='boolean'?p.sessionDocumented:p.verified&&p.parts.length>0&&p.parts.every(x=>p.coverage.includes(x));
+const noProject=project('','','local');
+let s=defaults();
+const active=()=>s.id===null?noProject:s.projects[s.id];
+const complete=p=>typeof p.sessionDocumented==='boolean'?p.sessionDocumented:p.verified&&p.parts.length>0&&p.parts.every(x=>p.coverage.includes(x));
 const h=(t,v,cls)=>{const n=document.createElement(t);if(v!==undefined)n.textContent=v;if(cls)n.className=cls;return n};
 const btn=(par,label,fn,cls='rr-back')=>{const b=h('button',label,cls);b.type='button';b.onclick=fn;par.append(b);return b};
 const primary=(label,fn)=>btn(actions,label,fn,'rr-primary');
@@ -289,6 +295,7 @@ function show(page){if(s.page==='Criar'&&page!=='Criar')delete s.pendingCreation
  }
  if(page==='SSH'&&['Novo','Criar','Abrir','Varredura'].includes(s.page))s.sshReturnTo=s.page;
  if(page==='Projetos')page='Projeto';
+ if(!s.id&&isProjectPage(page))page='Novo';
  if(page==='Projeto'&&(active().journey||active().stage))page='Sessão';
  if(page==='Sessão'&&!active().stage&&!active().journey)page='Projeto';
  if(page==='Catálogo')page='Modelos';
@@ -932,13 +939,7 @@ function routeGuide(initial='docs',parent=content,available=null,queue=false){
  }
  controls.append(tabs,config,eligibility,description);
  parent.append(controls,notice,action);
- if(home)preview=flowPreview(parent,guide.picked?kind:flowOrder[0],(key,choice)=>{
-  if(key==='new'){s.creationGuide={kind:'new',choices:{new:{mode:choice.mode||'guided'}}};show('Criar');return}
-  guide.more=key==='extra'&&flowCategory(key,pathFor(key,choice))==='extra';
-  guide.family=familyForMenu(pathFor(key,choice))?.[1][0][0]||null;
-  kind=key;guide.kind=key;guide.picked=true;guide.step=null;
-  Object.assign(pref(),choice);refresh();config.querySelector('input:checked,select,textarea')?.focus();save();
- });
+ if(home)preview=flowPreview(parent,guide.picked?kind:flowOrder[0]);
  function menu(label,entries,current,onChange,rebuild=false){
   const wrap=h('label',undefined,'rr-label'),sel=h('select');
   wrap.append(h('span',label),sel);sel.setAttribute('aria-label',label);
@@ -1519,7 +1520,7 @@ function start(mode,finding=null){const p=active();
  p.activeFinding=finding;const opts=p.flowRequests?.[mode]||{};startJourney(p,flowKinds[mode],pathFor(flowKinds[mode],opts),opts);
 }
 let creatingFolder=false;
-async function startNew(name,path=defaultProjectFolder+'\\'+name,folderKey,allowCode=false){
+async function startNew(name,path=projectList.join(defaultProjectFolder,name),folderKey,allowCode=false){
  const ref=s.pendingCreation,source=ref&&s.projects[ref.project],origin=source&&jTask(source,ref.task);
  if(ref&&(!origin||!canStartTask(origin)||workBusy(source))){if(source){s.id=ref.project;show(workBusy(source)?'Sessão':'Tarefas')}return}
  let i=1;while(s.projects['novo-'+i])i++;
@@ -1535,7 +1536,7 @@ async function startNew(name,path=defaultProjectFolder+'\\'+name,folderKey,allow
   delete s.formDrafts.Novo;delete s.formDrafts.Criar;delete s.creationGuide;
   delete s.pendingCreation;s.id=id;
  }
- if(path.toLowerCase().startsWith(defaultProjectFolder.toLowerCase()+'\\'))runFolderScan();
+ if(!desktop&&path.toLowerCase().startsWith(defaultProjectFolder.toLowerCase()+'\\'))runFolderScan();
  p.engine.questionOptions={new:{mode}};
  let options=p.engine.questionOptions.new,record;
  if(origin){
@@ -1782,7 +1783,7 @@ function refreshProjectStatus(){
  }
 }
 function addProjectRow(parent,id,name,path){
- const a=btn(parent,'',()=>openApp(id),'rail-project');a.dataset.projectId=id;a.dataset.name=name;a.setAttribute('aria-label','Abrir '+name);
+ const a=btn(parent,'',()=>openApp(id,path),'rail-project');a.dataset.projectId=id;a.dataset.name=name;a.setAttribute('aria-label','Abrir '+name);
  const folder=icon('folder');
  if(s.projects[id]?.production){
   const holder=h('span',undefined,'ssh-folder');holder.setAttribute('aria-hidden','true');
@@ -1794,7 +1795,7 @@ function addProjectRow(parent,id,name,path){
  if(path!==name)a.dataset.tooltip=path;
 }
 function sidebarTree(){
- return window.reversaList.tree(defaultProjectFolder,discoveredFolders,s.projects,s.id,s.folderScan);
+ return projectList.tree(defaultProjectFolder,discoveredFolders,s.projects,s.id,s.folderScan);
 }
 function railEntries(side,rows){
  const expanded=s.expandedFolders??={};
@@ -1802,6 +1803,7 @@ function railEntries(side,rows){
   if(!row.children){addProjectRow(side,row.id,row.name,row.path);continue}
   const details=h('details',undefined,'rail-group'),summary=h('summary');
   details.dataset.folder=row.key;
+  summary.setAttribute('aria-label','Projetos em '+row.name);
   summary.append(icon('chevron-right'),h('span',row.name));details.append(summary);side.append(details);
   details.open=expanded[row.key]??Boolean(active().path?.toLowerCase().startsWith(row.path.toLowerCase()+'\\'));
   let previous=details.open;
@@ -1822,6 +1824,7 @@ function chooseProjects(){
    text.append(h('strong',item.name));
    label.append(input,text);container.append(label);
    if(item.children){
+    input.setAttribute('aria-label','Projetos em '+item.name);text.append(h('small','Projetos da pasta'));
     const start=inputs.length,sub=h('div',undefined,'picker-children');
     label.className='picker-group';container.append(sub);append(sub,item.children);
     const members=inputs.slice(start);
@@ -1883,13 +1886,13 @@ function navDraw(){
  ]:[];
  for(const [label,page,ico,match] of tabs){const b=btn(nav,'',()=>{if(page==='Modelos'&&s.page==='Modelos')followCurrentRoom(s.id);show(page==='Projeto'&&active().stage?'Sessão':page)},'work-tab');b.append(icon(ico),h('span',label));if(match.includes(s.page))b.setAttribute('aria-current','page')}
 }
-function openApp(id){
- if(!s.projects[id]){const path=id.slice(6);s.projects[id]=project(path.split('\\').pop(),defaultProjectFolder+'\\'+path,'local')}
- const fullPath=s.projects[id].path?.toLowerCase()||'';
- for(const group of sidebarTree().groups)if(fullPath.startsWith(group+'\\')||fullPath===group){
-  const base=defaultProjectFolder.toLowerCase()+'\\';
-  (s.expandedFolders??={})[group.startsWith(base)?group.slice(base.length):group]=true;
+function openApp(id,folder){
+ if(!s.projects[id]){
+  const path=folder||projectList.join(defaultProjectFolder,id.slice(6));
+  s.projects[id]=project(path.split('\\').pop(),path,'local');
  }
+ s.projects[id].openedManually=true;
+ projectList.expandParents(sidebarTree().rows,id,s.expandedFolders??={});
  const changed=s.id!==id;
  const page=['Tarefas','Modelos'].includes(s.page)?s.page:['Documentação','Site'].includes(s.page)?'Documentação':'Projeto';
  if(changed&&page==='Modelos')followCurrentRoom(id);
@@ -1907,6 +1910,17 @@ function openApp(id){
   });
  }
 }
+async function prepareDeploy(p,opener){
+ if(!workAvailable(p)||opener.disabled)return;
+ opener.disabled=true;
+ try{
+  await bindProject(p);
+  if(!opener.isConnected||!workAvailable(p))return;
+  await window.reversaDeploy({root,desktop,key:projectKey(p),name:p.name,h,btn,roomDialog,opener,icon,refreshIcons,model:p.engine.defaultModel,
+    available:()=>active()===p&&!workBusy(p),configure:()=>editProduction(p)});
+ }catch(error){if(opener.isConnected)note('Preparar deploy',error.message)}
+ finally{opener.disabled=false}
+}
 function projectActions(parent,p,choose){
  const doc=btn(parent,'',()=>choose('docs'),'doc-action');doc.setAttribute('aria-label',flowNames.docs);
  const papers=h('span',undefined,'paper-stack');papers.setAttribute('aria-hidden','true');
@@ -1918,15 +1932,19 @@ function projectActions(parent,p,choose){
   brainstorm:['lightbulb','Pensar numa ideia antes de construir, comparar alternativas e decidir o primeiro passo.'],
   optimize:['gauge','Melhorar o que já funciona, do desempenho do app à experiência das telas.'],
   migrate:['route','Planejar a mudança de tecnologia ou reconstruir o app pelas especificações.'],
+  deploy:['server','Configurar ou revisar a atualização do servidor, sem publicar.'],
   custom:['square-pen','Descreva o que precisa com suas palavras e peça ajuda para escrever.'],
   extra:['layout-grid','Precificação, mapas, princípios do projeto e outros trabalhos especializados.']
  };
- for(const key of flowOrder.filter(kind=>Object.hasOwn(rowDetails,kind))){
+ // Deploy is a local tool, not a Reversa session. Preserve the persisted flow IDs.
+ const menu=flowOrder.flatMap(k=>desktop&&k==='migrate'?[k,'deploy']:[k]);
+ for(const key of menu.filter(kind=>Object.hasOwn(rowDetails,kind))){
   const [glyph,hint]=rowDetails[key];
-  const row=btn(list,'',()=>choose(key),'task-row');row.setAttribute('aria-label',flowNames[key]);
+  const name=key==='deploy'?'Preparar deploy':flowNames[key];
+  const row=btn(list,'',()=>key==='deploy'?prepareDeploy(p,row):choose(key),'task-row');row.setAttribute('aria-label',name);
   const ico=h('span',undefined,'icon-cell'),label=h('span',undefined,'task-text'),arrow=h('span','›','arrow');
   ico.append(icon(glyph));arrow.setAttribute('aria-hidden','true');
-  label.append(h('strong',flowNames[key]),h('small',hint));row.append(ico,label,arrow);
+  label.append(h('strong',name),h('small',hint));row.append(ico,label,arrow);
  }
  if(!complete(p)){
   const hint=h('div',undefined,'gate-hint');hint.append(icon('info'),h('span','Para corrigir ou criar funções, a documentação do projeto precisa estar completa.'));parent.append(hint);
@@ -1960,7 +1978,7 @@ function projectDetail(){
    if(entries.length===1)item(name,inventory[specialistRoutes[path].agent],()=>choose(path));
    else item(heading,path==='pricing'?'Simular preços do app, orçar uma função ou descobrir por onde começar.':entries.map(([,label])=>label).join(' · '),()=>{guide.family=path;show('Projeto')});
   }
-  flowPreview(content,'extra',(kind,selection)=>choose(pathFor(kind,selection),selection),'extra',family);
+  flowPreview(content,'extra','extra',family);
   return;
  }
  pageHead('O que você quer fazer?','');
@@ -1973,16 +1991,32 @@ function localEntryPage(){return ['Novo','Criar','Abrir','Varredura'].includes(s
 const selectedDirectories=new Map();
 function detectedNotice(){
  const note=h('p',undefined,'gate-hint');
- note.append(icon('folder-search'),h('span','Os projetos em '+defaultProjectFolder+' são detectados automaticamente. Pastas que só contêm outras pastas aparecem com uma seta no menu. Clique na seta para ver o conteúdo.'));
+ note.append(icon('folder-search'),h('span','A primeira varredura procura projetos em '+defaultProjectFolder+'. Use a seta para ver os projetos de uma pasta. Você também pode abrir a própria pasta como projeto.'));
  content.append(note);
+}
+async function refreshScan(){
+ if(scanning)return;
+ scanning=true;scanFailure='';
+ if(s.page==='Varredura')draw();
+ try{
+  if(desktop)nativeTree=await desktop.scan();
+  runFolderScan();
+ }catch(error){scanFailure=error.message}
+ finally{scanning=false}
+ // Opening a project or filling out a form must not wait for the inventory.
+ if(['Novo','Varredura'].includes(s.page))draw();
+ else{navDraw();refreshIcons()}
+ save();
 }
 function scanPage(){
  const scan=s.folderScan,last=scan.latest,keys=scan.order;
  const pending=keys.filter(key=>scan.questions[key]&&!scan.decisions[key]);
- pageHead(last.first?'Primeira varredura concluída':'Resultado da nova varredura',last.first?(desktop?'A primeira leitura percorreu as pastas em ':'O esboço percorreu a árvore de demonstração em ')+defaultProjectFolder+'.':'A comparação com o inventário anterior mostra apenas o que apareceu desde a última leitura.');
+ if(scanning){pageHead('Procurando projetos','Lendo as pastas em '+defaultProjectFolder+'. Você já pode abrir ou criar um projeto.');return}
+ if(scanFailure||scan.incomplete)pageHead('Varredura interrompida',scanFailure||'Confira se a pasta '+defaultProjectFolder+' está acessível e tente novamente.');
+ else pageHead(last.first?'Primeira varredura concluída':'Resultado da nova varredura',last.first?(desktop?'A primeira leitura percorreu as pastas em ':'O esboço percorreu a árvore de demonstração em ')+defaultProjectFolder+'.':'A comparação com o inventário anterior mostra apenas o que apareceu desde a última leitura.');
  const changes=[...last.dirs.map(path=>['Pasta',path]),...last.files.map(path=>['Arquivo',path])];
- if(!changes.length)info('Nenhuma pasta ou arquivo novo desde a última varredura.');
- else{
+ if(!changes.length&&!scan.incomplete&&!scanFailure)info('Nenhuma pasta ou arquivo novo desde a última varredura.');
+ if(changes.length){
   const block=h('details',undefined,'scan-section');block.open=!last.first;
   block.append(h('summary',(last.first?'Itens encontrados':'Itens novos')+' ('+changes.length+')'));
   const list=h('ul',undefined,'rr-event');
@@ -2022,17 +2056,16 @@ function scanPage(){
   }
   content.append(saved);
  }
- primary('Verificar novidades',async()=>{
-  try{if(desktop)nativeTree=await desktop.scan();runFolderScan();show('Varredura')}
-  catch(error){note('Varredura interrompida',error.message)}
- });
+ primary('Verificar novidades',refreshScan);
  if(!desktop&&!scan.exampleAdded)secondary('Simular novas entradas',()=>{scan.exampleAdded=true;runFolderScan();show('Varredura')});
 }
 function newStart(){
  pageHead('Como você quer começar?','');
  const rows=h('div',undefined,'task-list');content.append(rows);
  const scan=s.folderScan,pending=scan.order.filter(key=>scan.questions[key]&&!scan.decisions[key]).length;
- const scanDetail=pending?(pending===1?'1 dúvida pendente.':pending+' dúvidas pendentes.')+' Confira o que foi encontrado.':'Consultar o que foi encontrado e verificar novidades.';
+ const scanDetail=scanning?'Procurando projetos. Você já pode abrir uma pasta.':
+  scanFailure?'Não foi possível concluir a leitura. Verifique a pasta e tente novamente.':
+  pending?(pending===1?'1 dúvida pendente.':pending+' dúvidas pendentes.')+' Confira o que foi encontrado.':'Consultar o que foi encontrado e verificar novidades.';
  for(const [page,label,detail,glyph] of [
   ['Criar',flowNames.new,'Começar um app do zero, com uma pasta própria e documentação desde a primeira etapa.','folder-plus'],
   ['Abrir','Abrir projeto existente','Escolher a pasta de um app que você já tem, onde quer que esteja.','folder-open'],
@@ -2049,7 +2082,7 @@ function validFolderName(name){
  return !!name&&!/[<>:"/\\|?*\u0000-\u001f]/.test(name)&&!/[. ]$/.test(name)&&!/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name);
 }
 function absoluteFolder(value){
- const input=value.trim().replaceAll('/','\\');
+ const input=value.trim().replace(/^"(.*)"$/,'$1').replaceAll('/','\\');
  const base=input.match(/^(?:[a-z]:\\|\\\\[^\\]+\\[^\\]+(?:\\|$))/i)?.[0];
  if(!base)return '';
  if(base.startsWith('\\\\')&&!base.split('\\').filter(Boolean).every(validFolderName))return '';
@@ -2061,7 +2094,7 @@ function absoluteFolder(value){
 function localFolders(){
  const folders=new Map();
  for(const {path,group} of discoveredFolders){
-  const fullPath=defaultProjectFolder+'\\'+path;
+  const fullPath=projectList.join(defaultProjectFolder,path);
   if(!group)folders.set(fullPath.toLowerCase(),['local/'+path,fullPath]);
  }
  for(const [id,p] of Object.entries(s.projects)){
@@ -2079,6 +2112,22 @@ function localProjectForm(){
  let pickedKey=selectedDirectories.has(draft.folderKey)?draft.folderKey:null;
  folder.value=draft[folder.getAttribute('aria-label')]??(creating?defaultProjectFolder:'');folder.placeholder='D:\\Meus apps\\Meu projeto';
  const browse=btn(content,'Procurar pasta…',chooseFolder);
+ const grouping=!creating&&desktop?field('Agrupar a partir de (opcional)'):null;
+ let groupBrowse,groupFor;
+ if(grouping){
+  grouping.placeholder='Em branco, o projeto aparece solto no menu';
+  grouping.parentElement.append(h('small','Escolha uma pasta acima do projeto. O menu mostra só as pastas entre ela e o projeto.'));
+  groupBrowse=btn(content,'Escolher base de agrupamento…',async()=>{
+   const before=folder.value;
+   try{
+    const selected=await desktop['pick-folder']();
+    if(selected&&folder.isConnected&&folder.value===before){
+     grouping.value=selected;grouping.dispatchEvent(new Event('input',{bubbles:true}));
+    }
+   }catch(error){feedback(error.message,grouping)}
+  });
+  grouping.addEventListener('input',()=>{error.hidden=true;grouping.removeAttribute('aria-invalid')});
+ }
  const browser=h('section',undefined,'folder-browser');browser.hidden=true;content.append(browser);
  const location=h('p',undefined,'folder-preview');location.setAttribute('aria-live','polite');content.append(location);
  const error=h('p',undefined,'entry-error');error.setAttribute('role','alert');error.hidden=true;content.append(error);
@@ -2088,6 +2137,19 @@ function localProjectForm(){
  function update(){
   error.hidden=true;name?.removeAttribute('aria-invalid');folder.removeAttribute('aria-invalid');
   const dir=absoluteFolder(folder.value)||(pickedKey?selectedDirectories.get(pickedKey).name:''),label=name?.value.trim();
+  if(grouping){
+   const external=dir&&projectList.external(defaultProjectFolder,dir);
+   groupBrowse.hidden=grouping.parentElement.hidden=!external;
+   const key=dir.toLowerCase();
+   if(groupFor!==key){
+    const known=external&&localFolders().get(key);
+    const saved=known&&s.projects[known[0]]?.groupBase;
+    const field=grouping.getAttribute('aria-label');
+    grouping.value=groupFor===undefined&&draft[field]!==undefined?draft[field]:saved||'';
+    if(groupFor!==undefined&&s.formDrafts.Abrir)delete s.formDrafts.Abrir[field];
+    grouping.removeAttribute('aria-invalid');groupFor=key;
+   }
+  }
   location.textContent=creating&&dir&&validFolderName(label)?'Pasta do novo projeto: '+dir.replace(/\\$/,'')+'\\'+label:'';
  }
  folder.addEventListener('input',()=>{pickedKey=null;if(s.formDrafts[s.page])delete s.formDrafts[s.page].folderKey;update()});name?.addEventListener('input',update);update();
@@ -2096,7 +2158,7 @@ function localProjectForm(){
   browser.replaceChildren();browser.hidden=false;
   const explanation=h('p',message||'Escolha uma pasta conhecida ou digite outro caminho completo no campo acima.');browser.append(explanation);
   const label=h('label',undefined,'rr-label'),list=h('select');label.append(h('span','Pastas conhecidas neste esboço'),list);browser.append(label);
-  const paths=new Set([defaultProjectFolder,...discoveredFolders.filter(entry=>entry.group).map(entry=>defaultProjectFolder+'\\'+entry.path),...[...localFolders().values()].map(([,path])=>path)]);
+  const paths=new Set([defaultProjectFolder,...discoveredFolders.filter(entry=>entry.group).map(entry=>projectList.join(defaultProjectFolder,entry.path)),...[...localFolders().values()].map(([,path])=>path)]);
   if(absoluteFolder(folder.value))paths.add(absoluteFolder(folder.value));
   for(const path of paths){const opt=h('option',path);opt.value=path;list.append(opt)}
   list.value=paths.has(absoluteFolder(folder.value))?absoluteFolder(folder.value):defaultProjectFolder;
@@ -2131,13 +2193,8 @@ function localProjectForm(){
   if(!dir){feedback('Informe o caminho completo da pasta, incluindo a unidade ou o endereço de rede.',folder);return}
   const path=creating?dir.replace(/\\$/,'')+'\\'+label:dir;
   const key=pickedKey?(creating?pickedKey+'/'+label.toLowerCase():pickedKey):null;
-  const group=!key&&sidebarTree().groups.has(path.toLowerCase())&&discoveredFolders.find(entry=>(defaultProjectFolder+'\\'+entry.path).toLowerCase()===path.toLowerCase());
-  if(group||!key&&path.toLowerCase()===defaultProjectFolder.toLowerCase()){
-   if(creating){feedback('Essa pasta já existe. Escolha outro nome para o novo projeto.',name);return}
-   const side=el('rs-projects'),details=group&&[...side.querySelectorAll('details')].find(n=>n.dataset.folder===group.path.toLowerCase());
-   for(let n=details;n?.matches('details');n=n.parentElement){n.open=true;(s.expandedFolders??={})[n.dataset.folder]=true}
-   root.dataset.rail='open';el('rs-mobile-nav').setAttribute('aria-expanded','true');(details?.querySelector('summary')||side.querySelector('button,summary'))?.focus();
-   location.textContent=group?'Escolha um projeto na linha expandida de '+group.name+'.':'Escolha um dos projetos no menu lateral.';save();return;
+  if(creating&&!key&&(sidebarTree().groups.has(path.toLowerCase())||path.toLowerCase()===defaultProjectFolder.toLowerCase())){
+   feedback('Essa pasta já existe. Escolha outro nome para o novo projeto.',name);return;
   }
   const known=key?Object.entries(s.projects).find(([,p])=>p.folderKey===key):localFolders().get(path.toLowerCase());
   if(creating){
@@ -2149,13 +2206,32 @@ function localProjectForm(){
    finally{creatingFolder=false;submit.disabled=false}
    return;
   }
+  const input=folder.value,groupInput=grouping?.value||'';
+  let selected=path,base='',target=folder,choice;
+  submit.disabled=true;
+  try{
+   if(desktop){
+    selected=await desktop['resolve-folder'](path);
+    if(projectList.external(defaultProjectFolder,selected)&&groupInput.trim()){
+     target=grouping;
+     const parent=absoluteFolder(groupInput);
+     if(!parent)throw Error('Informe o caminho completo da pasta de agrupamento.');
+     base=await desktop['resolve-folder'](parent);
+    }
+   }
+   choice=key?{id:known?.[0]||'pasta/'+key}:projectList.selection(defaultProjectFolder,selected,s.projects,discoveredFolders,base);
+  }catch(error){
+   if(submit.isConnected)feedback(error.message,target);
+   return;
+  }finally{submit.disabled=false}
+  if(!submit.isConnected||folder.value!==input||groupInput!==(grouping?.value||''))return;
+  const p=s.projects[choice.id]??=project(selected.split('\\').filter(Boolean).at(-1)||selected,selected,'local');
+  if(choice.groupBase)p.groupBase=choice.groupBase;else delete p.groupBase;
+  if(key)p.folderKey=key;
   delete s.formDrafts.Abrir;
-  if(known){if(s.projects[known[0]])s.projects[known[0]].openedManually=true;openApp(known[0]);return}
-  const id='pasta/'+(key||path.toLowerCase());
-  s.projects[id]=project(path.split('\\').filter(Boolean).at(-1)||path,path,'local');
-  if(key)s.projects[id].folderKey=key;openApp(id);
+  openApp(choice.id);
  });
- if(creating)flowPreview(content,'new',null,'new');
+ if(creating)flowPreview(content,'new','new');
  else detectedNotice();
 }
 const questionPrompts={
@@ -2631,6 +2707,7 @@ async function openProjectSite(p){
 function siteQueued(p){
  return journal(p).some(t=>t.path==='site'&&canStartTask(t))||orderedQueue(p).some(item=>item.mode===1&&item.path==='site');
 }
+const documentationState=new WeakMap();
 function docView(){
  const p=active(),keys=Object.keys(p.docs);
  documentationActions(p,managed(p));
@@ -2641,14 +2718,31 @@ function docView(){
   if(siteActive&&p.journey?.source==='session')return;
   if(siteActive||queued||!working)secondary(siteAction,()=>queued&&!siteActive?show('Tarefas'):openSiteSetup(p));
  };
- const openSite=()=>{if(p.siteRev)primary('Abrir site de documentação',()=>openProjectSite(p))};
- if(!keys.length){pageHead('Documentos do projeto','Ainda não há documentos disponíveis para consulta neste projeto.');openSite();siteButton();return}
- pageHead('Documentos do projeto',keys.length===1?'1 documento disponível para consulta.':keys.length+' documentos disponíveis para consulta.');
- const section=keys.includes(p.docSection)?p.docSection:keys[0];
- select('Documento',window.reversaDocuments.options(p.docs),section,k=>{p.docSection=k;delete p.docAnchor;show('Documentação')});
- content.append(h('p',section,'document-location'));
- content.append(documentBody(p,section));
- const review=p.questionRun?.docTitle===section?p.questionRun:p.pastReviews?.[section];
+ const meta=documentationState.get(p)||{};
+ const open=target=>{
+  if(active()!==p||s.page!=='Documentação'||target&&!Object.hasOwn(p.docs,target.file))return;
+  p.docSection=target?.file||null;
+  p.docAnchor=target?.line?{section:target.file,line:target.line}:null;
+  show('Documentação');
+ };
+ pageHead('Documentos do projeto',!keys.length?'Ainda não há documentos disponíveis para consulta neste projeto.':
+  keys.length===1?'1 documento disponível para consulta.':keys.length+' documentos disponíveis para consulta.');
+ const visual=(desktop?meta.siteAvailable:p.siteRev)?()=>openProjectSite(p):null;
+ const section=window.reversaDocuments.navigation(content,p,meta,documentMarkdown,open,visual);
+ if(!keys.length){
+  if(siteActive||queued||visual)siteButton();
+  else{
+   info('Para consultar os documentos aqui, escolha Documentar projeto na aba Trabalho.');
+   secondary('Ir para Trabalho',()=>show('Projeto'));
+  }
+  return;
+ }
+ if(section){
+  select('Documento',window.reversaDocuments.options(p.docs),section,file=>open({file}));
+  content.append(h('p',section,'document-location'));
+  content.append(documentBody(p,section));
+ }
+ const review=section&&(p.questionRun?.docTitle===section?p.questionRun:p.pastReviews?.[section]);
  if(review?.released&&review.keys.some(k=>!review.responses[k])){
   if(p.editReview===section){
    answerForm(p,review.keys,'Salvar respostas',()=>{p.editReview=null;show('Documentação')},review);
@@ -2656,7 +2750,6 @@ function docView(){
   }
   secondary('Responder às dúvidas',()=>{p.editReview=section;show('Documentação')});
  }
- openSite();
  siteButton();
  secondary('Aplicar na pasta do projeto',async()=>{
   if(desktop){
@@ -2727,6 +2820,7 @@ function assistantPreferences(){
  }
  content.append(section);
 }
+let formLogin=null;
 function connections(){
  pageHead('Contas de IA','As contas vinculadas ficam disponíveis para os seus projetos.');
  for(const account of s.accounts){
@@ -2760,19 +2854,33 @@ function connections(){
   btn(add,desktop?'Conectar conta':'Simular login',async event=>{
    if(!alias.value.trim()){fieldError(alias,'Dê um nome à conta para identificá-la nos projetos.');return}
    if(desktop){
-    const button=event.currentTarget;button.disabled=true;button.textContent='Aguardando o login…';loginError.hidden=true;
+    const button=event.currentTarget;
+    if(formLogin)return;
+    const login={id:crypto.randomUUID(),cancelled:false};formLogin=login;
+    button.disabled=true;button.textContent='Aguardando o login…';loginError.hidden=true;
     try{
-     const account=await desktop['connect-account']({provider:s.provider,name:alias.value.trim()});
+     const account=await desktop['connect-account']({provider:s.provider,name:alias.value.trim(),attempt:login.id});
      s.accounts=s.accounts.filter(item=>item.id!==account.id).concat(account);
      if(button.isConnected){delete s.formDrafts.Conexões;s.addAccount=false;finishConnection()}else save();
-    }catch(error){loginError.textContent=error.message;loginError.hidden=false;button.textContent='Conectar conta';button.disabled=false}
+    }catch(error){if(!login.cancelled){loginError.textContent=error.message;loginError.hidden=false;button.textContent='Conectar conta';button.disabled=false}}
+    finally{if(formLogin===login)formLogin=null}
     return;
    }
    let n=s.accounts.length;while(s.accounts.some(a=>a.id==='conta-'+n))n++;
    s.accounts.push({id:'conta-'+n,name:alias.value.trim(),provider:s.provider});
    delete s.formDrafts.Conexões;s.addAccount=false;finishConnection();
   },'rr-primary');
-  btn(add,'Cancelar',()=>{delete s.formDrafts.Conexões;s.addAccount=false;finishConnection()});
+  btn(add,'Cancelar',async event=>{
+   const pending=formLogin;
+   if(desktop&&pending){
+    const button=event.currentTarget;button.disabled=true;
+    pending.cancelled=true;
+    try{await desktop['cancel-account-login']({attempt:pending.id})}
+    catch(error){pending.cancelled=false;button.disabled=false;loginError.textContent=error.message;loginError.hidden=false;return}
+    if(formLogin&&formLogin!==pending)return;
+   }
+   delete s.formDrafts.Conexões;s.addAccount=false;finishConnection();
+  });
  }else{btn(content,'Vincular conta de IA',()=>{s.addAccount=true;show('Conexões')},'rr-primary')}
  if(desktop){
   const roadmap=h('ul',undefined,'account-roadmap');
@@ -2866,7 +2974,7 @@ function ssh(){
  pageHead('Produção por SSH','Ao conectar, o ReversaShip prepara a cópia neste PC. Confira a receita em Ambiente e produção antes de executar. O envio exige aprovação.');
  const local=field('Pasta de desenvolvimento no PC');
  local.value=projectToEdit?.path||'';
- local.placeholder=defaultProjectFolder+'\\nome-do-projeto';
+ local.placeholder=projectList.join(defaultProjectFolder,'nome-do-projeto');
  note('Pasta automática','Deixe a pasta em branco para usar '+defaultProjectFolder+'. Você também pode escolher uma cópia local existente.');
  if(desktop)secondary('Escolher pasta local',async()=>{
   try{
@@ -2923,7 +3031,7 @@ function ssh(){
    }catch(error){progress.textContent='';fieldError(dir,error.message);button.disabled=false;return}
   }else{
    const name=folder?.split('\\').filter(Boolean).at(-1)||remote.split('/').filter(Boolean).at(-1);
-   const localFolder=folder||defaultProjectFolder+'\\'+name;
+   const localFolder=folder||projectList.join(defaultProjectFolder,name);
    id||='pasta/'+localFolder.toLowerCase();p||=project(name,localFolder,'local');p.path=localFolder;p.production=target;
   }
   p.openedManually=true;
@@ -3004,7 +3112,7 @@ async function environmentDialog(p){
    .finally(()=>{buttonElement.disabled=false});
  }
  if(state.managed){
-  status.textContent='Receita versionada · .reversaship/delivery.json. Confira as etapas antes de executar.';
+  status.textContent=state.deployNotice?state.deployNotice+' Confira em Trabalho → Preparar deploy.':'Receita versionada · .reversaship/delivery.json. Confira as etapas antes de executar.';
  }else if(state.source){
   const start=btn(localActions,'Abrir ambiente local',()=>{
    status.textContent='Preparando o ambiente neste computador…';
@@ -3044,7 +3152,7 @@ async function environmentDialog(p){
   const approval=h('section');dlg.append(approval);
   if(state.managed)window.reversaUpdates({dlg,approval,controls,result,desktop,key,h,btn});
   else {
-   approval.append(h('p','Este servidor recebe revisões por SSH. Para ativar automaticamente, falta a receita de atualização do projeto e o executor no servidor.','rr-minor'));
+   approval.append(h('p','O envio por SSH não ativa a revisão. Para planejar a atualização, use Trabalho → Preparar deploy.','rr-minor'));
    btn(controls,'Revisar envio',async event=>{
    const review=event.currentTarget;
    review.disabled=true;approval.replaceChildren();
@@ -3057,8 +3165,8 @@ async function environmentDialog(p){
      result.textContent='Enviando a revisão aprovada…';
      try{
       const receipt=await desktop['production-send']({key,commit:revision.commit,destination:revision.destination});
-      result.textContent='Revisão enviada. A versão em uso não foi trocada pelo app. · '+receipt.ref;approval.replaceChildren();
-     }catch(error){result.textContent=error.message;send.disabled=false}
+      result.textContent='Revisão enviada. A versão em uso não foi trocada pelo app. · '+receipt.ref+(receipt.warning?' '+receipt.warning:'');approval.replaceChildren();
+     }catch(error){result.textContent=error.message;approval.replaceChildren()}
      finally{review.disabled=false}
     },'rr-primary');
    }catch(error){result.textContent=error.message}
@@ -3884,7 +3992,7 @@ function renderWorkspace(){
  stopRoom?.();stopRoom=null;
  if(desktop&&s.page==='Site')s.page='Documentação';
  const openDialog=root.querySelector('dialog[open]');
- if(openDialog&&(openDialog.dataset.page!==s.page||openDialog.dataset.project!==s.id))openDialog.close();
+ if(openDialog&&(openDialog.dataset.page!==s.page||openDialog.dataset.project!==String(s.id)))openDialog.close();
  if(s.page==='Projetos')s.page=active().stage?'Sessão':'Projeto';
  if(s.page==='Catálogo')s.page='Modelos';
  if(s.page==='Sessão'&&!active().stage&&!active().journey)s.page='Projeto';
@@ -3893,7 +4001,7 @@ function renderWorkspace(){
  if(s.page==='Projeto'&&(active().journey||active().stage))s.page='Sessão';
  title.textContent='';intro.textContent='';content.replaceChildren();actions.replaceChildren();el('rr-session-foot').replaceChildren();navDraw();
  ({'Projeto':projectDetail,'Novo':newStart,'Criar':localProjectForm,'Abrir':localProjectForm,'Sessão':session,'Tarefas':projectTasks,'Documentação':docView,'Site':siteView,'Conexões':connections,'SSH':ssh,'Modelos':models,'Varredura':scanPage})[s.page]();
- if(s.page!=='Projeto')el('rs-back-flows').hidden=!(Object.hasOwn(projectEntryLinks,s.page)||s.page==='Sessão'&&active().preparing);
+ if(s.page!=='Projeto')el('rs-back-flows').hidden=(s.page==='Novo'&&!s.id&&s.launchReturn!=='Conexões')||!(Object.hasOwn(projectEntryLinks,s.page)||s.page==='Sessão'&&active().preparing);
  paintProgress();restoreDraft();refreshIcons();el('rr-live').textContent=(isProjectPage(s.page)?active().name+'. ':'')+(title.textContent||nav.querySelector('[aria-current]')?.textContent||el('rs-workspace').textContent);
  const project=active();
  renderedEditor={project,page:s.page,step:project.journey?.current,stage:project.stage,action:project.journey?.nextInteraction};
@@ -5131,6 +5239,9 @@ async function updateNativeProject(p,origin){
  p.sessionDocumented=status.documented;
  p.reviewTarget=status.reviewTarget||null;
  p.documentFolder=status.documentFolder;
+ const metadata={...status.documentInfo,siteAvailable:!!status.siteAvailable};
+ const metadataChanged=JSON.stringify(documentationState.get(p))!==JSON.stringify(metadata);
+ documentationState.set(p,metadata);
  const reading=active()===p&&s.page==='Documentação';
  const previousDocs=p.docs,queued=reading&&siteQueued(p);
  p.docs=status.documents;
@@ -5147,7 +5258,7 @@ async function updateNativeProject(p,origin){
  if(reading){
   const keys=Object.keys(p.docs),previousKeys=Object.keys(previousDocs);
   const changed=keys.length!==previousKeys.length||keys.some((key,i)=>key!==previousKeys[i]||p.docs[key]!==previousDocs[key]);
-  if(changed||siteChanged||queued!==siteQueued(p))draw();
+  if(changed||metadataChanged||siteChanged||queued!==siteQueued(p))draw();
   else if(changedReview||recordsChanged)documentationActions(p,managed(p));
  }else if(active()===p&&(['Tarefas','Projeto'].includes(s.page)||
     ['Sessão','Modelos'].includes(s.page)&&(changedReview||recordsChanged)||
@@ -5219,6 +5330,9 @@ async function bootDesktop(){
  assistantModels=snapshot.assistantModels||{};
  defaultProjectFolder=snapshot.rootFolder;
  if(snapshot.view)restore({privateContent:snapshot.view});
+ loadScan();
+ const initialScan=!usableScan(s.folderScan)||s.folderScan.incomplete;
+ if(initialScan)s.folderScan={version:1,known:{},decisions:{},questions:{},latest:{first:true,dirs:[],files:[]},order:[],incomplete:true};
  githubProfiles=snapshot.accounts.filter(a=>a.type==='github');
  s.accounts=snapshot.accounts.filter(a=>a.type==='ai'&&storedProvider(a.provider));
  for(const record of snapshot.projects){
@@ -5234,12 +5348,16 @@ async function bootDesktop(){
    });
   }
  }
- if(!snapshot.projects.length&&s.id==='local/ReversaShip')active().path=defaultProjectFolder+'\\ReversaShip';
- draw();
- nativeTree=await desktop.scan();
- if(!snapshot.view&&!s.folderScan?.order?.length)delete s.folderScan;
- runFolderScan();draw();save();
- if(!snapshot.projects.length&&!discoveredFolders.some(entry=>!entry.group&&entry.path==='ReversaShip'))show('Novo');
+ // A previous release used a sample project before the first registration.
+ if(s.id==='local/ReversaShip'&&!snapshot.projects.some(record=>record.key===s.id)&&
+    !active().openedManually&&!active().stage&&!active().journey&&!active().taskLedger?.length&&
+    !s.folderScan.order.includes(scanKey('ReversaShip'))){
+  s.id=null;if(isProjectPage(s.page))s.page='Novo';
+ }
+ startingDesktop=false;
+ if(initialScan)void refreshScan();
+ draw();scheduleEngines();openInitialRoute();save();
+ return snapshot.firstUse;
 }
 el('rs-environments').onclick=()=>void environmentDialog(active()).catch(error=>note('Ambiente e produção',error.message));
 el('rs-project-github').onclick=async()=>{
@@ -5970,98 +6088,72 @@ function appendJourneyHistory(p,work){
   }
  }
 }
-function guideFacts(p,scenario){
- const f=journeyFacts(p);if(scenario==='project')return f;
- const mapped=scenario==='mapped';Object.assign(f,{documented:mapped,reviewable:mapped,scouted:mapped,modules:mapped?['Aplicativo','Integrações']:[],documents:mapped?['Arquitetura','Requisitos']:[],gaps:['Qual regra deve valer quando a integração está indisponível?'],findings:undefined,
-  site:mapped?['Índice','Arquitetura']:null,depth:mapped?'Detalhada':'',layout:mapped?'Por módulo':'',current:mapped?1:null,features:mapped?[{id:1,name:'Busca do app',stage:'planned'},{id:2,name:'Exportar dados',stage:'requirements',paused:true}]:[],
-  delivered:mapped?'Busca do app':'',synced:!mapped,hasSpecs:mapped,track:mapped?'both':null,profile:mapped,product:false,advisor:mapped?{selected:['subscription','service']}:null,sizes:mapped?{1:true}:{},estimates:{},bugs:mapped?[{name:'Falha ao salvar',done:false}]:[],
-  principles:mapped?[{title:'Preservar os dados',body:'Manter histórico',example:'Editar um registro'}]:[],soul:mapped?'Essência do app':'',workflowFiles:mapped?[{name:'entrada.json',workflow:'Entrada',nodes:3,gaps:['Qual é o destino quando o envio falha?']},{name:'saida.json',workflow:'Saída',nodes:2}]:[],workflowDocs:mapped?['entrada']:[],captures:mapped?[{name:'painel.png',areas:['Aplicativo','Integrações']}]:[],migrationDone:mapped,searchAvailable:mapped,docsSaved:{}});
- return f;
-}
-function journeyGuide(parent,initial,apply,scope=null,fixedFamily=null){
- const p=active(),g=scope==='new'?(s.creationGuide??={}):(p.guideView??={}),choices=g.choices??={};
- let kind=scope||g.kind||initial;if(!flowOrder.includes(kind))kind=initial;
- const pref=()=>choices[kind]??={mode:'guided'};
- if(fixedFamily){kind='extra';if(!fixedFamily[1].some(x=>x[0]===pref().path))pref().path=fixedFamily[1][0][0]}
- if(scope==='extra'&&flowCategory(kind,pathFor(kind,pref()))!=='extra')pref().path='pricing';
- const panel=h('details',undefined,'route-guide'),body=h('div',undefined,'route-guide-inner');panel.open=!!g.open;panel.append(h('summary','Como funcionam os fluxos'),body);parent.append(panel);
- // O evento toggle é assíncrono. Uma atualização do projeto pode trocar o painel antes dele.
- function rememberGuide(){if(panel.isConnected&&!!g.open!==panel.open){g.open=panel.open;save()}}
- panel.querySelector('summary').onclick=event=>{
-  event.preventDefault();
-  panel.open=!panel.open;
-  rememberGuide();
- };
- panel.ontoggle=rememberGuide;
- function render(){
-  body.replaceChildren();const c=pref(),path=pathFor(kind,c),category=flowCategory(kind,path),family=familyForMenu(path);
-  const fields=h('div',undefined,'guide-selectors');body.append(h('h3','Antes de começar'),fields);
-  function selectAt(label,options,value,fn){const l=h('label',undefined,'rr-label'),x=h('select');x.setAttribute('aria-label',label);for(const [key,name] of options){const opt=h('option',name);opt.value=key;x.append(opt)}x.value=value;x.onchange=()=>{fn(x.value);render();save()};l.append(h('span',label),x);fields.append(l)}
-  function switchPath(cat,v){kind=familyByPath.has(v)?'extra':cat;g.kind=kind;pref().path=v}
-  if(!scope)selectAt('Fluxo do Reversa',flowOrder.map(k=>[k,flowNames[k]]),category,v=>switchPath(v,flowOptions(v)[0][0]));
-  const paths=flowOptions(category);if(paths.length>1&&!fixedFamily)selectAt(branchLabels[category]||'Percurso',paths,family?family[1][0][0]:path,v=>switchPath(category,v));
-  if(family)selectAt('Escolher uma etapa',family[1],path,v=>switchPath('extra',v));
-  const modes=hasChoiceOfMode(kind,path);
-  if(modes)selectAt('Modo de acompanhamento',[['guided','Assistido'],['auto','Automático']],c.mode||'guided',v=>c.mode=v);
-  if(kind==='bug'&&path==='standard')selectAt('Modo de acompanhamento',Object.entries(bugControls).map(([k,v])=>[k,v[0]]),c.control||'gated',v=>c.control=v);
-  if(kind==='feature'&&path==='standard'&&c.mode==='auto')selectAt('Entrevista da fila',[['ask','Conferir as opções'],['defaults','Usar os padrões']],c.defaults?'defaults':'ask',v=>c.defaults=v==='defaults');
-  const variant=kind+'/'+path+'/'+(c.mode||'guided'),scenario=(g.examples??={})[variant]||'project';selectAt('Situação no exemplo',[['project','Como está este projeto'],['empty','Exemplo · projeto sem documentação'],['mapped','Exemplo · projeto com documentação e trabalho anterior'],...routeCases(kind,path).map(([id,name])=>[id,'Exemplo · '+name])],scenario,v=>g.examples[variant]=v);
-  const opts={mode:modes&&c.mode==='auto'?'auto':'guided',control:c.control||'gated',defaults:!!c.defaults},answers=(g.previewResponses??={})[variant+'/'+scenario]??={};
-  const run={kind,path,mode:opts.mode,opts,facts:previewFacts(p,kind,path,scenario),responses:[],policy:projectAnswerMode(p)};
-  const plan=journeyForecast(run,answers);
-  body.append(h('h3','O que pode acontecer'),h('p','Explore um exemplo para esta situação. Você pode mudar as respostas e ver outro resultado. Ao iniciar, o Reversa conduz o trabalho e faz as perguntas que o projeto exigir.','rr-minor'));
-  const ol=h('ol',undefined,'route-list');body.append(ol);
-  for(const [i,{e,key,answer}] of plan.steps.entries()){const li=h('li'),d=h('details'),sum=h('summary',(i+1)+'. '+e.title);d.open=g.openStep===key;
-   d.ontoggle=()=>{if(d.isConnected&&d.open)g.openStep=key};d.append(sum);if(e.detail)d.append(h('p',e.detail));if(e.agent)d.append(h('code','/'+e.agent));
-   if(e.id==='triage'||path==='quick'&&i===0)d.append(expressNotice());if(e.fields.length){const controls=h('div',undefined,'guide-selectors');d.append(controls);const v={...answer};journeyInputs(controls,e,v,()=>{answers[key]={...v};g.openStep=key;render();save()},true)}li.append(d);ol.append(li)}
-  const result=h('div',undefined,'guide-outcome'),out=plan.out;result.append(h('strong','Possível resultado'),h('p',out?.title||'A conversa continua conforme as próximas respostas.'));
-  if(out?.detail)result.append(h('p',out.detail,'journey-result'));if(out?.child||out?.suggest){const next=out.child||out.suggest;result.append(h('p',(out.child?'Possível encaminhamento':'Próximo trabalho sugerido')+' · '+journeyLabel(next.kind,next.path)));btn(result,'Explorar este encaminhamento',()=>{kind=next.kind;g.kind=kind;pref().path=next.path;render();save()})}
-  if(out?.child)addBranchPreview(result,run,out,answers);
-  if(plan.derived.length)result.append(h('p','Possíveis registros em Tarefas · '+plan.derived.map(x=>x.reason).join(', ')));
-  body.append(result);
-  const agent=flowAgent(kind,path,opts.mode);
-  if(agent){const a=h('a','Conferir a instrução de '+agent);a.href=journeySource+agent+'/SKILL.md';a.target='_blank';a.rel='noopener noreferrer';body.append(a)}
-  if(apply)btn(body,'Escolher este fluxo',()=>{panel.open=false;g.open=false;apply(kind,{path,...opts})},'rr-back guide-use');
- }
- render();panel.addEventListener('refresh-guide',render);return {select(k,v={}){if(scope&&scope!=='extra'&&k!==scope)return;kind=k;g.kind=k;Object.assign(pref(),v);render()}};
-}
-
-const guideCases={
- reviewer:[['cross','Revisão cruzada disponível no nível Detalhado',{crossReview:true}]],
- greenfield:[['resumeNew','Criação interrompida depois da ideação',{newCheckpoint:{index:1,brief:'Aplicativo de anotações'}}]],
- 'docs/standard':[['checkpoint','Documentação pausada depois do inventário',{docResume:{scout:true,modules:['Aplicativo'],agents:[]},modules:['Aplicativo','Integrações'],delivered:'',gapPolicy:'file',depth:'Completo',layout:'Por módulo',installation:true}],['reported','Reversa registra uma pendência durante a documentação',{delivered:'',reportedItems:[{id:'save-finding',type:'task',step:'reversa-reviewer',name:'Investigar perda de alteração ao reabrir',detail:'Pendência explícita na saída de exemplo do Revisor.',flow:{kind:'bug',path:'standard'},priority:'P2'}]}],['migration','Migração em andamento',{migrationPending:{index:1},delivered:''}],['override','Configurações de organização em conflito',{layout:'',layoutOverride:true,delivered:''}],['gaps','Há uma regra a esclarecer',{delivered:'',gaps:['Quem pode editar um registro encerrado?']}]],
- 'bug/standard':[['risk','Relato de risco elevado',{triage:{highRisk:true}}],['debate','Hipóteses concorrentes',{triage:{highRisk:true,debate:true}}],['no-repro','Defeito ainda não reproduzido',{triage:{unreproduced:true}}],['released','A resolução exige publicação',{closure:'Pacote publicado',deliveryEvidence:false}]],
- 'feature/standard':[['queue','Fila anterior ainda aberta',{forwardQueue:{names:['Exportar dados','Busca do app'],index:0,target:'tasks',checks:false,onFail:'skip'}}],['blocked','Edição do projeto bloqueada',{editAllowed:false}]],
- quick:[['larger','A avaliação indica escopo maior',{scopeExceeded:true}],['grew','O escopo aumenta na implementação',{scopeGrew:true}]],
- amend:[['outside','O ajuste exige uma função nova',{outsideDelivery:true}]],sync:[['partial','Entrega com ações abertas',{openActions:true}]],
- resume:[['orphan','A pasta da função pausada desapareceu',{features:[{id:1,name:'Atual',stage:'planned'},{id:2,name:'Função pausada',stage:'plan',paused:true,missing:true}]}]],
- idea:[['ongoing','Brainstorm iniciado anteriormente',{brainstorm:{subject:'Organizar as anotações',index:2}}]],
- inspect:[['no-findings','A investigação não confirma defeitos',{findings:[]}],['priority','Há dois achados com prioridade',{findings:[{name:'Envio repetido grava duas vezes',priority:'P1',evidence:'O exemplo mostra duas gravações.'},{name:'Filtro perde a seleção ao voltar',priority:'P3',evidence:'A seleção é perdida ao retornar à tela.'}]}]],
- 'debugger-debate':[['external','Participante externo disponível',{externalSeats:['Participante do exemplo']}],['quorum','Participante não respondeu',{noQuorum:true}],['judge','Avaliação do juiz indisponível',{judgeFailed:true}]],
- 'debugger-graph':[['invalid','Há registros inconsistentes',{invalidBugs:['O registro citado não contém um identificador válido.']}]],
- improve:[['none','A análise não encontrou melhorias comprovadas',{opportunities:[]}]],
- migration:[['resume','Migração pausada para aprovação',{migrationPending:{index:2,approval:true},migrationBrief:{objetivo:'Migrar a aplicação'}}]],
- rebuild:[['restore','Plano anterior e uma lacuna obrigatória',{reconstruction:{source:'original',tasks:[{name:'Aplicativo',done:false,gaps:['Que regra deve valer quando faltar a data?']}]}}]],
- 'pricing-advisor':[['repeat','Modelos de venda já definidos',{track:'both'}]],'pricing-profile':[['first','Perfil ainda não definido',{profile:false}]],
- 'pricing-research':[['saved','Busca indisponível e pesquisa anterior salva',{searchAvailable:false,researchSaved:'Referência já registrada no exemplo'}]],
- 'pricing-size':[['recalculate','Dimensionamento anterior disponível',{sizes:{1:true}}]],'pricing-estimate':[['repeat','Orçamento anterior disponível',{estimates:{1:true}}]],
- 'pricing-product':[['store','Aplicativo vendido em loja e por licença',{advisor:{selected:['store','license']},track:'product',profile:true}]],
- 'arquitetura-3d':[['view','Vista já indicada no pedido',{visualData:'Camadas e dependências',visualType:'Camadas do sistema'}]],
- 'highcharts-visualizer':[['type','Gráfico já indicado no pedido',{visualData:'Totais por mês',visualType:'Linha'}]],
- 'especialista-d3':[['tree','Dados organizados em hierarquia',{visualData:'Árvore de dependências'}]]
+const flowGuideText={
+ 'new/greenfield':['Quando você tem uma ideia e ainda não tem código.','Descreva para quem é o app e o que ele precisa fazer. Revise a proposta antes de construir.','Planejamento e especificações para começar o projeto.'],
+ 'docs/standard':['Quando você quer entender um projeto que já tem código.','Escolha a profundidade, revise o plano e acompanhe o mapeamento. Dúvidas ficam registradas conforme o modo de perguntas do projeto.','Documentação de arquitetura, regras e componentes na aba Documentação.'],
+ 'docs/reviewer':['Quando já existe documentação e você quer saber se ela ainda confere com o código.','Abra a revisão e confira as contradições e lacunas. A revisão cruzada, quando disponível, pede autorização.','Relatório de confiança e especificações revisadas.'],
+ 'docs/site':['Quando quer ler ou compartilhar a documentação em formato de site.','Prepare a documentação primeiro e confira as páginas que serão geradas.','Site navegável da documentação. Gerar o site não o coloca no ar.'],
+ 'docs/n8n':['Quando precisa entender uma automação existente.','Importe o arquivo exportado da automação e informe o que deve ser documentado.','Mapa das etapas, decisões e lacunas da automação.'],
+ 'bug/standard':['Quando sabe o que está dando errado e consegue mostrar um exemplo.','Diga o resultado obtido, o esperado e como repetir. Confira a causa, a proposta de correção e os testes.','Registro do defeito e evidência dos testes antes e depois da correção.'],
+ 'bug/inspect':['Quando uma área falha, mas você ainda não sabe apontar o defeito.','Indique a área e descreva os sintomas. Você decide quais achados viram registros de defeito.','Lista de achados confirmados, com evidência e prioridade.'],
+ 'feature/standard':['Quando vai acrescentar uma função e quer passar pelos requisitos, plano e implementação.','Descreva a função e dê um exemplo de como testar. Escolha se quer só planejar, concluir o código ou atualizar também a documentação.','Requisitos e tarefas; código testado e documentação conforme o caminho escolhido.'],
+ 'feature/quick':['Quando a alteração é pequena e tem um teste claro.','Diga o que muda. O Reversa verifica se cabe no caminho curto; se o escopo crescer, indica o ciclo completo.','Uma mudança pontual e verificada, ou um encaminhamento para o ciclo completo.'],
+ 'feature/amend':['Quando quer ajustar uma função que já foi entregue.','Identifique a função e o comportamento que precisa mudar. Confira se é um ajuste ou uma função nova.','Alteração ligada à entrega original e teste da regra ajustada.'],
+ 'brainstorm/idea':['Quando ainda está decidindo o que vale construir.','Descreva a ideia e os limites. Compare as alternativas e escolha um primeiro passo.','Uma decisão registrada, sem escrever código nem abrir deploy.'],
+ 'optimize/improve':['Quando uma parte do app funciona, mas está lenta ou difícil de manter.','Indique a área e o que quer melhorar. Compare as evidências antes de escolher uma ação.','Sugestões priorizadas e, se você aprovar uma mudança, comparação do antes com o depois.'],
+ 'optimize/interface':['Quando telas, caminhos ou componentes precisam de revisão.','Indique as telas e quem usa, com capturas ou exemplos. Confira a proposta antes de mudar a interface.','Diagnóstico de uso e proposta de redesenho.'],
+ 'migrate/migration':['Quando quer trocar a tecnologia ou arquitetura sem perder o que o projeto faz.','Informe origem, destino e o que deve ser preservado. Revise estratégia, dependências e etapas.','Plano de migração com pontos de conferência; não publica automaticamente.'],
+ 'migrate/rebuild':['Quando quer reconstruir o projeto usando as especificações como referência.','Escolha os documentos de origem e o que deve ser reconstruído. Resolva as lacunas que impedem a execução.','Plano e tarefas de reconstrução, com registro do que já foi conferido.'],
+ 'custom/request':['Quando o pedido não encaixa nos fluxos prontos.','Escreva com suas palavras o resultado que quer. “Me ajude a responder” é opcional; enviar é uma ação separada.','O pedido segue para o Reversa; acompanhe o trabalho e o resultado em Tarefas.'],
+ 'deploy/prepare':['Quando o projeto ainda não tem uma receita de atualização.','Em Preparar deploy, escolha Preparar do zero. Cadastre o destino em Ambiente e produção e confira o teste e o método de atualização.','Receita local pronta para registrar no Git. Preparar não envia nada nem instala o executor.'],
+ 'deploy/review':['Quando já existe uma receita ou mudou uma dependência, o destino ou a forma de publicar.','Em Preparar deploy, escolha Revisar deploy. Confira o destino, a receita, os testes e o que precisa mudar. A consulta ao servidor é opcional.','Diagnóstico da configuração, sem publicar. Revisar envio só transfere a revisão por SSH; Atualizar servidor também ativa e verifica a versão, se o destino estiver preparado.'],
+ 'deploy/local':['Quando a produção vai rodar no próprio computador, separada do ambiente de desenvolvimento.','Informe na pergunta do app qual túnel quer usar. As sugestões só aparecem se você clicar em “Me ajude a responder”.','Produção local preparada. Acesso pela internet requer uma integração compatível e permissão separada; não é aberto automaticamente.']
 };
-function routeCases(kind,path){return guideCases[kind+'/'+path]||guideCases[path]||[]}
-function previewFacts(p,kind,path,scenario){
- const option=routeCases(kind,path).find(x=>x[0]===scenario);return option?Object.assign(guideFacts(p,'mapped'),structuredClone(option[2])):guideFacts(p,scenario);
+function flowGuideGroups(scope,family){
+ const groups=[];
+ for(const kind of flowOrder){
+  if(kind==='custom'&&!scope)groups.push(['Preparar deploy','deploy',[['prepare','Preparar do zero'],['review','Revisar deploy'],['local','Deploy local']]]);
+  if(scope&&kind!==scope)continue;
+  if(kind==='extra'){
+   for(const [label,entries] of family?[family]:catalogFamilies)groups.push([label,'extra',entries]);
+  }else groups.push([flowNames[kind],kind,flowOptions(kind)]);
+ }
+ return groups;
 }
-function addBranchPreview(parent,run,out,answers){
- if(!out.child)return;
- const d=out.child,first=journeyForecast(run,answers),child={kind:d.kind,path:d.path,mode:d.opts?.mode||'guided',opts:{subject:d.reason,...d.opts},facts:first.f,responses:[],policy:run.policy};
- const projection=journeyForecast(child),box=h('details',undefined,'trace-child');box.append(h('summary','Exemplo de percurso vinculado · '+journeyLabel(d.kind,d.path)));const list=h('ol');for(const {e} of projection.steps)list.append(h('li',e.title));box.append(list);
- if(projection.out)box.append(h('p',projection.out.title));
- if(out.retry){const after={...run,facts:projection.f,responses:[]},follow=journeyForecast(after);
-  if(follow.steps[0])box.append(h('p','Se o trabalho de origem for retomado · '+journeyLabel(run.kind,run.path)+' · '+follow.steps[0].e.title));else if(follow.out)box.append(h('p',follow.out.title))}
- parent.append(box);
+function journeyGuide(parent,initial,scope=null,fixedFamily=null){
+ const g=scope==='new'?(s.creationGuide??={}):(active().guideView??={});
+ const panel=h('details',undefined,'route-guide'),body=h('div',undefined,'route-guide-inner flow-read');
+ panel.open=!!g.open;
+ const summary=h('summary','Como funcionam os fluxos');
+ panel.append(summary,body);parent.append(panel);
+ summary.onclick=event=>{event.preventDefault();panel.open=!panel.open;g.open=panel.open};
+ body.append(h('p','Consulte quando usar cada fluxo, como ele funciona e o que entrega. Ler o guia não inicia nenhum trabalho.','rr-minor'));
+ const cards=new Map();
+ for(const [label,kind,options] of flowGuideGroups(scope,fixedFamily)){
+  const section=h('section',undefined,'flow-read-group'),heading=h('h3',label),grid=h('div',undefined,'flow-read-grid');
+  section.append(heading,grid);body.append(section);
+  for(const [id,name,prompt,result] of options){
+   const key=kind+'/'+id,route=specialistRoutes[id];
+   const item=h('article',undefined,'flow-read-card');item.dataset.guideFlow=key;cards.set(key,item);
+   if(name!==label)item.append(h('h4',name));
+   if(flowGuideText[key]){
+    const [when,how,expect]=flowGuideText[key];line('Quando usar',when);line('Como funciona',how);line('Resultado',expect);
+   }else{
+    line('O que faz',route?.about);
+    line('O que informar',prompt||route?.prompt);
+    line('Resultado',result||route?.result);
+   }
+   grid.append(item);
+   function line(title,value){if(!value)return;const p=h('p');p.append(h('strong',title+': '),String(value));item.append(p)}
+  }
+ }
+ function select(k,choice={}){
+  const path=choice.path||workPaths[k]?.[0]?.[0];
+  for(const [key,card] of cards)card.removeAttribute('data-current');
+  (cards.get(k+'/'+path)||cards.get(flowCategory(k,path)+'/'+path)||cards.get('extra/'+path))?.setAttribute('data-current','true');
+ }
+ if(scope)select(initial);
+ return {select};
 }
 
 function workBusy(p){return window.reversaWork.busyProject(p)}
@@ -6093,7 +6185,7 @@ function restore(snapshot){
  if(!x||!Array.isArray(x.accounts))return;
  if(x.v===3){
   if(s.revision&&x.revision<=s.revision)return;
-  if(!x.projects?.[x.id]?.engine)return;
+  if(!x.projects?.[x.id]?.engine&&!(desktop&&x.id===null&&x.projects&&!isProjectPage(x.page)))return;
   s=structuredClone(x);
  }else if((x.v===1||x.v===2)&&!s.revision){
   const next=defaults();
@@ -6145,11 +6237,11 @@ function restore(snapshot){
    p.engine.history=[];
   }
  }
- loadScan();draw();scheduleEngines();
+ if(!startingDesktop){loadScan();draw();scheduleEngines()}
 }
 try{const local=JSON.parse(localStorage.getItem('rs-workspace:'+location.pathname));if(local)restore({privateContent:local})}catch{}
 restore(window.openai?.widgetState);
-if(!discoveredFolders.length){loadScan();draw()}
+function openInitialRoute(){
 try{
  const hash=location.hash.slice(1),entry=Object.keys(projectEntryLinks).find(page=>projectEntryLinks[page]===hash);
  if(entry)show(entry);
@@ -6161,13 +6253,19 @@ try{
   }
  }
 }catch{}
+}
+if(!desktop){if(!discoveredFolders.length){loadScan();draw()}openInitialRoute()}
 window.addEventListener('openai:set_globals',e=>restore(e.detail?.globals?.widgetState));
 if(desktop){
  root.addEventListener('click',event=>{
   const anchor=event.target.closest('a[href^="https://"]');
   if(anchor){event.preventDefault();void desktop['open-source'](anchor.href).catch(error=>note('Abrir referência',error.message))}
  });
- void bootDesktop().catch(error=>note('Não foi possível carregar os projetos',error.message));
+ root.inert=true;
+ void bootDesktop().then(firstUse=>{
+  root.inert=false;
+  if(firstUse)window.dispatchEvent(new Event('rs-first-use'));
+ }).catch(error=>{root.inert=false;note('Não foi possível carregar os projetos',error.message)});
 }
 
 })();

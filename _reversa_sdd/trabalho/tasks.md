@@ -21,3 +21,8 @@
 - 🟢 Critério de pronto · Dado um estado com as cinco fases concluídas, quando pending está vazio, então documentComplete retorna verdadeiro.
 
 [Cenários completos](requirements.md)
+
+## Cenários adicionais da 0.1.40 · propostos
+
+- [ ] 🟢 R19 · Com perfil vazio e com perfil existente, distinguir abertura automática e manual. Verificar Voltar, Esc, Pular, movimento reduzido, conclusão final e preservação do rascunho sem IPC do tutorial.
+- [ ] 🟢 R20 · Expandir e redesenhar. Conferir que a leitura mantém a aba e não abre tarefa, site ou modal. Selecionar pelo menu real.

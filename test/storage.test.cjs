@@ -117,3 +117,31 @@ test('a decisão explícita só encaminha o conjunto escolhido ao adaptador simu
   assert.deepEqual(calls,[path.join(root,old)]);
   assert.deepEqual((await fs.readdir(root)).sort(),[old,latest]);
 });
+
+test('inventario separa copias de compilacao antigas sem tocar em projetos ou backups',async t=>{
+  const {buildInventory}=require('../desktop/storage.cjs');
+  const root=await fs.mkdtemp(path.join(require('node:os').tmpdir(),'rs-build-inventory-'));
+  t.after(()=>fs.rm(root,{recursive:true,force:true}));
+  async function fixture(lab,version,{paired=true,checksum=true,hardlink=false}={}) {
+    const folder=path.join(root,lab,'pacote-'+String(version).padStart(3,'0'));
+    const resources=path.join(folder,'win-unpacked','resources');
+    await fs.mkdir(resources,{recursive:true});
+    await fs.writeFile(path.join(folder,'win-unpacked','ReversaShip.exe'),'abc');
+    await fs.writeFile(path.join(resources,'app.asar'),'12345');
+    if (paired) await fs.writeFile(path.join(folder,'ReversaShip Setup 0.1.'+version+'.exe'),'installed');
+    if (checksum) await fs.writeFile(path.join(folder,'setup.sha256'),'checksum-lab');
+    if (hardlink) await fs.link(path.join(resources,'app.asar'),path.join(resources,'alias'));
+    return folder;
+  }
+  const recognized=await fixture('tour-sobreposto-038',38);
+  await fixture('tour-sobreposto-038',39,{hardlink:true});
+  await fixture('tour-sobreposto-038',40,{paired:false});
+  await fixture('tour-sobreposto-038',37,{checksum:false});
+  await fixture('tour-sobreposto-038',41);
+  await fixture('tour-sobreposto-038',42);
+  await fixture('meus-projetos',36);
+  await fixture('ReversaShip-Backups',36);
+  assert.deepEqual(await buildInventory(root,'0.1.41'),[{name:'ReversaShip 0.1.38',version:'0.1.38',bytes:8}]);
+  assert.deepEqual(await buildInventory(root,'0.1.38'),[]);
+  assert.equal(await fs.readFile(path.join(recognized,'win-unpacked','ReversaShip.exe'),'utf8'),'abc');
+});

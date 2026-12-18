@@ -1,6 +1,6 @@
-# Perguntas para validação · ReversaShip 0.1.36
+# Perguntas para validação · ReversaShip 0.1.40
 
-As duas dúvidas podem ser respondidas sem dados de conta, caminhos ou informações de ambientes reais.
+Q01 permanece aberta por orientação do responsável. UNC e unidades mapeadas seguem sem homologação. A validação da letra após resolução está no código (app/workspace.js:2193 e desktop/projects.cjs:15–21). Q02 registra a resposta histórica da 0.1.36. Não informe dados de conta ou caminhos reais.
 
 ## Q01 · Pastas de rede no Windows
 

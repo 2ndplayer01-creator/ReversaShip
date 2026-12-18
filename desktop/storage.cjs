@@ -154,4 +154,53 @@ async function recycle(root,name,blocked,confirm,trash) {
   return true;
 }
 
-module.exports={busy,startupCache,inventory,recycle};
+// Inventory only: this path never feeds the backup review or trash action.
+async function buildInventory(root,installed) {
+  const parse=value=>/^([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})$/.exec(value)?.slice(1).map(Number);
+  const current=parse(installed);
+  if (!current) return [];
+  const ageOf=version=>version[0]*1000000+version[1]*1000+version[2];
+  async function names(folder) {
+    if (!(await inspect(folder)).isDirectory()) return [];
+    const found=[];
+    for await (const entry of await fs.opendir(folder)) {
+      found.push(entry.name);
+      if (found.length>=80) break;
+    }
+    return found;
+  }
+  const items=[];
+  let checked=0;
+  try {
+    const labs=await names(root);
+    for (const lab of labs.filter(name=>/^tour-sobreposto-\d{3}$/.test(name)).slice(0,8)) {
+      const base=path.join(root,lab);
+      const packages=await names(base).catch(()=>[]);
+      for (const pack of packages.filter(name=>/^pacote-\d{3}$/.test(name))) {
+        if (++checked>12) return items;
+        const folder=path.join(base,pack);
+        try {
+          const rows=await names(folder);
+          const installer=rows.find(name=>/^ReversaShip Setup \d{1,3}\.\d{1,3}\.\d{1,3}\.exe$/.test(name));
+          if (!installer || !rows.includes('setup.sha256') || !rows.includes('win-unpacked')) continue;
+          const version=installer.slice('ReversaShip Setup '.length,-4);
+          const number=parse(version);
+          if (!number || number[2]!==Number(pack.slice(7)) || ageOf(number)>=ageOf(current)) continue;
+          const setup=await inspect(path.join(folder,installer));
+          const checksum=await inspect(path.join(folder,'setup.sha256'));
+          const unpacked=path.join(folder,'win-unpacked');
+          const binary=await inspect(path.join(unpacked,'ReversaShip.exe'));
+          const resources=await inspect(path.join(unpacked,'resources'));
+          const stat=await inspect(unpacked);
+          if (!setup.isFile() || !setup.size || !checksum.isFile() || !checksum.size || checksum.size>4096 ||
+              !binary.isFile() || !binary.size || !resources.isDirectory() || !stat.isDirectory()) continue;
+          const bytes=await measure(unpacked,stat,{remaining:12000});
+          items.push({name:'ReversaShip '+version,version,bytes});
+        } catch { /* Unrecognized or unreadable build artifacts stay out of the inventory. */ }
+      }
+    }
+  } catch { /* This optional local catalog does not affect backups. */ }
+  return items;
+}
+
+module.exports={busy,startupCache,inventory,recycle,buildInventory};

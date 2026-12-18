@@ -10,7 +10,7 @@
 
 ## Fluxos e alternativas
 
-🟢 A navegação em app/workspace.js:1878 associa Trabalho a Projeto e Sessão, Tarefas ao registro, Documentação também a Site e Casa de máquinas a Modelos. A troca de projeto conserva Tarefas ou Modelos, volta de Site para Documentação e nos demais casos aponta para Projeto. Trabalho volta à sessão se houver etapa ativa.
+🟢 A navegação em app/workspace.js:1880–1887 associa Trabalho a Projeto e Sessão, Tarefas ao registro, Documentação também a Site e Casa de máquinas a Modelos. A troca de projeto conserva Tarefas ou Modelos, volta de Site para Documentação e nos demais casos aponta para Projeto. Trabalho volta à sessão se houver etapa ativa.
 
 🟢 flowAgent e entryForSession distinguem pedido livre de skill. Em criação automática, reversa-new recebe expresso. Documentação e ciclo completo de função escolhem as variantes autônomas. Migração e site automáticos recebem --auto. Um bug com ID pode seguir para reversa-debugger-fix. A preferência por dúvidas em arquivo preserva decisões bloqueantes.
 
@@ -25,3 +25,9 @@
 - 🟢 Preferências · questionMode aceita chat ou file. Sem preferência atual a UI tenta herdar respostas compatíveis e recorre a chat. mode auto seleciona o percurso autônomo onde disponível.
 
 [Fluxograma](../flowcharts/trabalho.md) · [Contratos](contracts.md)
+
+## Revisão 0.1.40
+
+🟢 R19 · O filme local (app/tour-film.js:1–3) usa a representação adaptada da calculadora. app/tour.js:9–58,139–162 isola a cena, torna a interface subjacente inerte e restaura o foco ao sair. A seta ou o alvo avança. Esc interrompe a animação e fecha. Ajuda permite rever. A entrega fica no capítulo final (test/tutorial.test.cjs:62–83).
+
+🟢 R20 · O guia é um painel de leitura na aba. guideView.open guarda a expansão no redesenho. A marca de seleção acompanha os controles externos. Preparar deploy abre um diálogo próprio no desktop (app/workspace.js:1935–1944,6123–6153).

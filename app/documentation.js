@@ -144,5 +144,139 @@ window.reversaDocuments=(()=>{
     frame.src='rs-diagram://local/diagram.html';
     article.append(frame);
   }
-  return Object.freeze({options,diagrams,resolveLink,locate});
+  // Use the reader's Markdown parser and resolver. Only existing file keys are
+  // eligible for navigation. The index cannot request a file or open a URL.
+  function references(markdown,folder,text,source){
+    const refs=[];
+    if(!markdown)return refs;
+    let heading=null;
+    const tokens=markdown.parse(text,{});
+    for(const [i,token] of tokens.entries()){
+      if(token.type!=='inline')continue;
+      if(tokens[i-1]?.type==='heading_open'){
+        heading={line:token.map?.[0]+1,label:token.content};
+      }
+      for(const child of token.children||[]){
+        if(child.type!=='link_open')continue;
+        try{
+          const {file}=resolveLink(child.attrGet('href'),source,folder);
+          if(file)refs.push({...heading,file});
+        }catch{/* An invalid link stays in the original reader. */}
+      }
+    }
+    return refs;
+  }
+  function action(parent,label,run,cls='sdd-link'){
+    const button=element('button',label);
+    button.type='button';button.className=cls;button.onclick=run;
+    parent.append(button);return button;
+  }
+  function group(parent,tag,cls,label){
+    const node=element(tag);
+    node.className=cls;if(label)node.setAttribute('aria-label',label);
+    parent.append(node);return node;
+  }
+  function fileTree(parent,sources,open){
+    const tree=group(parent,'details','sdd-tree');
+    tree.append(element('summary','Todos os arquivos'));
+    const dirs=new Map([['',tree]]);
+    for(const [file,name] of sources){
+      const parts=name.split('/'),leaf=parts.pop();
+      let parent=tree,path='';
+      for(const part of parts){
+        path+=part+'/';
+        if(!dirs.has(path)){
+          const node=group(parent,'details','');
+          node.append(element('summary',part));
+          dirs.set(path,node);
+        }
+        parent=dirs.get(path);
+      }
+      action(parent,leaf,()=>open({file}));
+    }
+  }
+
+  const queries=new WeakMap();
+  function navigation(parent,project,meta,markdown,open,visual){
+    const docs=project.docs;
+    const map=window.reversaSdd.build(docs,meta,(body,source)=>references(markdown,project.path,body,source));
+    const section=Object.hasOwn(docs,project.docSection)?project.docSection:null;
+    const nav=group(parent,'section','sdd-nav','Navegação da documentação');
+    const row=group(nav,'div','sdd-meta');
+    const level=element('span','Nível · ');
+    level.append(element('strong',map.level));row.append(level);
+    const evidence=group(row,'details','sdd-evidence');
+    evidence.append(element('summary',map.coverage));
+    if(map.partial){evidence.classList.add('is-partial');evidence.open=true}
+    for(const line of map.evidence)evidence.append(element('p',line));
+    if(meta.folder)evidence.append(element('p','Pasta de origem · '+meta.folder));
+    else if(!map.evidence.length)evidence.append(element('p','Ainda não há arquivos Markdown para consultar.'));
+    if(visual)action(row,'Abrir versão visual',visual,'rr-back');
+    if(!map.sources.size)return null;
+
+    function jump(entry){
+      if(nav.isConnected&&Object.hasOwn(docs,entry.file))open(entry);
+    }
+    function links(parent,entries){
+      for(const entry of entries){
+        const b=action(parent,entry.label,()=>jump(entry));
+        const area=parent.closest('.sdd-area,.sdd-options nav')?.getAttribute('aria-label');
+        if(area)b.setAttribute('aria-label',entry.label+' · '+area);
+        if(entry.file===section)b.setAttribute('aria-current','page');
+      }
+    }
+    if(section){
+      const bar=group(nav,'div','sdd-options');
+      action(bar,'Voltar ao mapa',()=>open(null),'rr-back');
+      const area=map.areas.find(x=>x.items.some(i=>i.file===section));
+      if(area){
+        const other=group(bar,'nav','sdd-links',area.name);
+        links(other,area.items);links(other,area.related);
+      }
+      return section;
+    }
+
+    const tools=group(nav,'div','sdd-tools');
+    const input=element('input');input.type='search';input.placeholder='Buscar na documentação';input.maxLength=180;
+    input.setAttribute('aria-label',input.placeholder);
+    tools.append(input);fileTree(tools,map.sources,jump);
+    const results=group(nav,'div','sdd-results');
+    const list=group(nav,'div','sdd-map');
+    if(map.overview.length)links(group(list,'nav','sdd-links','Visão geral do projeto'),map.overview);
+    if(map.areas.length){
+      list.append(element('h3','Áreas e fluxos'));
+      for(const area of map.areas){
+        const line=group(list,'section','sdd-area',area.name);
+        const name=group(line,'div','sdd-name');
+        name.append(element('strong',area.name));
+        if(area.absent.length)name.append(element('small','Indisponível · '+area.absent.join(', ')));
+        const parts=group(line,'div','sdd-links');
+        links(parts,area.items);
+        if(area.related.length)links(group(parts,'div','sdd-related'),area.related);
+      }
+    }
+    const loose=!map.areas.length&&!map.overview.some(x=>/\/(readme|index|prd)\.md$/i.test('/'+x.file));
+    function filter(){
+      const query=input.value.trim();
+      results.replaceChildren();list.hidden=!!query;
+      if(loose)for(const el of parent.querySelectorAll(':scope > .rs-document,:scope > .document-location,:scope > .rr-label'))el.hidden=!!query;
+      if(!query)return;
+      const hits=window.reversaSdd.search(docs,query);
+      const status=element('p',hits.length?hits.length===1?'1 documento encontrado':hits.length+' documentos encontrados':'Nenhum resultado. Tente outra palavra.');
+      status.setAttribute('role','status');results.append(status);
+      for(const entry of hits){
+        const b=action(results,entry.label||map.sources.get(entry.file),()=>jump(entry));
+        b.append(element('small',map.sources.get(entry.file)+' · linha '+entry.line));
+      }
+    }
+    let timer;
+    input.oninput=()=>{
+      queries.set(project,input.value);
+      clearTimeout(timer);timer=setTimeout(()=>{if(nav.isConnected)filter()},120);
+    };
+    input.value=queries.get(project)||'';
+    if(input.value)queueMicrotask(()=>{if(nav.isConnected)filter()});
+    return loose?map.sources.keys().next().value:null;
+  }
+  return Object.freeze({options,diagrams,resolveLink,locate,navigation});
 })();

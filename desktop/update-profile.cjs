@@ -6,6 +6,7 @@ const { available, execute } = require('./process.cjs');
 const { sshOptions, remoteSpec, confirmRemote } = require('./projects.cjs');
 const { git, cleanRevision, productionUrl } = require('./delivery.cjs');
 
+const executor = require('./project-executor.cjs');
 const file = '.reversaship/delivery.json';
 const name = /^[a-z][a-z0-9-]{0,47}$/;
 const stages = ['test','preflight','backup','restore','stage','activate','verify','rollback','verifyRollback'];
@@ -22,7 +23,7 @@ function parseRecipe(body) {
   if (doc.version !== 1 || typeof doc.project !== 'string' || !name.test(doc.project) ||
       !object(doc.environments) || !Object.keys(doc.environments).length) throw Error('Informe versão 1, projeto e ambientes na receita.');
   return Object.entries(doc.environments).map(([environment, profile])=>{
-    fields(profile, ['host','folder','port','adapter','steps','automatic','release','privateRehearsal']);
+    fields(profile, ['host','folder','port','adapter','steps','automatic','release','privateRehearsal','executorSha256']);
     const target = remoteSpec(profile.host, profile.folder, profile.port);
     if (!name.test(environment) || /[\x00-\x1f\x7f]/.test(target.folder) || target.folder.split('/').some(s=>s==='..'||s==='.')) {
       throw Error('Confira o identificador do ambiente e o caminho canônico.');
@@ -37,7 +38,8 @@ function parseRecipe(body) {
     if (scripted ? typeof adapter !== 'string' || !name.test(adapter) : adapter !== undefined) {
       throw Error('Use um identificador de adaptador versionado somente para etapas de receita.');
     }
-    const { automatic, release } = profile;
+    const { automatic, release, executorSha256 } = profile;
+    if (executorSha256!==undefined && (!automatic || !executor.valid(executorSha256))) throw Error(executor.message);
     if (automatic !== undefined && (automatic !== true || !['compose','node'].includes(steps.test) ||
         Object.entries(steps).some(([key,value])=>key!=='test' && value!=='recipe'))) {
       throw Error('Para atualizar automaticamente, configure testes locais e todas as etapas do adaptador.');
@@ -52,7 +54,7 @@ function parseRecipe(body) {
     if (profile.privateRehearsal!==undefined && (profile.privateRehearsal!==true || !automatic || !release)) {
       throw Error('O envio privado exige um ensaio automático com commit e árvore definidos.');
     }
-    return { project:doc.project, environment, target, adapter, methods, ...(automatic && {automatic,release}),
+    return { project:doc.project, environment, target, adapter, methods, ...(executorSha256 && {executorSha256}), ...(automatic && {automatic,release}),
       ...(profile.privateRehearsal && {privateRehearsal:true}) };
   });
 }
@@ -119,11 +121,12 @@ async function endpoint(remote) {
 
 // The remote side is provisioned independently. Only a constant command reaches
 // the remote shell. The selected adapter receives one bounded JSON request on stdin.
-async function adapterCall(remote, request) {
+async function adapterCall(remote, request, pin) {
+  const command=pin===undefined?'reversaship-ops v1':executor.command(remote.folder,pin);
   const binary = await available('ssh');
   const host = remote.host.replace(/\[([a-f\d:]+)\]$/i,'$1');
   return new Promise((resolve,reject)=>{
-    const child = execFile(binary,[...sshOptions(remote),'-T',host,'reversaship-ops v1'],{
+    const child = execFile(binary,[...sshOptions(remote),'-T',host,command],{
       timeout:request.action==='run'?900000:20000,windowsHide:true,maxBuffer:16384
     },(error,stdout)=>{
       if (!error) {
@@ -140,7 +143,12 @@ async function call(ops, project, plan, action, step, completed) {
   const request = { version:1, project:plan.project, environment:plan.environment, adapter:plan.adapter,
     folder:plan.target.folder, commit:plan.commit, plan:plan.id, action, step,
     operation:digest([plan.id,step]), evidence:Object.fromEntries(Object.entries(completed).map(([k,v])=>[k,v.proof])) };
-  const result = await ops.adapterCall(project.production,request);
+  if (plan.executorSha256!==undefined) {
+    const server=await ops.endpoint(project.production);
+    if (plan.target.folder!==project.production.folder || productionUrl(plan.target)!==productionUrl(project.production) ||
+        project.executorApproval!==executor.binding(project,plan,server)) throw Error(executor.message);
+  }
+  const result = await ops.adapterCall(project.production,request,plan.executorSha256);
   if (!object(result) || !['version','project','environment','adapter','folder','commit','plan','operation','action','step']
     .every(k=>request[k]===result[k])) throw Error('A resposta do adaptador não corresponde a este pedido.');
   if (action === 'probe') {
@@ -160,6 +168,8 @@ async function call(ops, project, plan, action, step, completed) {
       } else if (result.privateRelease!=null) throw Error('O destino é exclusivo para ensaio privado.');
       return {mode:result.mode,full,restoreProof:result.restoreProof};
     }
+  } else if (plan.automatic && action==='status' && result.state==='not-started' && result.unchanged===true) {
+    return {notStarted:true};
   } else if (plan.automatic && result.state==='blocked' && result.unchanged===true && action!=='status') {
     throw Object.assign(Error('O servidor bloqueou a operação antes da troca.'),{unchanged:true});
   } else if (result.state!=='done' || typeof result.proof!=='string' || !/^[a-f0-9]{64}$/.test(result.proof)) {

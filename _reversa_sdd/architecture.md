@@ -1,5 +1,7 @@
 # Arquitetura do ReversaShip 0.1.36
 
+> Atualização 0.1.40: o tutorial usa cenas isoladas sem chamadas de negócio ou rede. A versão também inclui preparo de deploy, execução sob receita e produção estática local. Ver [adendo](adendo-0.1.40.md).
+
 🟢 CONFIRMADO por package.json, desktop/main.cjs e desktop/preload.cjs. O Electron separa a janela com sandbox e isolamento de contexto do processo com acesso ao sistema. A janela não recebe Node diretamente. O preload expõe reversaDesktop com chamadas assíncronas e assinatura de eventos. O processo principal valida remetente e frame. A resposta é value ou error. Os eventos retornam pelo canal reversaship:event.
 
 [Contexto](c4-context.md) · [Contêineres](c4-containers.md) · [Componentes](c4-components.md) · [Modelo lógico](erd-complete.md) · [Impacto](traceability/spec-impact-matrix.md)

@@ -32,7 +32,7 @@ window.reversaUpdates = function ({dlg,approval,controls,result,desktop,key,h,bt
         if(plan.automatic)details.append(h('summary','Conferir versão e comprovantes'));
         details.append(h('small',plan.destination),h('small','Commit · '+plan.commit));
         if (option.executor) details.append(h('small','Registro do executor · '+option.executor));
-        if (plan.adapter) details.append(h('small','Adaptador no servidor · '+plan.adapter+' · reversaship-ops v1'));
+        if (plan.adapter) details.append(h('small','Adaptador no servidor · '+plan.adapter+(plan.executorSha256?' · Executor da pasta v1 · '+plan.executorSha256:' · reversaship-ops v1')));
         if (plan.methods.test==='node') details.append(h('small','Teste local · node --test .reversaship/test.cjs'));
         if (plan.methods.test==='compose') {
           details.append(h('small','Docker Compose local · .reversaship/compose.yaml · run --build --rm testes'));
@@ -99,7 +99,7 @@ window.reversaUpdates = function ({dlg,approval,controls,result,desktop,key,h,bt
               receipt='Ambiente local aberto.';
             } else {
               const result=await desktop['update-step']({key,id:plan.id,ticket:data.ticket,step,confirmed:true,...manual});
-              receipt = result?.cancelled ? 'Troca cancelada. Nada enviado.' : result?.registered ? 'Executor atualizado. Continue a verificação com o novo pacote. A versão em uso foi preservada.' : plan.automatic ? (result?.returned && step==='apply'?'O serviço falhou na verificação. A versão anterior voltou e foi conferida.':'') :
+              receipt = result?.notStarted ? 'O servidor confirmou que a etapa não iniciou. Confira e confirme novamente se quiser executá-la.' : result?.cancelled ? 'Troca cancelada. Nada enviado.' : result?.registered ? 'Executor atualizado. Continue a verificação com o novo pacote. A versão em uso foi preservada.' : plan.automatic ? (result?.returned && step==='apply'?'O serviço falhou na verificação. A versão anterior voltou e foi conferida.':'') :
                 step==='approve'?'Plano aprovado. Cada operação aguarda sua escolha.':
                 step==='stage'?'Revisão registrada no servidor. A ativação aguarda confirmação.':
                   'Etapa confirmada · '+labels[step==='status'?pending:step]+'.';

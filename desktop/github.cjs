@@ -2,6 +2,8 @@ const { randomUUID } = require('node:crypto');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { available, execute, spawnTracked } = require('./process.cjs');
+const { recordedDelivery } = require('./delivery-receipt.cjs');
+const { assertPublishTree } = require('./git-hygiene.cjs');
 const { FirstPublication } = require('./github-first.cjs');
 
 function parseRemote(text) {
@@ -40,7 +42,7 @@ class GitHub {
   async git(project, args) {
     if (!project.folder) throw Error('Vincule a pasta do projeto neste computador.');
     const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_/i.test(key)));
-    return execute(await available('git'), args, { cwd: project.folder, env, windowsHide: true, timeout: 10000 });
+    return execute(await available('git'), args, { cwd: project.folder, env, windowsHide: true, timeout: 10000, maxBuffer: args[0] === 'ls-tree' ? 24 * 1024 * 1024 : 1024 * 1024 });
   }
 
   env(account) {
@@ -158,7 +160,9 @@ class GitHub {
       try {
         await this.verifyLogin(account);
         const repo = await this.api(account, '/repos/' + target.owner + '/' + target.repository);
-        return { ...account, push: repo.permissions?.push === true };
+        const verifiedName = repo.full_name?.toLowerCase() === (target.owner + '/' + target.repository).toLowerCase();
+        const repositoryVisibility = verifiedName && typeof repo.private === 'boolean' ? (repo.private ? 'private' : 'public') : null;
+        return { ...account, push: repo.permissions?.push === true, repositoryVisibility };
       } catch (error) { return { ...account, push: false, reason: error.message }; }
     }));
     const suggested = project.github ? accounts.find(a => a.id === project.github && a.push)?.id || null : pickAccount(accounts, target);
@@ -174,13 +178,18 @@ class GitHub {
 
   async select(project, id) {
     if (id && !this.accounts().some(account => account.id === id)) throw Error('Escolha uma conta GitHub vinculada.');
-    if (project.github !== id) {
-      this.first.forget(project);
-      delete project.githubDestination;
-    }
-    project.github = id || null;
-    project.githubAsked = true;
-    await this.store.save();
+    let changed=false;
+    await this.store.save(data => {
+      const current=data.projects[project.key];
+      if (id && !data.accounts[id]) throw Error('Escolha uma conta GitHub vinculada.');
+      if (current.github !== id) {
+        changed=true;
+        delete current.githubDestination;
+      }
+      current.github=id || null;
+      current.githubAsked=true;
+    });
+    if (changed) this.first.forget(project);
   }
 
   async repositoryIdentity(project) {
@@ -204,10 +213,11 @@ class GitHub {
     if (expected?.account !== account.id || expected.url !== target.url || expected.branch !== branch || expected.commit !== commit) {
       throw Error('A conta, o repositório, a branch ou o commit mudou desde a solicitação. Confira e confirme o envio novamente.');
     }
-    return this.transport(project, account, target, { branch, commit });
+    return this.transport(project, account, target, { branch, commit }, true);
   }
 
-  async transport(project, account, target, revision) {
+  async transport(project, account, target, revision, record=false) {
+    if (revision) await assertPublishTree(args => this.git(project,args), revision.commit);
     const [resolved, pushRules] = await Promise.all([
       this.git(project, ['ls-remote', '--get-url', target.url]),
       this.git(project, ['config', '--null', '--get-regexp', '^url\\..*\\.pushinsteadof$']).catch(error => {
@@ -225,17 +235,26 @@ class GitHub {
     const options = ['-c', 'credential.helper=', '-c', 'credential.helper=' + helper, '-c', 'http.followRedirects=false',
       '-c', 'http.extraHeader=', '-c', 'credential.interactive=false'];
     const ref = revision && 'refs/heads/' + revision.branch;
-    const args = revision ? ['push', '--no-follow-tags', '--recurse-submodules=no',
+    const run=async (readback=false)=>{
+    const args = readback ? ['ls-remote','--refs',target.url,ref] : revision ? ['push', '--no-follow-tags', '--recurse-submodules=no',
       ...(revision.first ? ['--force-with-lease=' + ref + ':'] : []), target.url, revision.commit + ':' + ref]
       : ['ls-remote', target.url];
-    try {
-      const { stdout } = await execute(await available('git'), [...options, ...args], {
+      const { stdout } = await execute(gitBinary, [...options, ...args], {
         cwd: project.folder, env: { ...this.env(account), GH_PROMPT_DISABLED: '1', GIT_TERMINAL_PROMPT: '0',
-          GIT_NO_REPLACE_OBJECTS: '1' }, windowsHide: true, timeout: revision ? 120000 : 20000
+          GIT_NO_REPLACE_OBJECTS: '1' }, windowsHide: true, timeout: revision && !readback ? 120000 : 20000
       });
       if (!revision) return { empty: !stdout.trim() };
+      if (readback && stdout.trim() !== revision.commit + '\t' + ref) return null;
       return { account: account.login, branch: revision.branch, commit: revision.commit, output: target.url + ' · ' + ref + ' · ' + revision.commit };
-    } catch {
+    };
+    const gitBinary=await available('git');
+    if (record) {
+      return recordedDelivery({project,slot:'githubTransfer',
+        identity:{account:account.id,url:target.url,branch:revision.branch,commit:revision.commit},
+        save:()=>this.store.save(),send:()=>run(),readback:()=>run(true)});
+    }
+    try { return await run(); }
+    catch {
       throw Error(revision ? 'O Git não confirmou o envio. Verifique o destino antes de repetir.' :
         'Não foi possível conferir as branches e tags do destino com esta conta. O envio está bloqueado.');
     }

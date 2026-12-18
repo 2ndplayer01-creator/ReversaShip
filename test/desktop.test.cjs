@@ -46,6 +46,18 @@ async function windowFor(t, workspace, extra = [], template) {
     page.setDefaultTimeout(10000);
     page.on('pageerror', error => errors.push(error.message));
     await page.locator('[data-project-id]').filter({has:page.getByText(workspace,{exact:true})}).waitFor();
+    // Desktop scenarios begin after onboarding; the film has an independent replay suite.
+    // Wait for boot to finish: the workspace is inert during boot and during the film.
+    await page.waitForFunction(() => {
+      const workspace = document.querySelector('#rr-sessions');
+      return workspace && (!workspace.inert || document.querySelector('#rs-film'));
+    });
+    const tour = page.getByRole('dialog', { name: 'Tutorial do ReversaShip' });
+    if (await tour.isVisible()) {
+      await tour.getByRole('button', { name: 'Pular tutorial', exact: true }).click();
+      await tour.waitFor({ state: 'detached' });
+    }
+    await page.waitForFunction(() => document.querySelector('#rr-sessions')?.inert === false);
     const button = (name, within = page) => within.getByRole('button', { name, exact: typeof name === 'string' });
     const tab = name => button(name, page.locator('#rs-nav')).click();
     async function reopen(afterClose) {
@@ -1463,7 +1475,7 @@ test('janela Windows mantém as quatro abas sincronizadas e abre a tarefa corret
   await button('Aplicar na pasta do projeto').click();
   await page.getByText(/2 arquivo\(s\) existente\(s\) preservado\(s\)/).waitFor();
   const viewer=w.electron.waitForEvent('window');
-  await button('Abrir site de documentação').click();
+  await button('Abrir versão visual').click();
   const web=await viewer;
   await web.getByRole('heading',{name:'Documentação do AgendaTeste'}).waitFor();
   await web.close();
@@ -2589,4 +2601,36 @@ test('responde à documentação pela janela e o Reversa revisa na mesma sessão
   assert.deepEqual(progress[0].counts,{done:0,total:1});
   if(process.env.RS_PROGRESS_SCREENSHOTS)await fs.writeFile(path.join(process.env.RS_PROGRESS_SCREENSHOTS,'real.json'),JSON.stringify(progress));
   assert.deepEqual(w.errors,[]);
+});
+
+
+test('mapa da documentação usa o nível declarado, contextualiza a pergunta e permite consultar a árvore',async t=>{
+  const {page,folder,tab,button,errors}=await windowFor(t,'GuiaLocal');
+  const save=async(rel,body)=>{
+    const file=path.join(folder,rel);
+    await fs.mkdir(path.dirname(file),{recursive:true});
+    await fs.writeFile(file,body);
+  };
+  await save('.reversa/state.json',JSON.stringify({output_folder:'guias',doc_level:'detalhado',pending:['revisao']}));
+  await save('guias/projetos/requirements.md','# Pastas · Requisitos\n\nO caminho precisa estar em uma unidade local.');
+  await save('guias/projetos/tasks.md','# Verificação');
+  await save('guias/questions.md','# Perguntas\n\n## Pastas de rede\n\n[Projetos](projetos/requirements.md)');
+  await save('guias/README.md','# Guia');
+  await button('Abrir GuiaLocal').click();await tab('Documentação');
+  await page.getByText('Detalhada',{exact:true}).waitFor();
+  await page.getByText('Cobertura parcial',{exact:true}).waitFor();
+  await button('Pastas de rede · Pastas').click();
+  await page.locator('.rs-document h2.cited-block').filter({hasText:'Pastas de rede'}).waitFor();
+  await page.getByRole('link',{name:'Projetos',exact:true}).click();
+  await page.getByText('O caminho precisa estar em uma unidade local.',{exact:true}).waitFor();
+  await button('Voltar ao mapa').click();
+  await page.getByRole('searchbox',{name:'Buscar na documentação'}).fill('caminho');
+  await page.locator('.sdd-results button').click();
+  await page.locator('.rs-document .cited-block').waitFor();
+  await button('Voltar ao mapa').click();
+  await page.getByRole('searchbox',{name:'Buscar na documentação'}).fill('');
+  await page.locator('.sdd-tree > summary').click();
+  assert.equal(await page.locator('.sdd-tree button').count(),4);
+  assert.equal(await button('Abrir versão visual').count(),0);
+  assert.deepEqual(errors,[]);
 });

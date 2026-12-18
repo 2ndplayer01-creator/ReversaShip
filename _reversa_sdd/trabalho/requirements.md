@@ -26,3 +26,9 @@
 🟡 Must para R05, R06, R14 por controlarem o resultado principal do fluxo. Classificação técnica inferida.
 
 🟢 `app/workspace.js`, `desktop/sessions.cjs`, `desktop/interpreter/index.cjs`, `app/progress.js`, `desktop/session-recovery.cjs` · [Desenho](design.md) · [Verificação](tasks.md)
+
+## Revisão 0.1.40
+
+🟢 **R19** · Exibir o tutorial offline sobre a mesma janela no primeiro uso ou por Ajuda. Pular ou sair encerra sem concluir. Só avançar no último quadro mostra a conclusão. (app/tour.js:9–29,36–58,110–123,144–162 e app/workspace.js:6265–6267)
+
+🟢 **R20** · Em Trabalho, abrir “Como funcionam os fluxos” para leitura. Manter a expansão no redesenho e a seleção de fluxo fora do guia. (app/workspace.js:6123–6153)

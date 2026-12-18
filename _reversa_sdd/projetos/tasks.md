@@ -27,3 +27,7 @@
 - 🟢 Critério de pronto · Dado um perfil correspondente ocioso com cache válido positivo, quando o aplicativo abre, então clearCache é solicitado após nova conferência.
 
 [Cenários completos](requirements.md)
+
+## Cenários adicionais da 0.1.40 · propostos
+
+- [ ] 🟢 R18 · Simular base indisponível e cancelamento. A configuração deve ficar pendente. Reabrir com base salva deve preservá-la.

@@ -45,15 +45,20 @@ class Store {
     return this;
   }
 
-  save() {
-    const body = JSON.stringify(this.data);
+  // Link mutators are synchronous and side-effect-free outside the supplied state.
+  // Stage on a copy and expose the link only once disk has accepted it.
+  save(linkChange) {
     const write = async () => {
+      const snapshot = linkChange ? structuredClone(this.data) : this.data;
+      if (linkChange) linkChange(snapshot);
+      const body = JSON.stringify(snapshot);
       const temporary = path.join(this.folder, 'workspace-' + randomUUID() + '.tmp');
       try {
         await fs.writeFile(temporary, body, { flag: 'wx' });
         await replaceSnapshot(temporary, this.file);
+        if (linkChange) linkChange(this.data);
       } finally {
-        await fs.rm(temporary, { force: true });
+        await fs.rm(temporary, { force: true }).catch(() => {});
       }
     };
     this.writes = this.writes.catch(() => {}).then(write);

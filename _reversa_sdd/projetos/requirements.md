@@ -31,4 +31,8 @@
 
 🟢 `app/workspace.js`, `app/project-list.js`, `desktop/projects.cjs`, `desktop/storage.cjs`, `desktop/main.cjs`, `app/storage.js` · [Desenho](design.md) · [Verificação](tasks.md)
 
-🔴 LACUNA · [Q01 · Suporte a caminhos de rede](../questions.md)
+🔴 LACUNA · [Q01 · Pastas de rede](../questions.md) permanece aberta por orientação do responsável. O teste de letra após resolução em desktop/projects.cjs:15–21 não comprova suporte a UNC ou unidade mapeada. Ambos seguem sem homologação.
+
+## Revisão 0.1.40
+
+🟢 **R18** · Na primeira abertura, tentar usar ou criar a base padrão C:\Projetos, salvo configuração de outra base. Se falhar, oferecer escolha ou saída. Preservar a base já salva. (desktop/main.cjs:29–38,526–528 e desktop/project-base.cjs:5–46)

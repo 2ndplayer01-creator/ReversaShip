@@ -36,3 +36,17 @@
 🟢 CONFIRMADO pelo relato em [Q02](../questions.md). Em 17/12/2026, no Windows, o Codex consultou o catálogo de uma conta já conectada e permitiu iniciar Documentar o app, responder à entrevista e gerar os documentos desta cópia. O teste não incluiu um novo login.
 
 O responsável não encontrou homologação operacional para GitHub, Compose ou entrega real por SSH, nem atestado de homologação formal das integrações nos registros revisados. R10, R16 e R17 descrevem controles encontrados no código. A reconstrução limpa e os 40 testes aprovados em outra cópia, incluindo contratos simulados de atualização, são evidências externas relatadas e não certificam produção.
+
+## Revisão 0.1.40
+
+🟢 **R22** · Cancelar apenas a tentativa de login correspondente, aguardar a liberação e preservar autorização concluída durante o cancelamento. (app/workspace.js:2878, desktop/account-login.cjs:21–55,66–83)
+
+🟢 **R23** · Separar escolha de conta do primeiro envio GitHub. Sem origin, conferir proprietário, escrita, repositório privado vazio e Actions desativado. Criação, desativação e envio têm decisões próprias. (app/github.js:84–145 e desktop/github-first.cjs:75–87,102–156)
+
+🟢 **R24** · Validar identidade SSH e raiz Git remota antes de vincular o destino à cópia de trabalho local. (desktop/projects.cjs:42–98 e desktop/main.cjs:313–335)
+
+🟢 **R25** · Preparar do zero somente com destino e receita ausente. Criar a receita local, respeitar a política e exigir versionamento para revisão. (desktop/deploy.cjs:37–104 e test/deploy.test.cjs:37–71)
+
+🟢 **R26** · Revisar localmente a receita do commit e o destino. A consulta SSH é separada. Só a revisão da atualização fornece o ticket para uma etapa autorizada. (app/deploy.js:78–97, desktop/main.cjs:225–240 e desktop/updates.cjs:71–72,97–108)
+
+🟢 **R27** · Isolar produção local do desenvolvimento. Ativar saída estática revisada em loopback, com confirmação, retorno e desligamento. Sem conector verificado, manter o acesso privado. (desktop/local-production.cjs:67–76,112–153, desktop/local-web.cjs:8,83–116 e desktop/main.cjs:206–223)

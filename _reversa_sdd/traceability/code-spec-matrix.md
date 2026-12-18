@@ -1,6 +1,6 @@
 # Matriz código e especificação
 
-A extração original abrangeu 72 arquivos em app, desktop, scripts e test. O manifesto e o arquivo de resolução npm são transversais e constam no inventário. A marca verde identifica referência direta no conjunto documental ou teste associado. Amarelo indica vínculo estimado pela responsabilidade. Associação não mede cobertura de linhas. Os itens n/a incluem recursos, utilitários e suporte fora dos contratos desta versão.
+A tabela mantém os arquivos originais e indica as três reclassificações da revisão 0.1.40. A extração original abrangeu 72 arquivos em app, desktop, scripts e test. O manifesto e o arquivo de resolução npm são transversais e constam no inventário. A marca verde identifica referência direta no conjunto documental ou teste associado. Amarelo indica vínculo estimado pela responsabilidade. Associação não mede cobertura de linhas. Os itens n/a incluem recursos, utilitários e suporte fora dos contratos desta versão.
 
 | Fonte | Funcionalidade | Cobertura |
 |---|---|---|
@@ -10,7 +10,7 @@ A extração original abrangeu 72 arquivos em app, desktop, scripts e test. O ma
 | app/diagram.js | documentacao | 🟢 Referência direta |
 | app/documentation.js | documentacao | 🟢 Referência direta |
 | app/edit-policy.js | integracoes | 🟡 Associação funcional |
-| app/github.js | integracoes | 🟡 Associação funcional |
+| app/github.js | integracoes | 🟢 Referência direta · R23 (0.1.40) |
 | app/icon.ico | n/a | Fora do contrato funcional |
 | app/icon.png | n/a | Fora do contrato funcional |
 | app/index.html | trabalho | 🟡 Associação funcional |
@@ -23,7 +23,7 @@ A extração original abrangeu 72 arquivos em app, desktop, scripts e test. O ma
 | app/updates.js | integracoes | 🟡 Associação funcional |
 | app/work-manager.js | tarefas | 🟢 Referência direta |
 | app/workspace.js | projetos, tarefas, trabalho, documentacao | 🟢 Referência direta |
-| desktop/account-login.cjs | integracoes | 🟡 Associação funcional |
+| desktop/account-login.cjs | integracoes | 🟢 Referência direta · R22 (0.1.40) |
 | desktop/answer-help.cjs | trabalho | 🟡 Associação funcional |
 | desktop/assistant-models.cjs | trabalho | 🟡 Associação funcional |
 | desktop/codex-approvals.cjs | trabalho | 🟡 Associação funcional |
@@ -32,7 +32,7 @@ A extração original abrangeu 72 arquivos em app, desktop, scripts e test. O ma
 | desktop/delivery.cjs | integracoes | 🟢 Referência direta |
 | desktop/documentation-review.cjs | documentacao | 🟢 Referência direta |
 | desktop/edit-policy.cjs | integracoes | 🟢 Referência direta |
-| desktop/github-first.cjs | integracoes | 🟡 Associação funcional |
+| desktop/github-first.cjs | integracoes | 🟢 Referência direta · R23 (0.1.40) |
 | desktop/github.cjs | integracoes | 🟢 Referência direta |
 | desktop/main.cjs | projetos, integracoes | 🟢 Referência direta |
 | desktop/native-interactions.cjs | trabalho | 🟡 Associação funcional |
@@ -87,3 +87,32 @@ Os 19 arquivos abaixo completam o inventário de 91 arquivos. A associação por
 | Tarefas e retomada de sessões | `work-manager.test.cjs`, `session-recovery.test.cjs` |
 | Integrações e execução local | `account-login.test.cjs`, `executor.test.cjs`, `github-first.test.cjs`, `python-runtime.test.cjs` |
 | Contratos entre áreas e interface Windows | `contracts.test.cjs`, `desktop.test.cjs` |
+
+## Revisão 0.1.40
+
+As 91 entradas anteriores e estas 20 abrangem os 111 arquivos de app, desktop, scripts e test. Esta é uma associação documental. Licenças e estilos são recursos de apoio.
+
+| Arquivo adicional | Área e regra |
+|---|---|
+| desktop/project-base.cjs | projetos · R18 |
+| test/project-base.test.cjs | projetos · R18 |
+| app/tour.js | trabalho · R19–R20 |
+| app/tour-film.js | trabalho · R19–R20 |
+| app/tour.css | trabalho · R19–R20 |
+| app/tour-calculator-LICENSE.txt | trabalho · R19–R20 |
+| test/tutorial.test.cjs | trabalho · R19–R20 |
+| app/sdd-map.js | documentacao · R21 |
+| desktop/document-metadata.cjs | documentacao · R21 |
+| test/sdd-map.test.cjs | documentacao · R21 |
+| app/deploy.js | integracoes · R25–R26 |
+| desktop/deploy.cjs | integracoes · R25–R26 |
+| desktop/project-executor.cjs | integracoes · R25–R26 |
+| test/deploy.test.cjs | integracoes · R25–R26 |
+| app/local-production.js | integracoes · R27 |
+| desktop/local-production.cjs | integracoes · R27 |
+| desktop/local-access.cjs | integracoes · R27 |
+| desktop/local-web.cjs | integracoes · R27 |
+| desktop/static-site.cjs | integracoes · R27 |
+| test/local-production.test.cjs | integracoes · R27 |
+
+Para a 0.1.40, três associações antes estimadas passam a diretas. app/github.js:84–145 e desktop/github-first.cjs:44–87 sustentam R23. desktop/account-login.cjs:66–83 sustenta R22. app/workspace.js também integra o fluxo de contas e entrega (2873–2883,2943–2961,3006–3031). desktop/main.cjs:206–240 liga esses fluxos de entrega à ponte. A política R09 é de Integrações, com reflexo em Projetos (test/edit-policy.test.cjs).

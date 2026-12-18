@@ -1,9 +1,7 @@
-# Lacunas da versão 0.1.36
+# Lacunas · ReversaShip 0.1.40
 
-| Severidade | Área | Evidência e limite |
-|---|---|---|
-| Moderada | 🔴 Q01 · Projetos | A mensagem admite rede, mas a validação nativa exige unidade após resolução. Falta confirmar o escopo pretendido. |
+## 🔴 Q01 · Projetos R11 · Prioridade P1
 
-[Resposta pendente em Q01](questions.md) · [Confiança](confidence-report.md)
+O formulário menciona endereço de rede (app/workspace.js:2193). O desktop resolve o caminho e exige uma letra de unidade no Windows (desktop/projects.cjs:15–21). O responsável pediu manter [Q01](questions.md) aberta. UNC e unidades mapeadas não têm homologação registrada. Não prometer suporte a nenhum dos dois. Retomar quando houver definição de escopo e evidência específica para cada caso.
 
-Q02 foi incorporada aos [requisitos de integrações](integracoes/requirements.md). A informação recebida delimita a evidência disponível para esta versão.
+[Q02](questions.md) permanece respondida para a 0.1.36. Os limites dos ensaios da 0.1.40 estão no [relatório](confidence-report.md).

@@ -26,3 +26,7 @@
 - 🟢 Cópia · name textual, at em milissegundos e bytes numéricos ou nulos. complete indica pares presentes, standard restringe nomes, latest marca a completa mais recente e reviewable permite revisão. blocked vale para todos os projetos.
 
 [Fluxograma](../flowcharts/projetos.md) · [Contratos](contracts.md)
+
+## Revisão 0.1.40
+
+🟢 R18 · desktop/main.cjs:526–528 calcula firstUse antes de persistir a base. Uma base, visualização, conta, projeto ou sessão prévia impede o primeiro uso automático. desktop/project-base.cjs:26–46 reaproveita o cadastro e desfaz a alteração em memória se salvar falhar. A escolha alternativa também passa pela validação de pasta. Q01 continua aberta.

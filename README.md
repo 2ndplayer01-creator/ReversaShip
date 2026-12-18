@@ -1,31 +1,38 @@
-# ReversaShip 0.1.36
+# ReversaShip 0.1.41 para Windows
 
-Interface Windows para trabalhar com o [Reversa de Sandeco Macedo](https://github.com/sandeco/reversa). O motor é uma dependência separada. Veja os [créditos e as licenças declaradas](CREDITOS.md).
+Interface Windows para trabalhar com o [Reversa de Sandeco Macedo](https://github.com/sandeco/reversa). O Reversa é o motor separado que define os fluxos e os especialistas; o ReversaShip integra o motor, organiza os trabalhos e intermedeia as operações locais. Veja [créditos e licenças declaradas](CREDITOS.md).
 
-## Documentação da versão
+## Primeiros passos
 
-O [índice da documentação](_reversa_sdd/README.md) reúne as quatro abas, os fluxos, a arquitetura e as especificações. O Reversa gerou os 51 documentos no ReversaShip 0.1.36 em uma cópia limpa. O [relatório de confiança](_reversa_sdd/confidence-report.md) informa os limites da análise. A [pergunta sobre pastas de rede](_reversa_sdd/questions.md) continua aberta. No Windows, a pasta resolvida deve ter letra de unidade.
+- Use **Iniciar projeto** para abrir a pasta de um projeto existente ou começar um novo. **Contas conectadas** vincula a conta de IA; em **Casa de máquinas**, selecione o modelo do projeto.
+- O tutorial pode abrir no primeiro uso. Para rever, use **Ajuda → Tutorial**. Ele usa a calculadora de exemplo e dados fictícios na mesma janela, sem abrir conexões ou iniciar uma tarefa no seu projeto. Pode sair por **Pular tutorial** ou **Esc**.
+- Em **Trabalho → Como funcionam os fluxos**, consulte os percursos e o que esperar de cada um. Essa ajuda não executa os fluxos.
+- Acompanhe pedidos e resultados em **Tarefas** e leia os documentos na aba **Documentação**.
 
-Os documentos registram o momento da extração. A cópia de código contém o material de consulta. O estado de execução, as sessões, as contas e os comprovantes pertencem ao ambiente local e ficam fora do repositório. Uma cópia nova não herda automaticamente as tarefas e o estado de documentação do projeto original.
+## Testes, entrega e limites
 
-## Conferência do código-fonte
+- **Preparar deploy** cria a receita do projeto ou revisa uma já existente. Não instala executor, não abre túnel e não publica.
+- Em **Ambiente e produção**, **Revisar envio** transfere por SSH sem ativar. **Atualizar servidor** depende de receita e executor compatíveis e só conta como concluído quando o aplicativo verifica a versão ativa e o serviço.
+- **Deploy local** prepara a produção estática no próprio PC, separada do desenvolvimento. Esta versão não inclui conector de túnel público. A pergunta sobre o túnel não ativa o acesso; sugestões aparecem só em **Me ajude a responder**.
+- Na 0.1.40, foram verificados a atualização local no Windows, o tutorial offline em dois perfis isolados e o ciclo A → B → A por SSH numa pasta de teste da calculadora. A primeira instalação com GitHub/SSH reais num Windows limpo, a suíte Desktop inteira e o túnel público continuam sem homologação.
 
-O Reversa produziu a documentação antes da recuperação de 19 arquivos de testes. O Codex atualizou o roteiro e as notas de escopo. As respostas originais foram preservadas.
+O [adendo da 0.1.40](_reversa_sdd/adendo-0.1.40.md) detalha os passos, a verificação e os limites. O [índice do SDD](_reversa_sdd/README.md) conserva a extração histórica dos 51 documentos da 0.1.36, com o [relatório de confiança](_reversa_sdd/confidence-report.md) correspondente.
 
-### Como testar no Windows
+## Como testar no Windows
 
-A conferência usou Node.js 24.18.0 e npm 11.16.0. Em uma cópia limpa, rode `npm ci` para instalar as versões do lockfile. Execute `npm test` para a suíte sem janela. Reserve uma sessão de teste para `npm run test:desktop`, que abre janelas do Electron.
+Com Node.js e npm compatíveis com o lockfile, rode `npm ci`. Use `npm test` para Bronze + Prata; para incluir o aplicativo desktop, use `npm run test:todos` num Windows de laboratório. Veja o [guia Medallion](test/MEDALLION.md) para a cobertura, os limites e os modos opcionais. Não use seu perfil ou servidor de produção nos testes.
 
-### Rodada original
+O instalador desta entrega é NSIS para Windows x64 e não tem assinatura digital. Confira a procedência e o SHA-256 antes de executar; o build local não publica no GitHub.
 
-- **Automação** — 40 testes passaram na cópia com os três arquivos de teste de projetos, armazenamento e atualizações. A rodada usou contratos simulados de atualização.
-- **Pacote** — a reconstrução gerou o pacote Windows x64. O executável reconstruído abriu em perfil descartável. Os 7.453 arquivos da aplicação empacotada coincidiram com os instalados. A comparação se limitou ao conteúdo da aplicação.
-- **Conferência visual** — na instalação foram conferidos o seletor de projetos, o inventário de espaço e a apresentação de tarefas e etapas. Na documentação, foi conferido o índice. A renderização individual dos diagramas ficou pendente.
+Veja também as [notas da 0.1.41](_reversa_sdd/adendo-0.1.41.md).
+Perfis, contas, sessões, registros internos, credenciais, instaladores e receitas de clientes não pertencem ao repositório. Instalação local não equivale a publicar código, artefato ou projetos no GitHub.
 
-### Suíte ampliada
+## Rodada original
 
-Com os testes recuperados, **196 testes sem janela passaram**, sem falhas ou omissões. Essa suíte já inclui os casos da rodada de 40. Na suíte de janela, dois casos passaram em laboratório. Um verificou o guia durante o redesenho da tela e o outro conferiu a preservação de um rascunho ao arquivar. **A validação completa com janela permanece pendente.**
+Na 0.1.36, a rodada inicial teve 40 testes sem janela. Após recuperar arquivos de teste, a suíte passou a 196. Esses números pertencem àquele corte e não substituem as verificações da 0.1.41.
 
-A fonte exclui perfis, instaladores, credenciais e receitas de clientes. O empacotamento para Windows x64 exclui os perfis de ambiente de versões anteriores.
+### Espaço em disco e ponto de volta
 
-Os testes simulados de integração não comprovam uma entrega real. Os fluxos automáticos de atualização pressupõem um destino preparado com o executor compatível. A seleção de pacote assinado para substituir um executor existente é condicionada ao estado da atualização. A primeira instalação em um servidor vazio não faz parte dessa operação.
+O empacotamento com npm run dist exige 3,5 GB livres e usa uma pasta de preparo própria. Após conferir o instalador, ficam só o Setup, o SHA-256 e o blockmap quando gerado. Se falhar, recolhe os temporários desse build. Preparos interrompidos só são limpos quando têm a marca do empacotador, o processo não existe mais e passaram 24 horas. Saídas antigas sem marca ficam para revisão.
+
+Para atualizar o ReversaShip, mantenha um ponto de volta verificado. Preserve o instalador anterior e copie apenas o estado que a atualização pode alterar; um backup completo do perfil é necessário se houver mudança de formato ou risco real de perda. Não troque o ponto de volta até abrir a versão nova e conferir os dados. Perfis, fontes, anexos, bancos e backups dos projetos não são cache e não entram na limpeza automática.

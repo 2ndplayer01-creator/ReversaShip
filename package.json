@@ -1,15 +1,20 @@
 {
   "name": "reversaship",
-  "version": "0.1.36",
+  "version": "0.1.41",
   "description": "Interface Windows para trabalhar com o Reversa no PC e preparar entregas para produção",
   "productName": "ReversaShip",
   "private": true,
   "main": "desktop/main.cjs",
   "scripts": {
     "start": "electron .",
-    "test": "node --test \"test/!(desktop).test.cjs\"",
-    "dist": "powershell.exe -NoProfile -File scripts/prepare-github.ps1 && electron-builder --win nsis --x64",
-    "test:desktop": "node --test test/desktop.test.cjs"
+    "test": "node scripts/test-medallion.cjs rapido",
+    "dist": "node scripts/build-desktop.cjs",
+    "test:desktop": "node scripts/test-medallion.cjs ouro",
+    "test:bronze": "node scripts/test-medallion.cjs bronze",
+    "test:prata": "node scripts/test-medallion.cjs prata",
+    "test:ouro": "node scripts/test-medallion.cjs ouro",
+    "test:todos": "node scripts/test-medallion.cjs todos",
+    "release:privada": "node scripts/release-private.cjs"
   },
   "dependencies": {
     "@openai/codex": "0.177.4",
@@ -38,7 +43,8 @@
       "desktop/**/*",
       "!desktop/environments/**/*",
       "app/**/*",
-      "package.json"
+      "package.json",
+      "CREDITOS.md"
     ],
     "asar": false,
     "extraResources": [
@@ -62,6 +68,7 @@
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true
-    }
+    },
+    "npmRebuild": false
   }
 }

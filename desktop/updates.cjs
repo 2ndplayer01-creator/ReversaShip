@@ -124,8 +124,9 @@ class Updates {
       this.progress({kind:'update-progress',project:project.key,id:plan.id,step});
       const run=project.updateRuns?.[plan.id];
       try {
-        await this.single(project,review,{...option,next:nextStep(run?.completed||{},plan),
+        const receipt=await this.single(project,review,{...option,next:nextStep(run?.completed||{},plan),
           canRollback:canRollback || step==='rollback' && !!run?.completed.activate},{step});
+        if (receipt?.notStarted) return receipt;
       } catch (error) {
         if (error.canReturn && step==='verify' && input.step==='apply') {
           sequence.push('rollback','verifyRollback');
@@ -200,6 +201,17 @@ class Updates {
       catch { delete run.pending; throw Error('Não foi possível salvar o ponto de retomada. Nenhuma ação iniciada.'); }
     }
     const before = project.lastDelivery;
+    const beforeFault = run.fault;
+    const clearPending = async () => {
+      delete run.pending;
+      delete run.fault;
+      try { await this.store.save(); }
+      catch {
+        run.pending=action;
+        if (beforeFault) run.fault=beforeFault;
+        throw Error(unknown);
+      }
+    };
     let proof, details;
     try {
       if (manual) proof = manualProof;
@@ -220,12 +232,13 @@ class Updates {
         proof = digest([plan.id,action,ref]);
       } else if (method==='recipe') {
         const result = await profile.call(this.ops,project,plan,pending?'status':'run',action,run.completed);
+        if (result?.notStarted && pending && writing) return clearPending().then(()=>({notStarted:true}));
         if (plan.automatic) details=result;
         proof=details?.proof || result;
       } else throw Error();
     } catch (error) {
       if (plan.automatic && error.unchanged) {
-        delete run.pending;
+        await clearPending();
         throw Error('O servidor recusou a operação antes de alterar o serviço. Confira os dados e a versão ativa.');
       }
       if (error.canReturn) throw error;
@@ -244,6 +257,7 @@ class Updates {
     try { await this.store.save(); }
     catch {
       delete run.completed[action];
+      if (beforeFault) run.fault=beforeFault;
       if (writing) run.pending=action;
       if (action==='stage') project.lastDelivery=before;
       throw Error(writing ? unknown : 'Não foi possível guardar o comprovante desta etapa.');

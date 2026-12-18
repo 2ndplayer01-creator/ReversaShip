@@ -16,7 +16,8 @@ window.reversaGitHub = function ({ dlg, h, btn, info, project, key, desktop, lin
   const selected = () => info.accounts.find(item => item.id === account.value);
   const controls = h('div', undefined, 'cm-model-actions');
   const panel = h('section', undefined, 'gh-publication');
-  dlg.append(controls, panel);
+  const releases = h('section', undefined, 'gh-publication');
+  dlg.append(controls, panel, releases);
   btn(controls, 'Vincular conta GitHub', link);
   btn(controls, 'Salvar', () => run('Salvando conta…', async () => {
     await saveIdentity(account.value || null);
@@ -72,7 +73,7 @@ window.reversaGitHub = function ({ dlg, h, btn, info, project, key, desktop, lin
         await saveIdentity(entry.id);
         const sent = await desktop['github-push']({ key, account: entry.id, url: target.url, ...revision });
         actions.replaceChildren();
-        status.textContent = 'Envio concluído por ' + sent.account + ' na branch ' + sent.branch + '.';
+        status.textContent = 'Envio concluído por ' + sent.account + ' na branch ' + sent.branch + '.' + (sent.warning ? ' ' + sent.warning : '');
       }, () => actions.replaceChildren()), 'rr-primary');
     });
   }
@@ -167,7 +168,39 @@ window.reversaGitHub = function ({ dlg, h, btn, info, project, key, desktop, lin
     if (info.target) existing(selected());
     else first(selected());
   }
+
+  function releaseSection() {
+    releases.replaceChildren(h('h4', 'GitHub Releases'), h('p',
+      'Enviar alterações atualiza apenas a branch. Versões estáveis e instaladores ficam no GitHub Releases.'));
+    const target = info.target;
+    const visibility = info.accounts.find(account => account.repositoryVisibility === 'private' || account.repositoryVisibility === 'public')?.repositoryVisibility;
+    if (!target) {
+      releases.append(h('small', 'Sem destino GitHub vinculado. Conclua o primeiro envio privado para usar Releases neste projeto.'));
+      return;
+    }
+    if (target.host !== 'github.com' || !/^[A-Za-z0-9][A-Za-z0-9-]*$/.test(target.owner) ||
+        !/^[A-Za-z0-9_.-]+$/.test(target.repository) || /^\.{1,2}$/.test(target.repository) ||
+        target.url !== 'https://github.com/' + target.owner + '/' + target.repository + '.git') {
+      releases.append(h('small', 'Destino incompatível com a abertura de Releases por aqui.'));
+      return;
+    }
+    if (!visibility) {
+      releases.append(h('small', 'O destino está vinculado, mas o acesso ao repositório ainda não foi verificado com uma conta GitHub.'));
+      return;
+    }
+    if (visibility === 'private') releases.append(h('small', 'Repositório privado. As Releases só ficam disponíveis para quem tem acesso.'));
+    const controls = h('div', undefined, 'gh-actions');
+    const feedback = h('small', '', 'gh-status');
+    feedback.setAttribute('role', 'status');
+    releases.append(feedback, controls);
+    btn(controls, 'Abrir GitHub Releases', async () => {
+      feedback.textContent = '';
+      try { await desktop['open-source'](target.url.slice(0, -4) + '/releases'); }
+      catch (error) { feedback.textContent = error.message; }
+    });
+  }
   account.onchange = render;
   render();
+  releaseSection();
   return account;
 };

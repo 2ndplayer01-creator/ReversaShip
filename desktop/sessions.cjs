@@ -9,6 +9,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { driverFor, taskText, questionPolicy } = require('./providers.cjs');
 const { projectFile, readProject, readState, outputFolder, collectDocuments, installLocal, projectFilesNamed, projectFiles } = require('./projects.cjs');
+const { documentMetadata } = require('./document-metadata.cjs');
 const { nativeTasks, forwardProgress } = require('./native-tasks.cjs');
 const { attachOwners, bindings, validateStart } = require('./work-records.cjs');
 const { readDocumentationReview, fillDocumentationAnswers } = require('./documentation-review.cjs');
@@ -70,7 +71,9 @@ class Sessions {
     const owner = review && this.documentationOwner(project, state, review.publicData.questions);
     const pending = owner && lastDecision(owner);
     const reviewQuestion = owner && pending?.type === 'question' ? pending.id : null;
-    return { reviewTarget:reviewTarget(state,Object.keys(saved.documents).length), documented: await projectDocumented(project, state), documents: saved.documents, documentFolder: saved.destination,
+    return { reviewTarget:reviewTarget(state,Object.keys(saved.documents).length), documented: await projectDocumented(project, state),
+      documentInfo:await documentMetadata(project,state,saved,documentComplete(state)),
+      documents: saved.documents, documentFolder: saved.destination,
       siteAvailable: !!(await projectFile(project, '_reversa_docs/index.html')), tasks: attachOwners(await nativeTasks(project),
         Object.values(this.store.data.sessions).filter(job => job.project === project.key && !job.legacyRemote)),
       review: owner ? { ...review.publicData, session: owner.token, task: owner.task, sequence: owner.sequence,
@@ -554,18 +557,39 @@ class Sessions {
 
   async answerPush(project, job, value) {
     const intent = job.pendingPush;
+    const beforeInput = job.retryInput;
+    const approved = value?.decision === 'approve';
+    const refused = 'A pessoa recusou o envio ao GitHub. Preserve os commits locais.';
+    // After a crash, never relay the original approval to the agent as a new instruction.
+    job.retryInput = { text:approved
+      ? 'A solicitação de envio já foi tratada pelo app, mas o resultado ainda não está disponível nesta tarefa. Não publique nem repita; confira em GitHub do projeto.'
+      : refused };
     delete job.pendingPush;
     try { await this.store.save(); }
-    catch (error) { job.pendingPush = intent;throw error; }
-    if (value?.decision !== 'approve') return 'A pessoa recusou o envio ao GitHub. Preserve os commits locais.';
-    try {
-      const result = await this.github.push(project, intent);
-      const receipt = 'Envio aprovado e concluído pelo ReversaShip com a conta ' + result.account + ', na branch ' + result.branch + '.';
-      await this.publish(job, { type: 'message', text: receipt });
-      return receipt + '\n' + result.output;
-    } catch (error) {
-      return 'O envio aprovado não pôde ser concluído. Informe o resultado à pessoa e não tente publicar sozinho. ' + error.message;
+    catch (error) {
+      job.pendingPush = intent;
+      job.retryInput = beforeInput;
+      throw error;
     }
+    if (!approved) return refused;
+    let result;
+    try { result = await this.github.push(project, intent); }
+    catch (error) {
+      return 'O envio aprovado não pôde ser confirmado. Informe o resultado à pessoa e não tente publicar sozinho. ' + error.message;
+    }
+    const receipt = 'Envio aprovado e concluído pelo ReversaShip com a conta ' + result.account + ', na branch ' + result.branch + '.';
+    const confirmed = [receipt, result.warning].filter(Boolean).join(' ');
+    try { await this.publish(job, { type: 'message', text: confirmed }); }
+    catch {
+      const warning='O recibo da tarefa não foi salvo. O envio foi confirmado; não repita.';
+      const event=job.events?.at(-1);
+      if (event?.type==='message' && event.text===confirmed) {
+        event.text += ' ' + warning;
+        try { this.notify({kind:'session',project:job.project,session:job.token,event}); } catch {}
+      }
+      return confirmed + '\n' + result.output + '\n' + warning;
+    }
+    return confirmed + '\n' + result.output;
   }
 
   offerSuggestion(job, driver, id, input) {

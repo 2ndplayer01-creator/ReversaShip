@@ -1,9 +1,9 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
-const methods = ['boot', 'storage', 'storage-review', 'save-view', 'scan', 'pick-folder', 'pick-ssh-key', 'register', 'project', 'session', 'work-files', 'connect-account', 'account-state', 'catalog',
+const methods = ['boot', 'storage', 'storage-review', 'save-view', 'scan', 'resolve-folder', 'pick-folder', 'pick-ssh-key', 'register', 'project', 'session', 'work-files', 'connect-account', 'cancel-account-login', 'account-state', 'catalog',
   'edit-policy', 'save-edit-policy', 'answer-help', 'cancel-answer-help', 'assistant-model',
   'production-save', 'production-check', 'environment', 'environment-start', 'environment-test', 'production-review', 'production-send',
-  'update-review', 'update-step', 'ssh-remember',
+  'local-production', 'local-prepare', 'local-web', 'local-access', 'local-switch', 'deploy-inspect', 'deploy-prepare', 'deploy-probe', 'update-review', 'update-step', 'ssh-remember',
   'disconnect-account', 'github-link', 'github-code', 'github-info', 'github-select', 'github-first', 'github-push', 'site', 'docs-copy', 'docs-link', 'work-result', 'clipboard', 'open-source'];
 const api = Object.fromEntries(methods.map(method => [method, async (payload) => {
   const result = await ipcRenderer.invoke('reversaship:' + method, payload);

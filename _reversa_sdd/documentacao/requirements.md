@@ -26,3 +26,7 @@
 🟡 Must para R07, R08, R15 por controlarem o resultado principal do fluxo. Classificação técnica inferida.
 
 🟢 `app/documentation.js`, `desktop/documentation-review.cjs`, `desktop/projects.cjs`, `app/diagram.js`, `app/workspace.js` · [Desenho](design.md) · [Verificação](tasks.md)
+
+## Revisão 0.1.40
+
+🟢 **R21** · Separar nível declarado, cobertura e disponibilidade dos arquivos. Na busca, localizar o texto por arquivo e linha. (desktop/document-metadata.cjs:25–43 e app/sdd-map.js:65–101)

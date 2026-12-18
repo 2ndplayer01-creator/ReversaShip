@@ -53,3 +53,69 @@ test('uma segunda tentativa de login não compete pelo retorno do navegador',asy
   first.reject(Error('cancelado'));await assert.rejects(active,/cancelado/);
   assert.equal(await connect(3),3);
 });
+
+test('cancelar A aguarda a liberação do retorno, B funciona e eventos de A não afetam B',async()=>{
+  const a=endpoint(),b=endpoint(),openedA=Promise.withResolvers(),openedB=Promise.withResolvers();
+  const startedCancel=Promise.withResolvers(),released=Promise.withResolvers();
+  const acall=a.driver.rpc.call.bind(a.driver.rpc);
+  a.driver.rpc.call=async(method,params)=>{
+    if(method==='account/login/cancel'){startedCancel.resolve(params);await released.promise}
+    return acall(method,params);
+  };
+  const bcall=b.driver.rpc.call.bind(b.driver.rpc);
+  b.driver.rpc.call=async (method,params)=>{
+    const val=await bcall(method,params);
+    return method==='account/login/start'?{...val,loginId:'lab-b'}:val;
+  };
+  const connect=singleLogin(({attempt},signal)=>attempt==='A'?login(a.driver,async()=>openedA.resolve(),1000,signal):login(b.driver,async()=>openedB.resolve(),1000,signal));
+  const first=connect({attempt:'A'}), firstRejected=assert.rejects(first,/cancelado/);
+  await openedA.promise;
+  const cancel=connect.cancel('A');
+  const repeat=connect.cancel('A');
+  assert.deepEqual(await startedCancel.promise,{loginId:'lab'});
+  await assert.rejects(connect({attempt:'B'}),/em andamento/);
+  released.resolve();
+  assert.equal(await cancel,true);assert.equal(await repeat,true);await firstRejected;
+  const second=connect({attempt:'B'});await openedB.promise;
+  assert.equal(await connect.cancel('A'),false);
+  b.driver.rpc.onEvent('account/login/completed',{loginId:'lab',success:true});
+  b.driver.loggedIn=true;
+  b.driver.rpc.onEvent('account/login/completed',{loginId:'lab-b',success:true});
+  assert.equal(await second,b.current);
+  assert.equal(a.calls.filter(x=>x.method==='account/login/cancel').length,1);
+  assert.equal(b.calls.filter(x=>x.method==='account/login/cancel').length,0);
+});
+test('se a autorização terminou durante o cancelamento, preserva a conta confirmada',async()=>{
+  const {driver,current,calls}=endpoint(),opened=Promise.withResolvers();
+  const controller=new AbortController();
+  const finished=login(driver,async()=>opened.resolve(),1000,controller.signal);
+  await opened.promise;
+  driver.loggedIn=true;
+  controller.abort();
+  assert.equal(await finished,current);
+  assert.equal(calls.at(-1).method,'account/login/cancel');
+});
+
+test('reconexao mantem o vinculo e usa o perfil verificado para o proximo acesso',async t=>{
+  const fs=require('node:fs/promises');
+  const path=require('node:path');
+  const os=require('node:os');
+  const {profileEnvironment}=require('../desktop/codex-profile.cjs');
+  const {linkVerifiedProfile}=require('../desktop/account-link.cjs');
+  const folder=await fs.mkdtemp(path.join(os.tmpdir(),'rs-relink-'));
+  t.after(()=>fs.rm(folder,{recursive:true,force:true}));
+  const previous={id:'vinculo',profileId:'11111111-1111-1111-1111-111111111111',name:'Conta',
+    identity:'local@example.invalid',provider:'openai',type:'ai',disconnected:true};
+  const {driver}=endpoint();
+  driver.loggedIn=true;
+  const verified={...previous,id:'novo-id',profileId:'22222222-2222-2222-2222-222222222222',
+    identity:(await login(driver,()=>assert.fail())).email};
+  delete verified.disconnected;
+  const linked=linkVerifiedProfile(verified,previous);
+  const reopened=JSON.parse(JSON.stringify({[linked.id]:linked}));
+  assert.equal(reopened.vinculo.disconnected,undefined);
+  assert.equal(reopened['novo-id'],undefined);
+  assert.equal(path.basename((await profileEnvironment(folder,reopened.vinculo)).CODEX_HOME),verified.profileId);
+  assert.equal(previous.disconnected,true);
+  assert.throws(()=>linkVerifiedProfile(verified,{...previous,disconnected:false}),/vinculada/);
+});

@@ -1,4 +1,6 @@
-# ReversaShip 0.1.36 para Windows
+# Documentação do ReversaShip para Windows
+
+**Versão atual: 0.1.40.** Comece pelo [adendo de funcionamento e validação](adendo-0.1.40.md) e pelo [relatório da revisão](confidence-report-0.1.40.md). O texto abaixo descreve a extração original da **0.1.36**, preservada como referência histórica.
 
 O **ReversaShip** é a interface Windows que reúne projetos, conversas de trabalho, tarefas e documentos. O **Reversa**, criado por **Sandeco Macedo**, é o motor que define os fluxos, especialistas e arquivos de retomada. O manifesto desta cópia declara Reversa 1.3.7. A interface apresenta as escolhas, acompanha a execução e intermedeia operações locais e integrações.
 
@@ -53,3 +55,5 @@ O adaptador de execução encontrado é OpenAI via Codex. Google e OpenRouter ap
 - [Projetos](projetos/requirements.md) · [Tarefas](tarefas/requirements.md) · [Trabalho](trabalho/requirements.md) · [Documentação](documentacao/requirements.md) · [Integrações](integracoes/requirements.md)
 - [Histórias](user-stories/interface-windows.md), [matriz de código](traceability/code-spec-matrix.md) e [matriz de impacto](traceability/spec-impact-matrix.md)
 - [Dúvidas em aberto](questions.md) e [lacunas](gaps.md)
+
+- [Notas de revisão e mudanças da 0.1.41](adendo-0.1.41.md).

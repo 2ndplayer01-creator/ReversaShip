@@ -1,0 +1,40 @@
+{
+  "bronze": [
+    "bronze.test.cjs",
+    "gold.test.cjs",
+    "interpreter.test.cjs",
+    "medallion.test.cjs",
+    "project-list.test.cjs",
+    "requests.test.cjs",
+    "silver.test.cjs",
+    "tutorial.test.cjs"
+  ],
+  "prata": [
+    "account-login.test.cjs",
+    "answer-help.test.cjs",
+    "build-desktop.test.cjs",
+    "contracts.test.cjs",
+    "delivery-receipt.test.cjs",
+    "deploy.test.cjs",
+    "edit-policy.test.cjs",
+    "executor.test.cjs",
+    "git-hygiene.test.cjs",
+    "github-first.test.cjs",
+    "github-releases-ui.test.cjs",
+    "local-production.test.cjs",
+    "native-interactions.test.cjs",
+    "progress.test.cjs",
+    "project-base.test.cjs",
+    "python-runtime.test.cjs",
+    "release-private.test.cjs",
+    "resume.test.cjs",
+    "sdd-map.test.cjs",
+    "session-recovery.test.cjs",
+    "storage.test.cjs",
+    "updates.test.cjs",
+    "work-manager.test.cjs"
+  ],
+  "ouro": [
+    "desktop.test.cjs"
+  ]
+}

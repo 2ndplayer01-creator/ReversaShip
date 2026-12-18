@@ -1,0 +1,176 @@
+// An offline route in the main window. No bridge to the desktop or live workspace.
+(() => {
+ 'use strict';
+ const {groups,tape,parts,chunks,draft}=window.reversaFilm;
+ const launch=document.getElementById('rs-tutorial');
+ const app=document.getElementById('rr-sessions');
+ const chapterSizes=tape.reduce((sizes,{group})=>{sizes[group]=(sizes[group]||0)+1;return sizes},[]);
+ const chapterSeen=[];
+ const chapterPositions=tape.map(({group})=>{chapterSeen[group]=(chapterSeen[group]||0)+1;return chapterSeen[group]});
+ const clamp=(value,min,max)=>Math.max(min,Math.min(value,max));
+
+ function start(){
+  if(app.inert||document.getElementById('rs-film')||app.querySelector('dialog[open]'))return;
+  const priorFocus=app.contains(document.activeElement)?document.activeElement:null;
+  const host=document.createElement('section');
+  host.id='rs-film';
+  host.setAttribute('role','dialog');
+  host.setAttribute('aria-modal','true');
+  host.setAttribute('aria-label','Tutorial do ReversaShip');
+  const screen=host.attachShadow({mode:'open'});
+  // Inherit only the installed visual rules. Isolate all IDs, forms and icons.
+  const sheet=new CSSStyleSheet();
+  const css=[...document.styleSheets].filter(s=>/\/(styles|tour)\.css$/.test(s.href||''));
+  sheet.replaceSync(css.map(s=>[...s.cssRules].map(rule=>rule.cssText).join('\n')).join('\n'));
+  screen.adoptedStyleSheets=[sheet];
+  screen.innerHTML='<div class="film-scene" aria-hidden="true" inert></div>'+
+   '<button class="film-ring" type="button" tabindex="-1"></button>'+
+   '<section class="film-note"><header><div><strong></strong><small class="film-position"></small></div><button type="button" aria-label="Fechar tutorial" title="Fechar (Esc)">×</button></header>'+
+   '<div role="region" aria-label="Descrição do passo" aria-live="polite" aria-atomic="true"><h2></h2><p></p></div>'+
+   '<footer><button type="button">Pular tutorial</button><button type="button">Voltar</button><button type="button">Próximo</button></footer></section>'+
+   '<div class="film-cursor" aria-hidden="true"><span></span><svg viewBox="0 0 26 32"><path d="M2 2 23 16 14 18 19 28 14 30 9 20 3 26Z"/></svg></div>'+
+   '<section class="film-done" hidden><strong></strong><h2>Você completou o tutorial</h2><p></p><button type="button">Ir ao aplicativo</button></section>';
+  const get=s=>screen.querySelector(s);
+  const scene=get('.film-scene'),ring=get('.film-ring'),box=get('.film-note'),cursor=get('.film-cursor'),end=get('.film-done');
+  const [exit,skip,back,next]=box.querySelectorAll('button');
+  const description=box.querySelector(':scope > div');
+  const isScrollable=()=>description.scrollHeight>description.clientHeight;
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  let index=0,last='',target,oldPoint=null,stopped=false;
+  const stopMotion=()=>{for(const a of cursor.getAnimations({subtree:true}))a.cancel()};
+  function leave(){
+   if(stopped)return;
+   stopped=true;
+   stopMotion();
+   window.removeEventListener('resize',layout);
+   window.removeEventListener('keydown',keys,true);
+   reduced.removeEventListener('change',layout);
+   host.remove();
+   app.inert=false;
+   const returnTo=[priorFocus,launch.closest('details')?.querySelector('summary'),app.querySelector('#rs-mobile-nav')].find(el=>el?.isConnected&&el.getClientRects().length);
+   returnTo?.focus({preventScroll:true});
+  }
+  function keys(event){
+   if(stopped)return;
+   event.stopImmediatePropagation();
+   if(event.key==='Escape'){event.preventDefault();leave();return}
+   if(event.key==='Tab'){
+    event.preventDefault();
+    const stops=end.hidden?[exit,...(isScrollable()?[description]:[]),skip,back,next].filter(b=>!b.disabled):[end.querySelector('button')];
+    const i=stops.indexOf(screen.activeElement);
+    const destination=i<0?(event.shiftKey?stops.length-1:0):(i+(event.shiftKey?-1:1)+stops.length)%stops.length;
+    stops[destination].focus({preventScroll:true});
+   }else if(event.key==='ArrowRight'||event.key==='ArrowLeft'){
+    event.preventDefault();
+    if(!event.repeat)go(index+(event.key==='ArrowRight'?1:-1));
+   }
+  }
+  function point(x,y,play){
+   const final='translate3d('+x+'px,'+y+'px,0)';
+   const previous=oldPoint||'translate3d('+Math.floor(innerWidth*.45)+'px,'+Math.floor(innerHeight*.52)+'px,0)';
+   stopMotion();cursor.style.transform=final;
+   const duration=reduced.matches||!play?0:390;
+   if(duration)cursor.animate([{transform:previous},{transform:final}],{duration,easing:'cubic-bezier(.2,.8,.25,1)'});
+   if(play)cursor.lastElementChild.animate(reduced.matches?
+    [{opacity:1},{opacity:.55},{opacity:1}]:
+    [{scale:1},{scale:.76},{scale:1}],{duration:235,delay:duration});
+   if(play)cursor.firstElementChild.animate(reduced.matches?[{opacity:0},{opacity:1},{opacity:0}]:
+    [{opacity:0,transform:'scale(.3)'},{opacity:1,offset:.27},{opacity:0,transform:'scale(1)'}],
+    {duration:reduced.matches?260:410,delay:duration});
+   oldPoint=final;
+  }
+  function layout(event){
+   if(stopped||!target||!end.hidden)return;
+   const play=!event;
+   target.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
+   const r=target.getBoundingClientRect(),W=host.clientWidth,H=host.clientHeight;
+   const l=Math.max(5,r.left),t=Math.max(5,r.top),b=Math.min(H-5,r.bottom),right=Math.min(W-5,r.right);
+   if(l>=right||t>=b){fail();return}
+   Object.assign(ring.style,{left:(l-4)+'px',top:(t-4)+'px',width:(right-l+8)+'px',height:(b-t+8)+'px'});
+   box.style.removeProperty('--height');
+   const w=box.offsetWidth,h=box.offsetHeight,gap=20,pad=12,cx=(l+right)/2,cy=(t+b)/2;
+   let x=clamp(cx-w/2,pad,W-w-pad),y=clamp(cy-h/2,pad,H-h-pad),edge;
+   if(W-right>=gap+w+pad){x=right+gap;edge='left'}
+   else if(l>=gap+w+pad){x=l-gap-w;edge='right'}
+   else{
+    const down=H-b>=h+gap+pad||H-b>=t;
+    const available=(down?H-b:t)-gap-pad;
+    if(available<Math.min(h,140)){
+     // Keep controls reachable when a narrow viewport cannot fit the note beside the target.
+     // The cursor still points to the target; Next remains usable if the note covers the ring.
+     y=cy<H/2?H-h-pad:pad;edge='pinned';
+    }else{
+     if(available<h)box.style.setProperty('--height',available+'px');
+     y=down?b+gap:t-gap-box.offsetHeight;edge=down?'top':'bottom';
+    }
+   }
+   box.style.left=x+'px';box.style.top=y+'px';box.dataset.edge=edge;
+   description.tabIndex=isScrollable()?0:-1;
+   const side=edge==='left'||edge==='right';
+   box.style.setProperty('--tip',(side?clamp(cy-y,18,box.offsetHeight-18):clamp(cx-x,18,w-18))+'px');
+   const px=l+Math.min(right-l-6,Math.max(8,(right-l)*.82));
+   const py=b-Math.min(8,(b-t)/4);
+   point(Math.round(px)-2,Math.round(py)-2,play);
+  }
+  function fail(){
+   stopMotion();target=null;
+   ring.hidden=cursor.hidden=true;
+   box.style.cssText='top:50%;left:50%;transform:translate(-50%,-50%)';
+   box.querySelector('h2').textContent='Cena indisponível';
+   box.querySelector('p').textContent='Este passo não pôde ser exibido. Feche o tutorial e abra de novo em Ajuda.';
+   back.disabled=next.disabled=true;
+   skip.focus({preventScroll:true});
+  }
+  function go(to){
+   if(stopped||to<0||to>tape.length)return;
+   stopMotion();
+   const reverse=to<index;
+   index=to;
+   if(index===tape.length){
+    target=null;
+    ring.hidden=box.hidden=cursor.hidden=true;
+    scene.replaceChildren();last='';
+    end.hidden=false;
+    end.querySelector('strong').textContent=draft?'Prévia do tutorial':'ReversaShip';
+    end.querySelector('p').textContent=draft?'As gravações do Reversa ainda estão pendentes. Você pode rever esta prévia em Ajuda → Tutorial.':'Para rever, abra Ajuda → Tutorial.';
+    end.querySelector('button').focus({preventScroll:true});
+    return;
+   }
+   end.hidden=true;ring.hidden=box.hidden=cursor.hidden=false;
+   const item=tape[index];
+   if(last!==item.frame){
+    // Only pre-rendered, audited frames bundled with this release.
+    const template=document.createElement('template');
+    template.innerHTML=parts[item.frame].map(i=>chunks[i]).join('');
+    scene.replaceChildren(template.content);
+    window.lucide.createIcons({root:scene,attrs:{width:16,height:16,'stroke-width':1.65}});
+    last=item.frame;
+   }
+   target=scene.querySelector('[data-film="'+item.at+'"]');
+   if(!target)return fail();
+   const shell=scene.querySelector('#rr-sessions');
+   if(shell)shell.dataset.rail=target.closest('.shell-rail')?'open':'closed';
+   ring.setAttribute('aria-label',item.label+' · avançar no tutorial');
+   box.querySelector('strong').textContent='Tutorial · '+groups[item.group];
+   get('.film-position').textContent='Passo '+chapterPositions[index]+' de '+chapterSizes[item.group];
+   box.querySelector('h2').textContent=item.label;
+   box.querySelector('p').textContent=item.text;
+   description.scrollTop=0;
+   back.disabled=index===0;
+   next.textContent=index===tape.length-1?'Concluir':'Próximo';
+   layout();
+   (reverse&&!back.disabled?back:next).focus({preventScroll:true});
+  }
+  exit.onclick=skip.onclick=end.querySelector('button').onclick=leave;
+  next.onclick=ring.onclick=()=>go(index+1);
+  back.onclick=()=>go(index-1);
+  window.addEventListener('keydown',keys,true);
+  window.addEventListener('resize',layout);
+  reduced.addEventListener('change',layout);
+  document.body.append(host);
+  app.inert=true;
+  try{go(0)}catch(error){leave();throw error}
+ }
+ launch.addEventListener('click',start);
+ window.addEventListener('rs-first-use',start,{once:true});
+})();

@@ -22,3 +22,7 @@
 - 🟢 Revisão · file e revision identificam a versão do documento. questions contém id, title, context e status pending, saved ou applied. O ID combina hash de título e contexto com número da ocorrência.
 
 [Fluxograma](../flowcharts/documentacao.md) · [Contratos](contracts.md)
+
+## Revisão 0.1.40
+
+🟢 R21 · desktop/document-metadata.cjs:7–43 filtra o índice opcional pela raiz e registra áreas dos canônicos. app/sdd-map.js:65–101 distingue cobertura parcial, sem documentos, etapas concluídas e cobertura não confirmada. O nível declarado não comprova R14. A falta de um opcional, por si só, não reduz a cobertura (test/sdd-map.test.cjs:32–79).

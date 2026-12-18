@@ -21,3 +21,7 @@
 - 🟢 Critério de pronto · Dado um destino interno com linha, quando o link é resolvido, então arquivo e linha são retornados separadamente.
 
 [Cenários completos](requirements.md)
+
+## Cenários adicionais da 0.1.40 · propostos
+
+- [ ] 🟢 R21 · Simular nível completo sem comprovação das fases, remover um canônico da amostra e conferir cobertura parcial. Buscar texto e verificar arquivo e linha.

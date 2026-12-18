@@ -67,19 +67,29 @@ async function replay(r,summary) {
 async function main() {
   const [root,output]=process.argv.slice(2);
   const folder=path.join(root,'evidencias');
+  const catalog=read(path.join(root,'catalogo.json'));
+  const commandFor=(skill,args=[])=>{
+    assert(typeof skill==='string' && skill.trim() && Array.isArray(args) && args.every(arg=>typeof arg==='string'),'Entrada de catálogo inválida');
+    return [skill,...args].join(' ');
+  };
+  assert(Array.isArray(catalog) && catalog.length>0,'Catálogo sem comandos');
+  const expected=new Set(catalog.map(item=>commandFor(item.skill,item.args)));
+  assert.equal(expected.size,catalog.length,'Comandos duplicados no catálogo');
   const commands=new Set();
   const summary={turns:0,typed:0,comments:0,extraFinals:0};
   const receipts=[];
-  for(const file of fs.readdirSync(folder).filter(file=>file.endsWith('.json'))) {
+  for(const file of fs.readdirSync(folder).filter(file=>file.endsWith('.json')).sort()) {
     const r=read(path.join(folder,file));
-    const command=[r.flow,...r.args||[]].join(' ');
-    commands.add(command);
+    const command=commandFor(r.flow,r.args);
+    assert(expected.has(command),'Transcrição fora do catálogo: '+file);
+    assert(Array.isArray(r.results) && r.results.length>0,'Transcrição sem turnos: '+file);
     try {await replay(r,summary);} catch(e) {console.error(file);throw e;}
+    commands.add(command);
     receipts.push({file,command,turns:r.results.length});
   }
-  const catalog=read(path.join(root,'catalogo.json'));
-  assert(catalog.every(x=>commands.has([x.skill,...x.args].join(' '))));
-  Object.assign(summary,{commands:catalog.length,transcripts:receipts.length});
+  const missing=[...expected].filter(command=>!commands.has(command));
+  assert(missing.length===0,'Sem turnos verificados: '+missing.join(', '));
+  Object.assign(summary,{commands:commands.size,transcripts:receipts.length});
   fs.writeFileSync(output,JSON.stringify({summary,receipts},null,2));
   console.log(summary);
 }

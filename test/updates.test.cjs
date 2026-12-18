@@ -543,3 +543,44 @@ test('sessão do projeto recebe exclusivamente o turno atual e uma decisão real
   assert.match((await promise).contentItems[0].text,/aguarda autorização/);
   assert.deepEqual(l.logs,['run:preflight','run:backup','run:restore']);
 });
+
+test('status do adaptador distingue etapa nao iniciada e exige nova confirmacao',async()=>{
+  const l=automatic(), count=()=>l.logs.filter(x=>x==='run:backup').length;
+  l.lost='backup';
+  await assert.rejects(l.run('prepare'),/sem confirma/);
+  l.restart();
+  const call=l.service.ops.adapterCall;
+  for(const response of ['404','missing-proof','wrong-scope','not-started-unsure','proved']) {
+    l.service.ops.adapterCall=async(remote,request)=>{
+      if(request.action!=='status') return call(remote,request);
+      if(response==='404') throw Object.assign(Error('unavailable'),{code:404});
+      if(response==='missing-proof')return {...request,state:'missing'};
+      if(response==='wrong-scope')return {...request,operation:'other',state:'not-started',unchanged:true};
+      return {...request,state:'not-started',unchanged:response==='proved'};
+    };
+    if(response==='proved') assert.deepEqual(await l.run('status'),{notStarted:true});
+    else {await assert.rejects(l.run('status'),/sem confirma/);assert.equal(l.saved.updateRuns.one.pending,'backup');}
+    assert.equal(count(),1);
+  }
+  l.restart();
+  assert.equal(l.project.updateRuns.one.pending,undefined);
+  assert.equal(l.project.updateRuns.one.completed.backup,undefined);
+  l.service.ops.adapterCall=call;l.lost=null;
+  await l.run('prepare');
+  assert.equal(count(),2);
+});
+
+test('se nao salva a reconciliacao, a escrita fica pendente tambem em memoria',async()=>{
+  const l=automatic();
+  l.lost='backup';
+  await assert.rejects(l.run('prepare'),/sem confirma/);
+  const call=l.service.ops.adapterCall;
+  l.service.ops.adapterCall=async(remote,request)=>{
+    if(request.action==='status') {l.noSave=true;return {...request,state:'not-started',unchanged:true};}
+    return call(remote,request);
+  };
+  await assert.rejects(l.run('status'),/sem confirma/);
+  assert.equal(l.project.updateRuns.one.pending,'backup');
+  assert.equal(l.saved.updateRuns.one.pending,'backup');
+  assert.equal(l.logs.filter(x=>x==='run:backup').length,1);
+});

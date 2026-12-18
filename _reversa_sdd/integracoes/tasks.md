@@ -27,3 +27,12 @@
 - 🟢 Critério de pronto · Dado uma opção válida com autorização e vínculo atuais, quando a etapa é elegível, então o plano determina a sequência.
 
 [Cenários completos](requirements.md)
+
+## Cenários adicionais da 0.1.40 · propostos
+
+- [ ] 🟢 R22 · Simular A cancelada, B concluída, retorno tardio de A e autorização simultânea ao cancelamento. Preservar a conta confirmada.
+- [ ] 🟢 R23 · Simular 404 inconclusivo, repositório público e mudança após revisão. Impedir envio automático e exigir nova conferência quando o alvo mudar.
+- [ ] 🟢 R24 · Simular host desconhecido e subpasta remota. Recusar ambos. Com destino válido, verificar o vínculo sem iniciar entrega.
+- [ ] 🟢 R25 · Com adaptadores simulados, preservar receita parcial e recusar destino alterado. Com preparo válido, conferir ausência de execução do teste e de envio.
+- [ ] 🟢 R26 · Simular operação incerta e revisão divergente. Bloquear avanço. Conferir que a consulta de capacidades não gera ticket de atualização.
+- [ ] 🟢 R27 · Simular porta ocupada, hash alterado e sessão antiga. Recusar a troca. Verificar retorno e desligamento em dados sintéticos e estado indisponível sem conector.

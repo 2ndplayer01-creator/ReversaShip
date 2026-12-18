@@ -209,7 +209,7 @@ async function stagedRevision(project, commit) {
   return true;
 }
 
-async function deliverRevision(project, expected, test, plan) {
+async function deliverRevision(project, expected, test, plan, record) {
   const reviewed = await reviewDelivery(project, test, plan);
   if (expected.commit !== reviewed.commit || expected.destination !== reviewed.destination) {
     throw Error('A revisão ou o destino mudou. Confira o envio novamente.');
@@ -219,9 +219,16 @@ async function deliverRevision(project, expected, test, plan) {
   const env = await sshGitEnv(remote);
   const ref = 'refs/reversaship/releases/' + reviewed.commit;
   await verifyGitDestination(project, reviewed.destination, env);
-  await git(project, ['--no-replace-objects', 'push', '--no-follow-tags', '--recurse-submodules=no',
-    '--force-with-lease='+ref+':', reviewed.destination, reviewed.commit + ':' + ref], { env, timeout: 120000 });
-  return { ...reviewed, ref, at: Date.now() };
+  const send=async()=> {
+    await git(project, ['--no-replace-objects', 'push', '--no-follow-tags', '--recurse-submodules=no',
+      '--force-with-lease='+ref+':', reviewed.destination, reviewed.commit + ':' + ref], { env, timeout: 120000 });
+    return { ...reviewed, ref, at: Date.now() };
+  };
+  if (!record) return send();
+  return record(reviewed,send,async()=>{
+    if (productionUrl(project.production)!==reviewed.destination || !await stagedRevision(project,reviewed.commit)) return null;
+    return {...reviewed,ref,at:Date.now()};
+  });
 }
 
 module.exports = { cleanRevision, environmentSource, composeSettings, localAddress, startEnvironment, testEnvironment, workingCopyPath, bindWorkingCopy, reviewDelivery, deliverRevision, stagedRevision, productionUrl, git };

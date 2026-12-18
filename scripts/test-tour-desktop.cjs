@@ -1,0 +1,104 @@
+'use strict';
+// Run with Electron, not Node: electron scripts/test-tour-desktop.cjs
+const {app,BrowserWindow,session}=require('electron');
+const f=require('node:fs'),os=require('node:os'),p=require('node:path'),a=require('node:assert/strict');
+const appDir=process.env.REVERSASHIP_TOUR_APP_DIR||p.resolve(__dirname,'../app');
+const entry=[p.join(appDir,'index.html'),p.join(appDir,'app','index.html')].find(candidate=>f.existsSync(candidate));
+a(entry,'app/index.html not found; REVERSASHIP_TOUR_APP_DIR must point to the package root or its renderer directory');
+const profile=f.mkdtempSync(p.join(os.tmpdir(),'reversaship-tour-'));
+app.setPath('userData',p.join(profile,'user'));
+app.setPath('sessionData',p.join(profile,'sessions'));
+app.disableHardwareAcceleration();
+for(const flag of ['disable-background-networking','disable-component-update','disable-sync','disable-breakpad','noerrdialogs'])app.commandLine.appendSwitch(flag);
+app.commandLine.appendSwitch('force-device-scale-factor','1');
+const delay=ms=>new Promise(r=>setTimeout(r,ms));
+async function run(){
+ const requests=[];
+ session.defaultSession.webRequest.onBeforeRequest({urls:['http://*/*','https://*/*','ws://*/*','wss://*/*']},(req,reply)=>{requests.push(req.url);reply({cancel:true})});
+ const win=new BrowserWindow({show:false,skipTaskbar:true,focusable:false,width:730,height:590,useContentSize:true,webPreferences:{sandbox:true,offscreen:true,contextIsolation:true,nodeIntegration:false,backgroundThrottling:false}});
+ const wc=win.webContents;
+ try{
+  wc.setWindowOpenHandler(()=>({action:'deny'}));
+  await win.loadFile(entry);
+  wc.debugger.attach('1.3');
+  const act=(fn,...args)=>wc.executeJavaScript('('+fn+')(...'+JSON.stringify(args)+')');
+  const key=async(key,v)=>{
+   for(const type of ['keyDown','keyUp'])await wc.debugger.sendCommand('Input.dispatchKeyEvent',{type,key,code:key,windowsVirtualKeyCode:v});
+   await delay(60);
+  };
+  const open=()=>act(()=>{
+   const q=s=>document.querySelector(s);
+   q('#rs-help').open=true;q('#rs-tutorial').focus();q('#rs-tutorial').click();
+   return !!q('#rs-film')&&q('#rr-sessions').inert;
+  });
+  const state=()=>act(()=>{
+   const r=document.querySelector('#rs-film')?.shadowRoot;
+   return {active:document.activeElement.id,inert:document.querySelector('#rr-sessions').inert,open:!!r,
+    complete:!!r&&!r.querySelector('.film-done').hidden,
+    scene:r?.querySelector('.film-scene').firstElementChild?.outerHTML.length||0,
+    label:r?.querySelector('.film-note h2').textContent,
+    ring:!!r&&!r.querySelector('.film-ring').hidden};
+  });
+  a(await open());
+  const first=await state();
+  const final=await act(()=>{
+   const q=s=>document.querySelector('#rs-film').shadowRoot.querySelector(s);
+   const count=window.reversaFilm.tape.length;
+   for(let i=1;i<count;i++)q('.film-note footer button:last-child').click();
+   const title=q('.film-note h2').textContent;
+   q('.film-note footer button:last-child').click();
+   return title;
+  });
+  a((await state()).complete);
+  await key('ArrowLeft',37);
+  const returned=await state();
+  a(!returned.complete&&returned.scene>0&&returned.ring,'ArrowLeft from completion must restore the final scene');
+  a.equal(returned.label,final);
+  await key('ArrowRight',39);
+  a((await state()).complete);
+  await act(()=>document.querySelector('#rs-film').shadowRoot.querySelector('.film-done button').click());
+  a.deepEqual(await state(),{active:'rs-tutorial',inert:false,open:false,complete:false,scene:0,label:undefined,ring:false});
+  a(await open());a.equal((await state()).label,first.label);
+  await act(()=>document.querySelector('#rs-film').shadowRoot.querySelector('.film-note footer button:first-child').click());
+  a.equal((await state()).active,'rs-tutorial');a(!(await state()).open);
+  wc.setZoomFactor(2);await delay(150);a(await open());
+  const zoom=await act(()=>{
+   const r=document.querySelector('#rs-film').shadowRoot,q=s=>r.querySelector(s),n=window.reversaFilm.tape.length;
+   const invalid=[],positions=[];let scrollable=-1;
+   const totals=Object.groupBy(window.reversaFilm.tape,item=>item.group),seen={};
+   for(let i=0;i<n;i++){
+    const desc=q('.film-note>div');
+    const group=window.reversaFilm.tape[i].group;
+    seen[group]=(seen[group]||0)+1;
+    const pos=q('.film-position');
+    if(!pos||pos.getBoundingClientRect().height<=0||pos.textContent.match(/\d+/g)?.map(Number).join('/')!==[seen[group],totals[group].length].join('/'))positions.push(i);
+    if(desc.scrollHeight>desc.clientHeight+4&&scrollable<0)scrollable=i;
+    for(const el of [q('.film-note'),...r.querySelectorAll('.film-note button')]){
+     const b=el.getBoundingClientRect();
+     if(b.top<0||b.left<0||b.bottom>innerHeight+1||b.right>innerWidth+1)invalid.push(i);
+    }
+    q('.film-note footer button:last-child').click();
+   }
+   q('.film-done button').click();
+   return {invalid,positions,scrollable,n};
+  });
+  a.deepEqual(zoom.positions,[],'each visible position reflects its true chapter position');
+  a.deepEqual(zoom.invalid,[],'all tutorial controls visible at 200% zoom');
+  a(zoom.scrollable>=0,'test must exercise actual description overflow');
+  a(await open());
+  await act(i=>{const r=document.querySelector('#rs-film').shadowRoot;while(i-->0)r.querySelector('.film-note footer button:last-child').click()},zoom.scrollable);
+  const read=()=>act(()=>{
+   const r=document.querySelector('#rs-film').shadowRoot,d=r.querySelector('.film-note>div');
+   return {active:r.activeElement===d,top:d.scrollTop};
+  });
+  for(let i=0;i<5&&!(await read()).active;i++)await key('Tab',9);
+  a((await read()).active,'scrollable description reachable using Tab');
+  await key('End',35);
+  await delay(160);a((await read()).top>0,'description scrolls via keyboard');
+  await key('Escape',27);a(!(await state()).open);
+  a(['rs-tutorial','rs-mobile-nav'].includes((await state()).active),'focus restored to the launcher or its visible mobile menu');a.equal(BrowserWindow.getAllWindows().length,1);a.deepEqual(requests,[]);
+  console.log('OURO: '+zoom.n+' steps fit at 200%; completion, backward navigation, skip, replay and keyboard scrolling passed offline.');
+ }finally{win.destroy()}
+}
+app.whenReady().then(run).then(()=>app.exit(0),err=>{console.error(err);app.exit(1)});
+app.on('will-quit',()=>{try{f.rmSync(profile,{recursive:true,force:true})}catch{}});

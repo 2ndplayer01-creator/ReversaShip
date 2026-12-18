@@ -5,22 +5,40 @@ const { pathToFileURL, fileURLToPath } = require('node:url');
 const { randomUUID, createHash } = require('node:crypto');
 const { Store } = require('./store.cjs');
 const storage = require('./storage.cjs');
-let startupStorage;
+let startupStorage, firstUse;
 const { readPolicy, savePolicy, createFolder } = require('./edit-policy.cjs');
 const { Sessions } = require('./sessions.cjs');
 const { AnswerHelp } = require('./answer-help.cjs');
 const { saveAssistantModel } = require('./assistant-models.cjs');
 const { GitHub } = require('./github.cjs');
 const { identityOf, singleLogin } = require('./account-login.cjs');
+const { recordedDelivery } = require('./delivery-receipt.cjs');
+const { linkVerifiedProfile } = require('./account-link.cjs');
 const { driverFor } = require('./providers.cjs');
 const { exists, folderAt, discover, remoteSpec, confirmRemote, outputFolder, readState, projectFile, collectDocuments, applyDocuments } = require('./projects.cjs');
 const { openWorkResult } = require('./work-artifacts.cjs');
 const { environmentSource, startEnvironment, testEnvironment, workingCopyPath, bindWorkingCopy, reviewDelivery, deliverRevision } = require('./delivery.cjs');
 const { shutdownProcesses } = require('./process.cjs');
 const updateProfiles = require('./update-profile.cjs');
+const deploy = require('./deploy.cjs');
+const {LocalWeb} = require('./local-web.cjs');
+const {LocalAccess} = require('./local-access.cjs');
 const { rememberKey } = require('./ssh-agent.cjs');
 
-const rootFolder = process.env.REVERSASHIP_PROJECTS_FOLDER || 'C:\\Projetos';
+const { projectBase } = require('./project-base.cjs');
+let rootFolder;
+
+async function chooseProjectBase(unavailable) {
+  const answer = await dialog.showMessageBox({
+    type:'warning', title:'ReversaShip', message:'Escolha uma pasta para os projetos',
+    detail:'Não foi possível usar ou criar ' + unavailable + '. Para concluir a configuração, escolha uma pasta deste computador onde você possa ler e gravar. O ReversaShip vai procurar projetos nela.',
+    buttons:['Escolher pasta', 'Sair'], defaultId:0, cancelId:1
+  });
+  if (answer.response !== 0) return null;
+  const result = await dialog.showOpenDialog({title:'Escolher pasta dos projetos',properties:['openDirectory','createDirectory']});
+  return result.canceled ? null : result.filePaths[0];
+}
+
 const index = path.join(__dirname, '..', 'app', 'index.html');
 const preload = path.join(__dirname, 'preload.cjs');
 const rendererUrl = pathToFileURL(index).href;
@@ -91,7 +109,7 @@ function handle(name, callback) {
     try { return { value: await callback(payload) }; }
     catch (error) {
       if (error.code === 'ENOSPC') return { error:'Não há espaço disponível no disco. Libere espaço e tente novamente.' };
-      if (['edit-policy','save-edit-policy','register'].includes(name) && ['EPERM','EACCES','EBUSY'].includes(error.code)) {
+      if (['edit-policy','save-edit-policy','register','resolve-folder'].includes(name) && ['EPERM','EACCES','EBUSY'].includes(error.code)) {
         return { error:'O Windows não permitiu o acesso. Verifique se a pasta está disponível e se o arquivo está em uso.' };
       }
       return { error: error.message || 'A operação ficou indisponível.' };
@@ -164,8 +182,9 @@ function registerHandlers() {
     projectAt(key);
     const disk = await fs.statfs(store.folder);
     const backups = backupRoot ? await storage.inventory(backupRoot) : [];
+    const builds = local ? await storage.buildInventory(path.join(local,'ReversaShip-Laboratorio'),app.getVersion()) : [];
     const cache = await session.defaultSession.getCacheSize().catch(()=>null);
-    return {cache, backups, free:disk.bavail * disk.bsize, previous:startupStorage, blocked:storageBusy()};
+    return {cache, backups, builds, free:disk.bavail * disk.bsize, previous:startupStorage, blocked:storageBusy()};
   });
   handle('storage-review', async ({key,name}) => {
     projectAt(key);
@@ -187,6 +206,34 @@ function registerHandlers() {
   async function requireSimpleDelivery(project) {
     if (await updateProfiles.configured(project)) throw Error('Use o plano de atualização em Ambiente e produção para esta revisão.');
   }
+  const access = new LocalAccess(local);
+  const web = new LocalWeb(local);
+  app.once('before-quit', () => web.shutdown());
+  const reviewLocal = async (project,choice) => ({...await web.review(project),supported:access.supports(choice)});
+  handle('local-production', ({key,choice}) => reviewLocal(projectAt(key),choice));
+  for (const [channel,operation] of [['local-prepare','prepare'],['local-web','change']]) {
+    handle(channel, ({key,choice,...input}) => {
+      const project = projectAt(key);
+      return sessions.exclusive(project, async () => {
+        await web[operation](project,input);
+        return reviewLocal(project,choice);
+      });
+    });
+  }
+  handle('local-access', ({key,choice}) => access.check(projectAt(key),choice));
+  handle('local-switch', ({key,...input}) => {
+    const project = projectAt(key);
+    return sessions.exclusive(project, () => access.change(project,input));
+  });
+  handle('deploy-inspect', key => deploy.inspect(projectAt(key)));
+  handle('deploy-prepare', ({key, ...input}) => {
+    const project = projectAt(key);
+    return sessions.exclusive(project, () => deploy.prepare(project,input,store));
+  });
+  handle('deploy-probe', ({key,id,confirmedHash}) => {
+    const project = projectAt(key);
+    return sessions.exclusive(project, () => deploy.probe(project,id,updates,confirmedHash));
+  });
   handle('update-review', key => {
     const project = projectAt(key);
     return sessions.exclusive(project, () => updates.review(project));
@@ -195,12 +242,19 @@ function registerHandlers() {
     const project = projectAt(key);
     return sessions.exclusive(project, () => updates.perform(project, input));
   });
-  handle('boot', () => ({ rootFolder, projects: Object.values(store.data.projects), accounts: Object.values(store.data.accounts)
+  handle('boot', () => ({ rootFolder, firstUse, projects: Object.values(store.data.projects), accounts: Object.values(store.data.accounts)
     .filter(account => !account.disconnected).map(publicAccount),
     view: store.data.view, assistantModels: store.data.assistantModels || {} }));
   handle('assistant-model', request => saveAssistantModel(sessions,request));
   handle('save-view', async (view) => { store.data.view = view;await store.save();return true; });
   handle('scan', async () => await exists(rootFolder) ? (await discover(rootFolder)).children : []);
+  handle('resolve-folder', async folder => {
+    try { return await folderAt(folder); }
+    catch (error) {
+      if (['ENOENT','ENOTDIR'].includes(error.code)) throw Error('Pasta não encontrada. Confira o caminho e tente novamente.');
+      throw error;
+    }
+  });
   handle('pick-folder', async key => {
     const project = key ? projectAt(key) : null;
     const result = await dialog.showOpenDialog(window, project
@@ -271,9 +325,9 @@ function registerHandlers() {
       const prior = store.data.projects[key];
       if (prior?.folder && !samePath(prior.folder)) throw Error('Escolha a pasta local já vinculada a este projeto.');
       const normalized = await bindWorkingCopy(candidate, production, prior);
-      const project = Object.assign(prior || {}, { key, name: String(name || path.basename(normalized)).slice(0, 240), folder: normalized, production });
-      store.data.projects[key] = project;
-      await store.save();
+      const link = { key, name: String(name || path.basename(normalized)).slice(0, 240), folder: normalized, production };
+      await store.save(data => { data.projects[key] = Object.assign(data.projects[key] || {}, link); });
+      const project=store.data.projects[key];
       const environment = { notice:'Cópia local pronta. Confira a receita em Ambiente e produção antes de executar.' };
       return { project, environment };
     });
@@ -284,7 +338,10 @@ function registerHandlers() {
   });
   handle('environment', async key => {
     const project = projectAt(key);
-    return { source: await environmentSource(project), managed:await updateProfiles.configured(project),
+    const managed = await updateProfiles.configured(project);
+    const configuration = managed ? await deploy.inspect(project) : null;
+    return { source: await environmentSource(project), managed,
+      deployNotice: configuration && configuration.status!=='reviewed' ? configuration.reason : null,
       lastTest: project.localTest || null, lastDelivery: project.lastDelivery || null };
   });
   handle('environment-start', async key => {
@@ -325,10 +382,10 @@ function registerHandlers() {
     const project = projectAt(key);
     return sessions.exclusive(project, async () => {
       await requireSimpleDelivery(project);
-      const result = await deliverRevision(project, expected);
-      project.lastDelivery = result;
-      await store.save();
-      return result;
+      return deliverRevision(project,expected,undefined,undefined,(revision,send,readback)=>
+        recordedDelivery({project,slot:'sshTransfer',identity:{commit:revision.commit,destination:revision.destination},
+          save:async receipt=>{ if (receipt) project.lastDelivery=receipt; await store.save(); },send,readback}));
+
     });
   });
   const help = new AnswerHelp(sessions);
@@ -350,7 +407,7 @@ function registerHandlers() {
       return {connected:!!identityOf(await driver.accountInfo(),account.identity)};
     } finally { driver.close(); }
   });
-  const connectAccount=singleLogin(async ({ provider, name, existingId }) => {
+  const connectAccount=singleLogin(async ({ provider, name, existingId }, signal) => {
     const existing = existingId && store.data.accounts[existingId];
     if (existingId && (!existing || existing.type !== 'ai' || existing.provider !== provider || existing.disconnected)) {
       throw Error('Esta conta mudou. Abra Contas conectadas novamente.');
@@ -364,7 +421,7 @@ function registerHandlers() {
       const verified = await driver.login(async url=>{
         await authorize(url);
         notify({kind:'login-pending',account:existingId});
-      });
+      },signal);
       account.identity = verified.email || verified.name || '';
     } finally { driver.close(); }
     const previous = account.identity && Object.values(store.data.accounts)
@@ -374,23 +431,18 @@ function registerHandlers() {
       throw Error('A conta conectada não corresponde ao perfil escolhido. Confira o login antes de continuar.');
     }
     if (existing && existing.profileId===account.profileId) return publicAccount(existing);
-    if (previous) {
-      if (previous.profileId && previous.profileId !== account.profileId && !previous.disconnected) {
-        throw Error('Esta conta já está vinculada. Confira o estado dela em Contas conectadas.');
-      }
-      account.id = previous.id;
-      if (previous.disconnected && previous.profileId) account.profileId = previous.profileId;
-    }
-    store.data.accounts[account.id] = account;
+    const linked = linkVerifiedProfile(account, previous);
+    store.data.accounts[linked.id] = linked;
     try { await store.save(); }
     catch(error) {
-      if (previous) store.data.accounts[account.id]=previous;
-      else delete store.data.accounts[account.id];
+      if (previous) store.data.accounts[linked.id]=previous;
+      else delete store.data.accounts[linked.id];
       throw error;
     }
-    return publicAccount(account);
+    return publicAccount(linked);
   });
   handle('connect-account',connectAccount);
+  handle('cancel-account-login',({attempt})=>connectAccount.cancel(attempt));
   sessions.recovery.connect=account=>connectAccount({existingId:account.id,provider:account.provider,name:account.name});
   handle('catalog', async ({ account: id }) => {
     const connected = await accountAt(id);
@@ -405,17 +457,21 @@ function registerHandlers() {
     const account = await accountAt(id);
     if (!account) return true;
     if (Object.values(store.data.sessions).some(job => job.running && job.settings?.acct === id)) throw Error('Esta conta está em uso em uma tarefa.');
-    if (account.type === 'ai') store.data.accounts[id].disconnected = true;
-    else {
-      delete store.data.accounts[id];
-      for (const project of Object.values(store.data.projects)) if (project.github === id) {
-        delete project.github;
-        delete project.githubAsked;
-        delete project.githubDestination;
-        github.first.forget(project);
+    const affected=new Set();
+    await store.save(data => {
+      if (!data.accounts[id]) return;
+      if (account.type === 'ai') data.accounts[id].disconnected = true;
+      else {
+        delete data.accounts[id];
+        for (const project of Object.values(data.projects)) if (project.github === id) {
+          affected.add(project.key);
+          delete project.github;
+          delete project.githubAsked;
+          delete project.githubDestination;
+        }
       }
-    }
-    await store.save();
+    });
+    for (const key of affected) github.first.forget(store.data.projects[key]);
     return true;
   });
   handle('github-link', ({ host }) => github.connect(host));
@@ -468,6 +524,9 @@ else {
   app.whenReady().then(async () => {
     registerDiagrams();
     store = await new Store(app.getPath('userData')).open();
+    firstUse = !store.data.projectBase && !store.data.view && [store.data.projects,store.data.accounts,store.data.sessions].every(values => !Object.keys(values).length);
+    rootFolder = await projectBase(store, chooseProjectBase, process.env.REVERSASHIP_PROJECTS_FOLDER || undefined);
+    if (!rootFolder) { app.quit(); return; }
     startupStorage = await storage.startupCache(session.defaultSession, store);
     github = new GitHub(store, notify);
     const service = new Sessions(store, notify, accountAt, github);
