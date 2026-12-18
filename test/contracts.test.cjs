@@ -213,10 +213,18 @@ test('instala as skills originais e preserva a instalação e os arquivos do pro
   }
   await projectFiles({folder},{operation:'write',file:'.reversa/backups/b1/_reversa_sdd/inventory.md',text:'Backup'});
   await projectFiles({ folder }, { operation: 'write', file: '_reversa_sdd/inventory.md', text: 'Inventário' });
-  const docFolder = await scratch(t);
-  const result = await collectDocuments({ key: 'teste', folder }, '_reversa_sdd', docFolder);
-  assert.equal(result.documents['_reversa_sdd/inventory.md'], 'Inventário');
-  assert.equal(await fs.readFile(path.join(result.destination, '_reversa_sdd', 'inventory.md'), 'utf8'), 'Inventário');
+  const profile = await scratch(t);
+  const legacy = path.join(profile,'Documentação');
+  await fs.mkdir(legacy);
+  await fs.writeFile(path.join(legacy,'copia.md'),'cópia preservada');
+  const original=path.join(folder,'_reversa_sdd','inventory.md');
+  const before=await fs.stat(original);
+  const result=await collectDocuments({key:'teste',folder},'_reversa_sdd');
+  assert.equal(result.documents['_reversa_sdd/inventory.md'],'Inventário');
+  assert.equal(result.destination,path.dirname(original));
+  assert.equal(await fs.readFile(original,'utf8'),'Inventário');
+  assert.equal((await fs.stat(original)).mtimeMs,before.mtimeMs);
+  assert.deepEqual(await fs.readdir(legacy),['copia.md']);
 });
 
 test('delega a gravação às permissões e pastas declaradas pelo Reversa', async t => {

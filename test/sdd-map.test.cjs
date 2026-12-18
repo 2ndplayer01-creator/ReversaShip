@@ -23,7 +23,7 @@ async function fixture(t){
     await fs.mkdir(path.dirname(f),{recursive:true});await fs.writeFile(f,body);
   }
   async function load(state){
-    const collection=await collectDocuments(project,outputFolder(state),path.join(root,'perfil'));
+    const collection=await collectDocuments(project,outputFolder(state));
     const info=await documentMetadata(project,state,collection,documentComplete(state));
     return {info,map:build(collection.documents,info)};
   }

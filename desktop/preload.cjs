@@ -4,7 +4,7 @@ const methods = ['boot', 'storage', 'storage-review', 'save-view', 'scan', 'reso
   'edit-policy', 'save-edit-policy', 'answer-help', 'cancel-answer-help', 'assistant-model',
   'production-save', 'production-check', 'environment', 'environment-start', 'environment-test', 'production-review', 'production-send',
   'local-production', 'local-prepare', 'local-web', 'local-access', 'local-switch', 'deploy-inspect', 'deploy-prepare', 'deploy-probe', 'update-review', 'update-step', 'ssh-remember',
-  'disconnect-account', 'github-link', 'github-code', 'github-info', 'github-select', 'github-first', 'github-push', 'site', 'docs-copy', 'docs-link', 'work-result', 'clipboard', 'open-source'];
+  'disconnect-account', 'github-link', 'github-code', 'github-info', 'github-select', 'github-first', 'github-push', 'site', 'docs-link', 'work-result', 'clipboard', 'open-source'];
 const api = Object.fromEntries(methods.map(method => [method, async (payload) => {
   const result = await ipcRenderer.invoke('reversaship:' + method, payload);
   if (result?.error) throw Error(result.error);

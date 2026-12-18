@@ -2780,20 +2780,7 @@ function docView(){
   secondary('Responder às dúvidas',()=>{p.editReview=section;show('Documentação')});
  }
  siteButton();
- secondary('Aplicar na pasta do projeto',async()=>{
-  if(desktop){
-   const showResult=detail=>{if(active()===p&&s.page==='Documentação')note('Cópia da documentação',detail)};
-   try{
-    await bindProject(p);
-    const result=await desktop['docs-copy'](projectKey(p));
-    const preserved=result.preserved?' '+result.preserved+' arquivo(s) existente(s) preservado(s).':'';
-    showResult(result.copied+' arquivo(s) copiado(s) para '+result.folder+'.'+preserved);
-   }catch(error){showResult(error.message)}
-  }
-  else{p.copied=p.rev;show('Documentação')}
- });
- if(!desktop&&p.copied)info(p.copied===p.rev?'Cópia aplicada na simulação.':'A cópia na pasta do projeto é de uma versão anterior.');
- detail('Onde está salvo',desktop?(p.documentFolder||'Pasta de documentação do ReversaShip'):folder()+' · Site em _reversa_docs/index.html');
+ detail('Onde está salvo',desktop?(p.documentFolder||'Pasta original do projeto'):folder()+' · Site em _reversa_docs/index.html');
 }
 function siteView(){
  const p=active(),pages=p.sitePages||{};

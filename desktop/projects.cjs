@@ -1,6 +1,6 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { createHash, randomUUID } = require('node:crypto');
+const { randomUUID } = require('node:crypto');
 const { pathToFileURL } = require('node:url');
 const { available, execute } = require('./process.cjs');
 
@@ -287,38 +287,16 @@ async function readState(project) {
   catch { return null; }
 }
 
-async function collectDocuments(project, base, appFolder) {
+// Read the Reversa output in place. No copy is made on open or refresh.
+async function collectDocuments(project, base) {
   const documents = {};
   const files = await projectFilesNamed(project, base, '*.md', 64);
-  const destination = path.join(appFolder, 'Documentação', createHash('sha256').update(project.key).digest('hex').slice(0, 20));
   for (const relative of files.slice(0, 500)) {
     const body = await readProject(project, relative, 512 * 1024);
-    if (body == null) continue;
-    const name = relative;
-    const target = path.join(destination, name);
-    await fs.mkdir(path.dirname(target), { recursive: true });
-    await fs.writeFile(target, body);
-    documents[name] = body;
+    if (body != null) documents[relative] = body;
   }
-  return { documents, destination, omitted: files.length - Object.keys(documents).length };
+  return { documents, destination:project.folder ? path.join(project.folder,base) : null,
+    omitted:files.length-Object.keys(documents).length };
 }
 
-async function applyDocuments(project, documents) {
-  if (!project.folder) throw Error('Vincule a pasta do projeto neste computador.');
-  const destination = path.join(project.folder, 'Documentação ReversaShip');
-  if (await exists(destination) && (await fs.lstat(destination)).isSymbolicLink()) throw Error('A pasta de destino é um atalho.');
-  await fs.mkdir(destination, { recursive: true });
-  let copied = 0;
-  let preserved = 0;
-  for (const [relative, body] of Object.entries(documents)) {
-    const filename = relative.replaceAll('/', ' · ').replace(/[<>:"|?*\\]/g, '-');
-    try { await fs.writeFile(path.join(destination, filename), body, { flag: 'wx' });copied++; }
-    catch (error) {
-      if (error.code !== 'EEXIST') throw error;
-      preserved++;
-    }
-  }
-  return { copied, preserved, folder: destination };
-}
-
-module.exports = { exists, folderAt, discover, remoteSpec, sshOptions, remoteRootCommand, confirmRemote, installLocal, legacyEditInstructions, projectFile, localProjectFile, readProject, readState, outputFolder, collectDocuments, shellQuote, projectFiles, projectFilesNamed, applyDocuments };
+module.exports = { exists, folderAt, discover, remoteSpec, sshOptions, remoteRootCommand, confirmRemote, installLocal, legacyEditInstructions, projectFile, localProjectFile, readProject, readState, outputFolder, collectDocuments, shellQuote, projectFiles, projectFilesNamed };

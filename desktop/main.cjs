@@ -15,7 +15,7 @@ const { identityOf, singleLogin } = require('./account-login.cjs');
 const { recordedDelivery } = require('./delivery-receipt.cjs');
 const { linkVerifiedProfile } = require('./account-link.cjs');
 const { driverFor } = require('./providers.cjs');
-const { exists, folderAt, discover, remoteSpec, confirmRemote, outputFolder, readState, projectFile, collectDocuments, applyDocuments } = require('./projects.cjs');
+const { exists, folderAt, discover, remoteSpec, confirmRemote, projectFile } = require('./projects.cjs');
 const { openWorkResult } = require('./work-artifacts.cjs');
 const { environmentSource, startEnvironment, testEnvironment, workingCopyPath, bindWorkingCopy, reviewDelivery, deliverRevision } = require('./delivery.cjs');
 const { shutdownProcesses } = require('./process.cjs');
@@ -509,11 +509,6 @@ function registerHandlers() {
     }
     await shell.openExternal(url.href);
     return true;
-  });
-  handle('docs-copy', async key => {
-    const project = projectAt(key);
-    const archive = await collectDocuments(project, outputFolder(await readState(project)), store.folder);
-    return applyDocuments(project, archive.documents);
   });
   handle('clipboard', value => {
     if (typeof value !== 'string' || value.length > 16000) throw Error('Valor inválido.');

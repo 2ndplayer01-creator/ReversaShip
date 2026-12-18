@@ -66,7 +66,7 @@ class Sessions {
   async status(project) {
     if (!project.folder) return { documented: false, documents: {}, documentFolder: null, siteAvailable: false, tasks: [] };
     const state = await readState(project);
-    const saved = await collectDocuments(project, outputFolder(state), this.store.folder);
+    const saved = await collectDocuments(project, outputFolder(state));
     const review = state?.answer_mode === 'file' && await readDocumentationReview(project, state);
     const owner = review && this.documentationOwner(project, state, review.publicData.questions);
     const pending = owner && lastDecision(owner);
@@ -815,7 +815,7 @@ class Sessions {
       if (result.kind === 'github_push') {
         await this.askForPush(project, job, result);
       } else if (reviewPending && delivery) {
-        const { documents } = await collectDocuments(project, outputFolder(state), this.store.folder);
+        const { documents } = await collectDocuments(project, outputFolder(state));
         await this.publish(job, { type: 'completed', scope: 'work', title: 'Documentação pronta para validar', detail: result.text, documents, attention, documented: true });
       } else if (result.kind === 'question') {
         const id = 'pergunta-' + randomUUID();
@@ -833,7 +833,7 @@ class Sessions {
         await this.publish(job, { type: 'paused', scope: 'work', title: 'Correção em andamento',
           detail: [result.text, 'O registro do Reversa ainda não confirma que este defeito foi resolvido.'].filter(Boolean).join('\n\n') });
       } else if (result.kind === 'paused' || result.kind === 'completed') {
-        const { documents } = await collectDocuments(project, outputFolder(state), this.store.folder);
+        const { documents } = await collectDocuments(project, outputFolder(state));
         await this.publish(job, { type: result.kind, scope: 'work', title: result.title || 'Resultado do Reversa',
           detail: result.text, documents, interaction, attention, documented: await projectDocumented(project, state) });
       } else await this.publish(job, { type:'message', phase:'final', title:result.title, notice, text:result.text?.trim() ? result.text :
