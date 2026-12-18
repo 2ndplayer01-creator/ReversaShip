@@ -1,5 +1,7 @@
 # Análise de código · Windows 0.1.36
 
+> **Atualização 0.1.44:** as referências à cópia manual de documentos e a applyDocuments registram o funcionamento anterior. A edição atual lê os originais e não executa essa cópia.
+
 🟢 CONFIRMADO por leitura estática. Os efeitos descritos dependem do ambiente e das autorizações.
 
 ## Pastas, visibilidade e espaço no PC

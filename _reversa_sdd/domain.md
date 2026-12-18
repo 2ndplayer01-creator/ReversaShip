@@ -1,5 +1,7 @@
 # Domínio da interface Windows
 
+> **Atualização 0.1.44:** as referências à cópia manual de documentos e a applyDocuments registram o funcionamento anterior. A edição atual lê os originais e não executa essa cópia.
+
 Um **projeto** reúne pasta, preferências e trabalhos. Um **agrupamento** organiza projetos no menu. Uma **sessão** é a conversa de execução. Uma **tarefa** guarda o pedido e seu resultado mesmo quando a sessão sai da tela. Uma **etapa** é uma atividade dentro do trabalho. A **receita** define operações de ambiente ou entrega. O **motor Reversa**, de Sandeco Macedo, define os processos e especialistas. O ReversaShip apresenta escolhas e aplica controles locais.
 
 ## Regras confirmadas na fonte

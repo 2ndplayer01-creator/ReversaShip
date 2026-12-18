@@ -12,7 +12,7 @@ O **ReversaShip** é a interface Windows que reúne projetos, conversas de traba
 |---|---|---|
 | **Trabalho** | Escolha de fluxo, sessão, pergunta, aprovação, progresso e resultado | Uma atividade em andamento pode estar entre duas etapas. A autorização para uma operação continua vinculada à decisão apresentada. |
 | **Tarefas** | Trabalho atual, pendências, fila, sugestões, histórico, origens e arquivados | Uma entrega encerrada pode deixar uma decisão pendente. Restaurar devolve o registro à lista sem reiniciar a execução. |
-| **Documentação** | Documentos por título e caminho, revisão de dúvidas, diagramas e acesso ao site local | Uma resposta salva ainda pode aguardar incorporação. Aplicar na pasta do projeto cria cópias e preserva arquivos existentes. |
+| **Documentação** | Documentos por título e caminho, revisão de dúvidas, diagramas e acesso ao site local | Uma resposta salva ainda pode aguardar incorporação. A referência histórica descreve uma cópia manual que foi retirada na 0.1.44; a aba lê os arquivos originais. |
 | **Casa de máquinas** | Modelos, especialistas, tarefas e etapas acompanháveis | Uma tarefa arquivada ou encerrada e seus descendentes saem do acompanhamento. A aba Tarefas conserva o registro correspondente. |
 
 A entrada **Iniciar projeto** separa **Neste computador** de **Produção por SSH**. Contas conectadas, GitHub do projeto e Ambiente e produção são controles próprios da interface. A disponibilidade de ações depende do projeto e da sessão.

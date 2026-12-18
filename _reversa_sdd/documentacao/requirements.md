@@ -1,5 +1,7 @@
 # Documentação, respostas e site · Requisitos
 
+> **Atualização 0.1.44:** a ação **Aplicar na pasta do projeto**, o contrato IPC docs-copy e a rotina applyDocuments foram retirados. R08/R08a/R08b e os critérios de cópia abaixo são históricos. A aba lê os originais; a geração do site permanece separada.
+
 ## Responsabilidades e regras
 
 🟢 **R07** · Gravar respostas somente na revisão correspondente (desktop/documentation-review.cjs · fillDocumentationAnswers).
