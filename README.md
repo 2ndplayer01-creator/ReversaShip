@@ -14,7 +14,7 @@ O ReversaShip é um aplicativo para Windows construído sobre o [Reversa, de San
 
 Em [Releases](https://github.com/2ndplayer01-creator/ReversaShip/releases/latest), baixe e abra o instalador **ReversaShip Setup** para Windows x64. É o mesmo arquivo pra instalar do zero ou atualizar uma versão anterior do mesmo usuário, sem desinstalar e sem perder projetos, contas ou sessões. Se o ReversaShip estiver aberto, encerre pelo ícone perto do relógio quando não houver tarefa em andamento e clique em **Tentar novamente**.
 
-O instalador não tem assinatura digital. Confira a origem e o SHA-256 publicado junto com ele.
+O instalador não tem assinatura digital. Confira a origem e o SHA-256 na [página da versão](https://github.com/2ndplayer01-creator/ReversaShip/releases/latest). Quando disponível, o relatório do VirusTotal fica junto do arquivo que foi analisado.
 
 ## Comece pela calculadora
 
