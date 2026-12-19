@@ -1,14 +1,12 @@
 # Documentação, respostas e site · Desenho técnico
 
-> **Atualização 0.1.44:** a ação **Aplicar na pasta do projeto**, o contrato IPC docs-copy e a rotina applyDocuments foram retirados. R08/R08a/R08b e os critérios de cópia abaixo são históricos. A aba lê os originais; a geração do site permanece separada.
-
 ## Interface e dependências
 
 🟢 `app/documentation.js`, `desktop/documentation-review.cjs`, `desktop/projects.cjs`, `app/diagram.js`, `app/workspace.js`
 
 - 🟢 resolveLink(href, section, folder) → destino externo ou arquivo com posição
 - 🟢 fillDocumentationAnswers(review, revision, answers) → Markdown atualizado ou erro
-- 🟢 applyDocuments(project, documents) → Promise com copied, preserved e folder
+- 🟢 collectDocuments(project, base) → documentos, destino e número de omissões
 
 ## Fluxos e alternativas
 
@@ -16,7 +14,7 @@
 
 🟢 readDocumentationReview reconhece seções H2/H3 e campo Resposta ou Answer fora de blocos de código. A presença de texto salvo difere de aplicação confirmada no contexto. A gravação rejeita revisão divergente, ID repetido, desconhecido ou não pendente e resposta vazia. A política file não elimina autorizações.
 
-🟢 collectDocuments considera até 500 arquivos Markdown com limite de leitura de 512 KiB por arquivo e profundidade solicitada de 64. Aplicar na pasta do projeto é uma cópia explícita para Documentação ReversaShip. O nome achata subpastas, o modo wx preserva arquivos existentes e colisões contam como preservadas. Essa ação não foi acionada. O site local tem saída própria em _reversa_docs.
+🟢 collectDocuments considera até 500 arquivos Markdown com limite de leitura de 512 KiB por arquivo e profundidade solicitada de 64. A leitura usa os originais (desktop/projects.cjs:294–304). Todos os arquivos alterna entre assuntos e pastas sem mover arquivos (app/documentation.js:186–250). O site local tem saída própria em _reversa_docs.
 
 ## Estado e sinais observáveis
 
@@ -27,4 +25,4 @@
 
 ## Revisão 0.1.40
 
-🟢 R21 · desktop/document-metadata.cjs:7–43 filtra o índice opcional pela raiz e registra áreas dos canônicos. app/sdd-map.js:65–101 distingue cobertura parcial, sem documentos, etapas concluídas e cobertura não confirmada. O nível declarado não comprova R14. A falta de um opcional, por si só, não reduz a cobertura (test/sdd-map.test.cjs:32–79).
+🟢 R21 · desktop/document-metadata.cjs:7–43 filtra o índice opcional pela raiz e registra áreas dos canônicos. app/sdd-map.js:65–85 distingue cobertura parcial, sem documentos, etapas concluídas e cobertura não confirmada. O nível declarado não comprova R14. A falta de um opcional, por si só, não reduz a cobertura (test/sdd-map.test.cjs:32–79).

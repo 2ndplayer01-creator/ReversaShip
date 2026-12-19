@@ -2,7 +2,7 @@
 
 ## Responsabilidades e regras
 
-🟢 **R09** · Exigir revisão atual da política de edição (desktop/edit-policy.cjs · savePolicy).
+🟢 **R09** · Conferir a revisão para editar a política. Na abertura local explícita, o aplicativo só pode inicializar a política padrão se ela estiver ausente e a pasta passar pelas verificações. Preservar escolhas anteriores (desktop/edit-policy.cjs:65–88 e desktop/edit-policy-git.cjs:156–185).
 
 🟢 **R10** · Comparar identidade e revisão antes do envio GitHub (desktop/github.cjs · push).
 
@@ -39,14 +39,44 @@ O responsável não encontrou homologação operacional para GitHub, Compose ou 
 
 ## Revisão 0.1.40
 
-🟢 **R22** · Cancelar apenas a tentativa de login correspondente, aguardar a liberação e preservar autorização concluída durante o cancelamento. (app/workspace.js:2878, desktop/account-login.cjs:21–55,66–83)
+🟢 **R22** · Cancelar apenas a tentativa de login correspondente, aguardar a liberação e preservar autorização concluída durante o cancelamento. (app/workspace.js:2958 e desktop/main.cjs:620, desktop/account-login.cjs:21–55,66–83)
 
-🟢 **R23** · Separar escolha de conta do primeiro envio GitHub. Sem origin, conferir proprietário, escrita, repositório privado vazio e Actions desativado. Criação, desativação e envio têm decisões próprias. (app/github.js:84–145 e desktop/github-first.cjs:75–87,102–156)
+🟢 **R23** · Separar escolha de conta do primeiro envio GitHub. Sem origin, conferir proprietário, escrita, repositório privado vazio e Actions desativado. Criação, desativação e envio têm decisões próprias. (app/github.js:135 e desktop/github-first.cjs:20–38,60–87,116–156)
 
-🟢 **R24** · Validar identidade SSH e raiz Git remota antes de vincular o destino à cópia de trabalho local. (desktop/projects.cjs:42–98 e desktop/main.cjs:313–335)
+🟢 **R24** · Validar identidade SSH e raiz Git remota antes de vincular o destino à cópia de trabalho local. (desktop/projects.cjs:42–98 e desktop/main.cjs:484–505)
 
 🟢 **R25** · Preparar do zero somente com destino e receita ausente. Criar a receita local, respeitar a política e exigir versionamento para revisão. (desktop/deploy.cjs:37–104 e test/deploy.test.cjs:37–71)
 
-🟢 **R26** · Revisar localmente a receita do commit e o destino. A consulta SSH é separada. Só a revisão da atualização fornece o ticket para uma etapa autorizada. (app/deploy.js:78–97, desktop/main.cjs:225–240 e desktop/updates.cjs:71–72,97–108)
+🟢 **R26** · Revisar localmente a receita do commit e o destino. A consulta SSH é separada. Só a revisão da atualização fornece o ticket para uma etapa autorizada. (app/deploy.js:78–97, desktop/main.cjs:371–386 e desktop/updates.cjs:71–72,97–108)
 
-🟢 **R27** · Isolar produção local do desenvolvimento. Ativar saída estática revisada em loopback, com confirmação, retorno e desligamento. Sem conector verificado, manter o acesso privado. (desktop/local-production.cjs:67–76,112–153, desktop/local-web.cjs:8,83–116 e desktop/main.cjs:206–223)
+🟢 **R27** · Isolar produção local do desenvolvimento. Ativar saída estática revisada em loopback, com confirmação, retorno e desligamento. Sem conector verificado, manter o acesso privado. (desktop/local-production.cjs:67–76,147–170, desktop/local-web.cjs:8,89–116 e desktop/main.cjs:350–370)
+
+## Critérios complementares
+
+- 🟢 R09c · A varredura isolada não habilita edição. Em raiz Git isolada, a ausência confirmada permite proteger o metadado no exclude local. Recusar um vínculo inseguro e preservar restrições anteriores ([decisão de abertura](../addenda/bug-BUG-20261219-OMHD-v001.md)).
+- 🟢 R16c · Se o envio ficou sem confirmação, consultar o destino antes de qualquer repetição. Reutilizar o recibo da mesma identidade (desktop/delivery-receipt.cjs:1–31).
+- 🟢 R22a · O retorno de outro login não satisfaz a tentativa atual do Codex.
+- 🟢 R23a · Um 404 deixa a existência incerta. Nem criação nem envio são automáticos.
+- 🟢 R24a · Recusar identidade SSH desconhecida e pasta remota fora da raiz Git.
+- 🟢 R25a · Diante de receita parcial, preservar os arquivos e recusar o preparo do zero.
+- 🟢 R26a · Consultar o servidor não concede autorização para executar uma etapa.
+- 🟢 R27a · Sem correspondência de endereço, versão, porta e serviço saudável, recusar o início do túnel. Um ticket expirado também impede a ativação (desktop/local-access.cjs:19–64).
+
+## Integrações na fonte local
+
+🟢 **R30** · Distinguir vínculo, clone e fork de envio. A prévia de github.com requer confirmação da operação específica em até cinco minutos e nova conferência do estado (desktop/github-repositories.cjs:62–147).
+
+- 🟢 R30a · Vincular exige raiz válida, origem compatível e escrita. Divergência de commits não determina qual histórico está à frente. Vincular não envia commits.
+- 🟢 R30b · Admitir clone anônimo público e exigir leitura para privado. Recusar pasta ocupada, reutilização do ticket ou alteração da origem.
+- 🟢 R30c · Só oferecer fork de repositório público de terceiros elegível. Se a criação estiver incerta, consultar o destino e bloquear nova criação (desktop/github-repositories.cjs:172–200).
+- 🟢 R30d · Em **Ambiente e produção**, manter o [Guia da Vercel](../../CHANGELOG.md#024) fechado por padrão. Ao expandir, identificar separadamente a origem GitHub confirmada e a branch local. Indicar o que faltar sem inferir a branch de produção. A Vercel faz o deploy. Somente o clique na referência abre o navegador externo.
+
+🟢 **R31** · Usar o executor da conta da sessão. Distinguir Codex, Google Antigravity, Claude via API, OpenRouter e Ollama local (desktop/providers.cjs:412 e desktop/sessions.cjs:721–723,802).
+
+- 🟢 R31a · No Google, exigir confirmação do modelo exato na sessão ACP nova ou retomada. A conta ativa é gerida pelo Antigravity ([T013](../addenda/p2-antigravity.md)).
+- 🟢 R31b · Rejeitar uma resposta auxiliar com modelo divergente nos adaptadores Claude, OpenRouter e Ollama (desktop/anthropic.cjs:108–111, desktop/openrouter.cjs:153,188 e desktop/ollama.cjs:96).
+
+🟢 **R32** · No aplicativo empacotado, separar atualização do próprio desktop da atualização de servidor de R17. Conferir versão, consentimento, ociosidade e SHA-256 do pacote (desktop/main.cjs:298–312 e desktop/app-update.cjs:100–124,175–207).
+
+- 🟢 R32a · Com atividade, aguardar antes do preparo e novamente antes de acionar o assistente.
+- 🟢 R32b · Recusar divergência de versão, ausência de confirmação ou soma de verificação incorreta.

@@ -23,9 +23,25 @@ window.reversaDocuments=(()=>{
 
   function locate(article,{line,fragment},focus=false){
     const blocks=[...article.querySelectorAll('[data-source-line]')];
-    const target=fragment?[...article.querySelectorAll('[data-doc-anchor]')].find(h=>h.dataset.docAnchor===fragment.normalize('NFC')):
+    let target=fragment?[...article.querySelectorAll('[data-doc-anchor]')].find(h=>h.dataset.docAnchor===fragment.normalize('NFC')):
       line&&blocks.findLast(block=>Number(block.dataset.sourceLine)<=line);
     if(!target)return;
+    if(line&&target.dataset.codeStart){
+      // Markdown places fence attributes on code and indented block attributes on pre.
+      const code=target.matches('code')?target:target.querySelector('code');
+      const start=Number(target.dataset.codeStart);
+      const lines=code.textContent.split('\n');
+      code.replaceChildren();
+      for(const [i,text] of lines.entries()){
+        if(i)code.append('\n');
+        if(!text&&i===lines.length-1)break;
+        const span=element('span',text);
+        span.dataset.sourceLine=String(start+i);
+        code.append(span);
+        if(start+i===line)target=span;
+      }
+    }
+    if(line)target.closest('.document-diagram details')?.setAttribute('open','');
     article.querySelector('.cited-block')?.classList.remove('cited-block');
     if(line)target.classList.add('cited-block');
     target.scrollIntoView({block:'start'});

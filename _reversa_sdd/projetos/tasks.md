@@ -22,7 +22,7 @@
 
 ## 4 · R12
 
-- [ ] 🟢 Reproduzir o contrato de desktop/storage.cjs · startupCache. Limitar a limpeza automática ao cache de páginas reconhecido.
+- [ ] 🟢 Reproduzir o contrato de desktop/storage.cjs · startupCache. Verificar o escopo de startupCache.
 - [ ] 🟢 Conferir o caso de recusa ou exceção. Dado um item desconhecido no cache, quando a inspeção falha, então o cache é preservado.
 - 🟢 Critério de pronto · Dado um perfil correspondente ocioso com cache válido positivo, quando o aplicativo abre, então clearCache é solicitado após nova conferência.
 
@@ -31,3 +31,9 @@
 ## Cenários adicionais da 0.1.40 · propostos
 
 - [ ] 🟢 R18 · Simular base indisponível e cancelamento. A configuração deve ficar pendente. Reabrir com base salva deve preservá-la.
+
+- [ ] 🟢 R28 · Em diretório descartável, comparar registro de compilação selado e inativo com conteúdo alterado, processo vivo e caminho sobreposto ao perfil. Só o primeiro pode ser removido.
+
+- [ ] 🟢 R01c · Em test/project-list.test.cjs:25–99, comparar seleção de grupo, cadastro exato e pasta externa com e sem ancestral escolhido.
+- [ ] 🟢 R02 · Conferir cancelamento, alteração e integridade em test/storage.test.cjs:83–120.
+- [ ] 🟡 Q03 · Na revisão geral, conferir na janela Linux o uso de um caminho POSIX digitado e escolhido pelo diálogo em Criar e Abrir. Registrar cada resultado separadamente da escolha da base inicial e do teste isolado.

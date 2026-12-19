@@ -182,7 +182,7 @@
     for (const row of ledger) {
       if (row.archivedAt && row!==task) { archived.push(row); continue; }
       if (row.heldWith) continue;
-      if (row.result && ['Encerrada','Interrompida'].includes(row.status)) history.push(row);
+      if (row.result && ['Encerrada','Interrompida','Falhou'].includes(row.status)) history.push(row);
       const entry=classify(row,visibleReview);
       if (!entry) continue;
       byId.set(row.id,entry);

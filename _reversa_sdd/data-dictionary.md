@@ -4,7 +4,7 @@ Campos opcionais dependem da operação. Tipos descrevem objetos JavaScript, sem
 
 ## Pastas, visibilidade e espaço no PC
 
-- **Projeto**. Chave textual no mapa projects. name e path identificam a entrada visual, folder é o diretório registrado no desktop. openedManually, production, github e stage são opcionais. hiddenProjects é uma lista de IDs, vazia por padrão.
+- **Projeto**. Chave textual no mapa projects. name e path identificam a entrada visual, folder é o diretório registrado no desktop. groupBase delimita o agrupamento opcional externo. openedManually, production, github e stage são opcionais. hiddenProjects é uma lista de IDs, vazia por padrão.
 - **Varredura**. version 1, known por chave normalizada, order de chaves, latest com dirs e files novos, questions e decisions por chave. Uma escolha explícita group, project ou part precede a heurística.
 - **Cópia**. name textual, at em milissegundos e bytes numéricos ou nulos. complete indica pares presentes, standard restringe nomes, latest marca a completa mais recente e reviewable permite revisão. blocked vale para todos os projetos.
 
@@ -29,3 +29,6 @@ Campos opcionais dependem da operação. Tipos descrevem objetos JavaScript, sem
 - **Workspace**. workspace.json reúne mapas accounts, projects e sessions, inicialmente vazios, e view inicialmente nula. A fila de gravação serializa substituições e tenta novamente em erros transitórios do Windows.
 - **Política**. revision identifica a versão lida. mode blocked, limited ou project deriva de allowLegacyEdits booleano e allowedPaths opcional de padrões relativos.
 - **Entrega**. localTest registra at, commit ou nulidade e report, ou erro. production descreve o destino. updateRuns associa plano a progresso, opções pendentes, falha e etapas concluídas.
+- 🟢 **Aprovação de tarefa** · task e fingerprint ficam em memória por projeto (desktop/feature-reviews.cjs:120–145).
+- 🟢 **Aviso MCP** · uri identifica o recurso e _meta carrega categoria e versão opaca do evento (desktop/mcp-observation.cjs:78–89).
+- 🟢 **Prévia GitHub** · Um ticket temporário vincula entrada, estado, projeto e vencimento. githubForks guarda uma reserva por usuário e nome de destino (desktop/github-repositories.cjs:105–111,172–200).

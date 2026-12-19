@@ -1156,12 +1156,14 @@ test('sessão do Desktop mostra o pedido e só encaminha após confirmação, se
   assert.deepEqual(errors,[]);
 });
 
-test('pausa, bloqueio e falha mostram o motivo e preservam a tarefa ao navegar e retomar',async t=>{
+test('MCP 013 · pausa, bloqueio e falha mostram o motivo e preservam a tarefa ao navegar e retomar',async t=>{
   const {page,button,tab,errors,emit}=await openDocumentSession(t);
   await emit('step',{id:'inventario',agent:'reversa-scout',title:'Lendo projeto',detail:'Levantando os módulos.'});
-  for(const [type,status] of [['paused','Pausada'],['blocked','Bloqueada'],['failed','Interrompida']]){
+  for(const [type,status,interrupted] of [['paused','Pausada'],['blocked','Bloqueada'],['failed','Falhou'],['failed','Interrompida',true]]){
+    const before=await page.evaluate(()=>window.calls.length);
     const reason='Conferir o inventário da etapa '+type;
-    await emit(type,{scope:'work',title:'Atenção necessária',detail:reason});
+    await emit(type,{scope:'work',title:'Atenção necessária',detail:reason,interrupted,
+      stage:interrupted?'Lendo projeto':undefined});
     await emit('idle',{scope:'session'});
     await tab('Tarefas');
     assert((await page.locator('.tasks-now').innerText()).includes(status));
@@ -1173,13 +1175,15 @@ test('pausa, bloqueio e falha mostram o motivo e preservam a tarefa ao navegar e
     assert.doesNotMatch(await page.locator('.cm-board').innerText(),/agente trabalhando/);
     await button('Ver etapa atual').click();
     assert.equal(await page.locator('#rs-run-state').innerText(),status);
+    assert.equal(await page.getByText('Execução interrompida na etapa Lendo projeto.',{exact:true}).count(),interrupted?1:0);
+    assert.equal(await page.evaluate(()=>window.calls.length),before);
     await button('Retomar trabalho').click();
     assert(await button('Escolher outro trabalho').isDisabled());
     await emit('resumed',{scope:'work'});
     await emit('busy',{scope:'session'});
   }
   const calls=await page.evaluate(()=>window.calls.map(x=>[x.action,x.task,x.session]));
-  assert.deepEqual(calls.map(x=>x[0]),['start','resume','resume','resume']);
+  assert.deepEqual(calls.map(x=>x[0]),['start','resume','resume','resume','resume']);
   assert(calls.every(x=>x[1]===calls[0][1]&&x[2]===calls[0][2]));
   assert.deepEqual(errors,[]);
 });
@@ -2710,6 +2714,30 @@ test('responde à documentação pela janela e o Reversa revisa na mesma sessão
   assert.deepEqual(w.errors,[]);
 });
 
+
+test('busca documental foca a linha exata dentro do código e preserva a prosa',async t=>{
+  const {page,folder,tab,button,errors}=await windowFor(t,'GuiaLocal');
+  const docs=path.join(folder,'_reversa_sdd');
+  await fs.mkdir(docs);
+  const body=['# Guia','','Texto anterior','','~~~js','primeira','AgulhaLab < 3 && x','última',
+    '~~~','','ProsaLab','','    exemplo','    IndentadoLab',''].join('\n');
+  await fs.writeFile(path.join(docs,'README.md'),body);
+  await button('Abrir GuiaLocal').click();
+  await tab('Documentação');
+  for(const [term,line] of [['AgulhaLab',7],['IndentadoLab',14],['ProsaLab',11]]){
+    await page.getByRole('searchbox',{name:'Buscar na documentação'}).fill(term);
+    const result=page.locator('.sdd-results button').filter({hasText:term});
+    assert.match(await result.innerText(),new RegExp('linha '+line+'\\b'));
+    await result.click();
+    const target=page.locator('.rs-document .cited-block');
+    assert.deepEqual(await target.evaluate(el=>[
+      el.dataset.sourceLine,el.textContent,!!el.closest('pre'),el===document.activeElement
+    ]),[String(line),body.split('\n')[line-1].trimStart(),term!=='ProsaLab',true]);
+    assert.equal(await page.locator('.rs-document pre').first().textContent(),'primeira\nAgulhaLab < 3 && x\núltima\n');
+    await button('Voltar ao mapa').click();
+  }
+  assert.deepEqual(errors,[]);
+});
 
 test('mapa da documentação usa o nível declarado, contextualiza a pergunta e permite consultar a árvore',async t=>{
   const {page,folder,tab,button,errors}=await windowFor(t,'GuiaLocal');

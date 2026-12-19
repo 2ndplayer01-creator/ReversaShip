@@ -47,7 +47,7 @@ async function allowedProject(projects, allowedFolder) {
 function documentationStatus(job) {
   if (!job) return 'indisponivel';
   if (job.awaitingApproval) return 'aguarda_aprovacao_no_app';
-  const closed = new Set();
+  const closed = new Set(job.answerReceipts?.map(r=>r.question));
   for (let i = job.events.length - 1; i >= 0; i--) {
     const event = job.events[i];
     if (event.type === 'question_closed') closed.add(event.id);
@@ -101,7 +101,7 @@ async function startMcp(config, adapter) {
       const p = await project();
       if (!p) return errorResult('Abra no ReversaShip a pasta exata configurada para o MCP.');
       if (stopped || cancel.aborted) return errorResult('A conexão MCP foi encerrada.');
-      const stillHolds = async () => !stopped && !cancel.aborted && (await project()) === p;
+      const stillHolds = async () => await authorized().catch(()=>false) && (await project()) === p && !cancel.aborted && !stopped;
       const outcome = route ? await adapter.dispatch(p,route,cancel,stillHolds) :
         await adapter.requestDocumentation(p,cancel,stillHolds);
       if (outcome?.status==='draft') {
@@ -126,7 +126,8 @@ async function startMcp(config, adapter) {
     finally { pending = false; }
   }
 
-  function protocol(cancel) {
+  function protocol() {
+    const cancellation=extra=>AbortSignal.any([extra.signal,extra.authInfo.signal]);
     const mcp = new McpServer({name:'reversaship', version});
     mcp.registerTool('reversaship_projeto', {
       description:'Mostra o nome do único projeto que o proprietário autorizou para esta conexão local. Não retorna caminhos ou arquivos.',
@@ -143,14 +144,15 @@ async function startMcp(config, adapter) {
       description:'Encaminha opções ao fluxo nativo escolhido, após confirmação no app. Documentação pode iniciar; as demais rotas só abrem o rascunho. O contexto de correção ou de função é um rascunho local, enviado ao executor somente se o proprietário revisar e responder no app.',
       inputSchema:z.strictObject({fluxo:z.enum(flowIds),profundidade:z.enum(depthOptions).optional(),
         organizacao:z.enum(layoutOptions).optional(),contexto:z.string().trim().min(1).max(600).optional()}),annotations:writes
-    }, async input => {
+    }, async (input,extra) => {
+      const cancel=cancellation(extra);
       const route=routeFor({...input,...(input.contexto ? {contexto:input.contexto.replace(/\r\n/g,'\n')} : {})});
       return route ? dispatch(cancel,route) : errorResult('Confira os campos permitidos nesta rota. Profundidade e organização são da documentação; contexto é só de correção ou função.');
     });
     mcp.registerTool('reversaship_documentar', {
       description:'Atalho para pedir o fluxo Documentar projeto no modo assistido. Requer confirmação no ReversaShip.',
       inputSchema:z.strictObject({}),annotations:writes
-    }, () => dispatch(cancel));
+    }, (_,extra) => dispatch(cancellation(extra)));
     const taskId=z.string().regex(/^[0-9a-f]{64}$/);
     mcp.registerTool('reversaship_tarefas', {
       description:'Lista as tarefas nativas reconhecidas no projeto autorizado, com estado e tipo de pendência. Não retorna títulos livres, arquivos, histórico de conversa ou logs.',
@@ -193,7 +195,8 @@ async function startMcp(config, adapter) {
     mcp.registerTool('reversaship_ajuda_resposta', {
       description:'Pede “Me ajude a responder” na pergunta de texto atual, só diante de dúvida real. Não use para fatos conhecidos, decisões claras ou ao consultar status. Use o id do pedido e a pergunta opaca retornada por reversaship_status. Só mostra a sugestão na interface; não lê o rascunho, não responde nem aprova. Uma consulta por pergunta.',
       inputSchema:z.strictObject({id:z.uuid(),pergunta:z.uuid()}),annotations:writes
-    }, async ({id,pergunta}) => {
+    }, async ({id,pergunta},extra) => {
+      const cancel=cancellation(extra);
       const p=await project(), request=p && scopedRequest(p,id);
       const job=request?.session && adapter.job(request.session);
       const help=job?.project===p?.key && currentHelp(request,job);
@@ -211,6 +214,59 @@ async function startMcp(config, adapter) {
     return mcp;
   }
 
+  const sessions=new Map();
+  const authorized=async()=>!stopped && (!adapter.authorized || await adapter.authorized());
+  const observation=adapter.observe && require('./mcp-observation.cjs').createObservation(
+    adapter,tasks,async()=>{
+      const p=await project();
+      return p && await authorized() && adapter.projects().includes(p)?p:null;
+    });
+
+  function closeSession(entry) {
+    if(entry.closed)return;
+    entry.closed=true;
+    sessions.delete(entry.id);
+    clearTimeout(entry.timer);
+    entry.observer.dispose();
+    void entry.mcp.close().catch(()=>{});
+  }
+  function expire(entry) {
+    clearTimeout(entry.timer);
+    if(!entry.closed && !entry.stream && !entry.pending)
+      entry.timer=setTimeout(()=>closeSession(entry),60000).unref();
+  }
+  async function createSession() {
+    const id=randomUUID();
+    const mcp=protocol();
+    const entry={id,mcp,pending:0,observer:observation.attach(mcp.server),
+      transport:new StreamableHTTPServerTransport({sessionIdGenerator:()=>id,enableJsonResponse:true})};
+    sessions.set(id,entry);
+    try { await mcp.connect(entry.transport); }
+    catch(error){closeSession(entry);throw error;}
+    return entry;
+  }
+
+  function openStream(entry,res) {
+    entry.stream=res;
+    // handleRequest stays pending for the lifetime of GET. Only a successful
+    // header write means the SDK has installed its standalone SSE stream.
+    const writeHead=res.writeHead;
+    res.writeHead=function(status,...args){
+      const result=writeHead.call(this,status,...args);
+      if(status===200 && entry.stream===res){
+        this.flushHeaders();
+        entry.observer.opened(res);
+      }
+      return result;
+    };
+    res.once('close',()=>{
+      if(entry.stream!==res)return;
+      entry.stream=null;
+      entry.observer.disconnected(res);
+      expire(entry);
+    });
+  }
+
   const server = http.createServer({requestTimeout:35000,headersTimeout:5000,keepAliveTimeout:2000}, async (req,res) => {
     const send = status => { if (!res.destroyed) {res.setHeader('Connection','close');res.statusCode=status;res.end();} };
     const host = server.address();
@@ -221,9 +277,31 @@ async function startMcp(config, adapter) {
       res.setHeader('WWW-Authenticate','Bearer');
       return send(401);
     }
-    if (req.method !== 'POST') {
-      res.setHeader('Allow','POST');
+    const sid=req.headers['mcp-session-id'];
+    if(!['POST','GET','DELETE'].includes(req.method)){
+      res.setHeader('Allow',observation?'POST, GET, DELETE':'POST');
       return send(405);
+    }
+    if(!await authorized().catch(()=>false)){
+      observation?.invalidate();
+      for(const entry of sessions.values())closeSession(entry);
+      return send(401);
+    }
+    if(req.method!=='POST'){
+      if(!observation||sid===undefined)return send(405);
+      const entry=sessions.get(sid);
+      if(!entry)return send(404);
+      if(req.method==='GET'){
+        if(entry.stream)return send(409);
+        if([...sessions.values()].filter(s=>s.stream).length>=8)return send(503);
+        clearTimeout(entry.timer);
+        openStream(entry,res);
+      }
+      try {
+        await entry.transport.handleRequest(req,res);
+        if(req.method==='DELETE' && res.statusCode===200)closeSession(entry);
+      } catch { if(!res.headersSent)send(500);else res.end(); }
+      return;
     }
     if (Number(req.headers['content-length']) > MAX_BODY) return send(413);
     if (!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type'] || '')) return send(415);
@@ -243,12 +321,38 @@ async function startMcp(config, adapter) {
       body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
     } catch { return send(400); }
     if (Array.isArray(body)) return send(400);
-    const abort = new AbortController();
-    const transport = new StreamableHTTPServerTransport({sessionIdGenerator:undefined,enableJsonResponse:true});
-    const mcp = protocol(abort.signal);
-    res.once('close', () => { abort.abort();void mcp.close().catch(() => {}); });
+    if(typeof body?.method==='string' && body.method.startsWith('resources/') && body.params) {
+      const param=body.method==='resources/list'?'cursor':'uri';
+      if(Object.keys(body.params).some(k=>k!==param && k!=='_meta'))return send(400);
+    }
+    const abort=new AbortController();
+    req.auth={signal:abort.signal};
+    const initialize=body?.method==='initialize' && !!observation;
+    let entry;
+    if(sid!==undefined) {
+      if(initialize)return send(400);
+      entry=sessions.get(sid);
+      if(!entry)return send(404);
+    } else if(initialize) {
+      if(sessions.size>=32)return send(503);
+      try { entry=await createSession(); } catch {return send(500);}
+    }
+    const transport=entry?.transport ?? new StreamableHTTPServerTransport({sessionIdGenerator:undefined,enableJsonResponse:true});
+    const mcp=entry?.mcp ?? protocol();
+    if(entry){entry.pending++;clearTimeout(entry.timer);}
+    const finish=()=>{
+      if(!res.writableFinished)abort.abort();
+      if(!entry)void mcp.close().catch(()=>{});
+      else {
+        entry.pending--;
+        if(initialize && (!res.writableFinished||res.statusCode!==200))closeSession(entry);
+        else expire(entry);
+      }
+    };
+    if(res.destroyed)return finish();
+    res.once('close',finish);
     try {
-      await mcp.connect(transport);
+      if(!entry)await mcp.connect(transport);
       if (!res.destroyed) await transport.handleRequest(req,res,body);
     } catch {
       if (!res.headersSent) send(500);
@@ -262,11 +366,13 @@ async function startMcp(config, adapter) {
       server.removeListener('error',reject);
       resolve();
     });
-  });
+  }).catch(error=>{observation?.close();throw error;});
   return {
     port:server.address().port,
     stop:() => {
       stopped=true;
+      for(const entry of sessions.values())closeSession(entry);
+      observation?.close();
       return new Promise(resolve => {
         server.close(resolve);
         server.closeAllConnections();

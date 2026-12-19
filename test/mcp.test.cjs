@@ -251,8 +251,9 @@ test('Windows routes calculator report, keeps approval native, and correlates ha
   await new Promise(resolve=>portProbe.listen(0,'127.0.0.1',resolve));
   const port=portProbe.address().port;
   await new Promise(resolve=>portProbe.close(resolve));
-  const install=JSON.parse((await run(process.execPath,[setupPath,'install','--profile',data,'--project',folder,
-    '--confirm-project',folder,'--port',String(port)],{windowsHide:true})).stdout);
+  await fs.writeFile(path.join(data,'mcp-local.json'),JSON.stringify({
+    schema:1,project:folder,port,token:randomBytes(32).toString('base64url')
+  }),{mode:0o600});
   const appEnv=Object.fromEntries(Object.entries(process.env).filter(([name])=>!name.startsWith('REVERSASHIP_MCP')));
   let app,client;
   t.after(async()=>{
@@ -328,7 +329,9 @@ test('Windows routes calculator report, keeps approval native, and correlates ha
     };
   });
   client=new Client({name:'reversaship-electron-test',version:'1'});
-  await client.connect(new StdioClientTransport({command:install.client.command,args:install.client.args,stderr:'pipe'}));
+  await client.connect(new StdioClientTransport({command:process.execPath,args:[setupPath,'connect','--profile',data],stderr:'pipe'}));
+  const observed=Promise.withResolvers();
+  client.setNotificationHandler(ResourceUpdatedNotificationSchema,({params})=>observed.resolve(params));
   const call=(name,args)=>client.callTool({name,arguments:args});
   assert.deepEqual((await call('reversaship_projeto',{})).structuredContent,{projeto:'CalculadoraMcp'});
   const denied=await call('reversaship_documentar',{});
@@ -374,6 +377,7 @@ test('Windows routes calculator report, keeps approval native, and correlates ha
     {project:key,entry:{skill:'reversa-debugger',args:[]},opts:{kind:'bug',route:'completo',control:'gated'},action:'start'}
   ]);
   assert(!((await fs.readFile(path.join(data,'workspace.json'),'utf8')).includes(context)));
+  const watched=await watchTask({client});
   const waiting=(await call('reversaship_status',{id:calculator.id})).structuredContent;
   assert.equal(waiting.status,'aguarda_resposta_no_app');
   assert.equal(waiting.ajuda.status,'pode_solicitar');
@@ -402,6 +406,10 @@ test('Windows routes calculator report, keeps approval native, and correlates ha
   await report.fill(context+' Confirmado no teste.');
   await page.getByRole('button',{name:'Enviar resposta',exact:true}).click();
   await page.getByText('Relato fixture recebido',{exact:true}).first().waitFor();
+  const completed=await observed.promise;
+  assert.equal(completed.uri,watched);
+  assert.equal(completed._meta['reversaship/evento'],'concluida');
+  await client.unsubscribeResource({uri:watched});
   assert.equal((await call('reversaship_status',{id:calculator.id})).structuredContent.status,'concluida');
   assert.equal((await helpCall()).isError,true);
   const bugLaunches=await app.evaluate(()=>globalThis.mcpLab.launches);
@@ -446,4 +454,365 @@ test('Windows routes calculator report, keeps approval native, and correlates ha
   ]);
   await page.getByText('Documentação fixture pronta',{exact:true}).first().waitFor();
   assert.equal((await call('reversaship_status',{id:started.structuredContent.id})).structuredContent.status,'documentado');
+  // Rotating only this fixture's grant invalidates the already connected bridge.
+  await fs.writeFile(path.join(data,'mcp-local.json'),JSON.stringify({
+    schema:1,project:folder,port,token:randomBytes(32).toString('base64url')
+  }));
+  await assert.rejects(client.readResource({uri:watched}));
+});
+
+const {ResourceUpdatedNotificationSchema}=require('@modelcontextprotocol/sdk/types.js');
+const {setTimeout:wait}=require('node:timers/promises');
+
+async function observationLab(t) {
+  const root=await fs.mkdtemp(path.join(os.tmpdir(),'rs-observe-'));
+  const folder=path.join(root,'project'), other=path.join(root,'other');
+  await Promise.all([fs.mkdir(folder),fs.mkdir(other)]);
+  const project={key:'private-key',name:'Local',folder}, foreign={key:'foreign',folder:other};
+  const token=randomBytes(32).toString('base64url');
+  const job={project:project.key,task:'private-task',token:randomUUID(),skill:'reversa',running:true,
+    events:[{type:'busy',seq:1,scope:'session'}]};
+  const jobs=[job,{...job,project:foreign.key,token:randomUUID()}], clients=[], listeners=new Set();
+  const lab={job,jobs,listeners,valid:true,reads:0,effects:0,projects:[project,foreign]};
+  const effect=()=>{lab.effects++;throw Error('unexpected business action')};
+  const server=await startMcp({project:folder,token,port:0},{
+    projects:()=>lab.projects,jobs:()=>{lab.reads++;return jobs},job:id=>jobs.find(j=>j.token===id),
+    authorized:async()=>lab.valid,observe:fn=>{listeners.add(fn);return ()=>listeners.delete(fn)},
+    dispatch:effect,requestDocumentation:effect,askAnswerHelp:effect
+  });
+  t.after(async()=>{
+    await Promise.all(clients.map(c=>c.close()));
+    await server.stop();
+    await fs.rm(root,{recursive:true,force:true});
+    assert.equal(listeners.size,0);
+    assert.equal(lab.effects,0);
+  });
+  const config={schema:1,project:folder,token,port:server.port};
+  await fs.writeFile(path.join(root,'mcp-local.json'),JSON.stringify(config),{mode:0o600});
+  lab.endpoint=new URL('http://127.0.0.1:'+server.port+'/mcp');
+  lab.headers={Authorization:'Bearer '+token};
+  lab.connect=async (stdio=false)=>{
+    const client=new Client({name:'same-name',version:'1'});
+    clients.push(client);
+    const notices=[], requests=[];
+    let next=Promise.withResolvers(), stream;
+    const transport=stdio ? new StdioClientTransport({command:process.execPath,
+      args:[setupPath,'connect','--profile',root],stderr:'pipe'}) :
+      new StreamableHTTPClientTransport(lab.endpoint,{requestInit:{headers:lab.headers},
+        fetch:async(url,init)=>{
+          requests.push(init.method);
+          if(init.method==='GET'){
+            stream=new AbortController();
+            init.signal=AbortSignal.any([init.signal,stream.signal]);
+          }
+          return fetch(url,init);
+        }});
+    client.setNotificationHandler(ResourceUpdatedNotificationSchema,({params})=>{
+      notices.push(params);next.resolve(params);next=Promise.withResolvers();
+    });
+    await client.connect(transport);
+    return {client,notices,requests,transport,disconnect:()=>stream.abort(),next:()=>next.promise};
+  };
+  lab.emit=(event,target=job)=>{
+    const report={seq:target.events.length+1,detail:'private-prompt',...event};
+    target.events.push(report);
+    for(const fn of listeners)fn(target,report);
+    return report;
+  };
+  return lab;
+}
+
+async function watchTask(peer,previous) {
+  const {client}=peer;
+  assert.equal(client.getServerCapabilities().resources.subscribe,true);
+  const {resources}=await client.listResources();
+  assert.equal(resources.length,1);
+  const {uri}=resources[0];
+  if(previous)assert.equal(uri,previous);
+  assert.doesNotMatch(JSON.stringify(resources),/private-|foreign/);
+  await client.subscribeResource({uri});
+  return uri;
+}
+
+async function observedSession(t) {
+  const {Sessions}=require('../desktop/sessions.cjs');
+  const lab=await observationLab(t), {job}=lab, project=lab.projects[0];
+  job.sequence=job.events.at(-1).seq;
+  const store={data:{projects:{[project.key]:project},sessions:{[job.token]:job}},save:async()=>{}};
+  const service=new Sessions(store,()=>{},async()=>assert.fail('Conta real inesperada'));
+  const detach=service.observeWork((task,event)=>{for(const fn of lab.listeners)fn(task,event)});
+  t.after(()=>{detach();service.close()});
+  const peer=await lab.connect(), uri=await watchTask(peer);
+  const snapshot=async()=>JSON.parse((await peer.client.readResource({uri})).contents[0].text);
+  const request={session:job.token,project:job.project,task:job.task};
+  const signals=service.signals(job);
+  function ask() {
+    const pending=signals.ask('Confirmar?','Exemplo',[{id:'decision',approval:true,
+      options:[{value:'decline',label:'Recusar'}]}]);
+    const question=job.activeApprovals.at(-1);
+    return async()=>{
+      await service.dispatch({...request,action:'answer',question,answerId:randomUUID(),value:{decision:'decline'}});
+      assert.deepEqual(await pending,{decision:'decline'});
+    };
+  }
+  return {job,project,service,store,peer,uri,snapshot,request,ask};
+}
+
+for(const reverse of [false,true])test('MCP 013 · duas aprovações no mesmo turno, gravação '+
+    (reverse?'invertida':'normal'),{timeout:10000},async t=>{
+  const {ask,job,store,peer,service,snapshot}=await observedSession(t);
+  const firstSave=Promise.withResolvers();
+  if(reverse)t.mock.method(store,'save',()=>firstSave.promise,{times:1});
+  const answerA=ask(), answerB=ask();
+  assert.equal(job.activeApprovals.length,2);
+  await new Promise(resolve=>setImmediate(resolve));
+  firstSave.resolve();
+  for(let i=0;i<200 && peer.notices.length<2;i++)await wait(10);
+  const events=()=>peer.notices.map(n=>n._meta['reversaship/evento']);
+  assert.deepEqual(events(),['pergunta','pergunta']);
+  const [a,b]=peer.notices.map(n=>n._meta['reversaship/versao']);
+  assert.ok(a && b && a!==b);
+  assert.equal((await snapshot()).versao,b);
+  await service.publish(job,{type:'question',id:job.activeApprovals[1]});
+  await wait(100);
+  assert.deepEqual(events(),['pergunta','pergunta']);
+  await answerB();
+  assert.equal((await snapshot()).versao,a);
+  await answerA();
+  const end=peer.next();
+  await service.publish(job,{type:'completed',scope:'work'});
+  await end;
+  assert.deepEqual(events(),['pergunta','pergunta','concluida']);
+  assert.equal(job.answerReceipts.length,2);
+});
+
+test('MCP 013 · cliente stdio recebe mudanças reais pelo HTTP sem consultar ou agir', {timeout:15000},async t=>{
+  const lab=await observationLab(t), peer=await lab.connect(true), passive=await lab.connect();
+  const uri=await watchTask(peer);
+  await peer.client.subscribeResource({uri});
+  const reads=lab.reads;
+  await wait(250);
+  assert.equal(lab.reads,reads);
+  const original=structuredClone(lab.job);
+  const first=peer.next();
+  const question=lab.emit({type:'question',id:'private-one'});
+  for(const fn of lab.listeners)fn(lab.job,question);
+  assert.equal((await first).uri,uri);
+  lab.emit({type:'question_closed',id:question.id});
+  const second=peer.next();
+  lab.emit({type:'question',id:'private-two'});
+  await second;
+  const state=await peer.client.readResource({uri});
+  assert.deepEqual(peer.notices.map(n=>n._meta['reversaship/evento']),['pergunta','pergunta']);
+  assert.equal(new Set(peer.notices.map(n=>n._meta['reversaship/versao'])).size,2);
+  assert.equal(JSON.parse(state.contents[0].text).versao,peer.notices[1]._meta['reversaship/versao']);
+  assert.doesNotMatch(JSON.stringify([state,peer.notices]),/private-|foreign/);
+  assert.deepEqual(passive.notices,[]);
+  assert.deepEqual({...lab.job,events:lab.job.events.slice(0,1)},original);
+  assert.equal(lab.job.events.length,4);
+});
+
+for(const count of [1,2])test('MCP 013 · recibos removem só as decisões respondidas, total '+count,
+  {timeout:10000},async t=>{
+    const {job,ask,snapshot,service}=await observedSession(t);
+    async function check(status) {
+      const state=await snapshot();
+      assert.deepEqual([state.status,documentationStatus(job)],[status,status]);
+      return state.versao;
+    }
+    const pending='aguarda_aprovacao_no_app';
+    const answerA=ask(), a=await check(pending);
+    assert.ok(a);
+    if(count===2){
+      const answerB=ask(), b=await check(pending);
+      assert.ok(b && b!==a);
+      await answerB();
+      assert.equal(await check(pending),a);
+    }
+    await answerA();
+    assert.equal(job.running,true);
+    assert.equal(job.answerReceipts.length,count);
+    assert.equal(await check('em_andamento'),null);
+    await service.publish(job,{type:'question',id:'pergunta-comum'});
+    assert.ok(await check('aguarda_resposta_no_app'));
+  });
+
+test('MCP 013 · só resultados de trabalho geram aviso terminal', {timeout:10000},async t=>{
+  const lab=await observationLab(t), peer=await lab.connect();
+  await watchTask(peer);
+  const before=peer.requests.length;
+  for(const event of [{type:'paused',scope:'work'},{type:'idle'},{type:'completed',scope:'step'},
+    {type:'failed',scope:'work',recoveryOnly:true},{type:'blocked',scope:'work'}])lab.emit(event);
+  for(const [type,interrupted] of [['failed',true],['failed',false],['completed',false]]){
+    lab.emit({type:'busy'});
+    const pending=peer.next();
+    lab.emit({scope:'work',type,interrupted});
+    await pending;
+    lab.emit({scope:'work',type,interrupted});
+  }
+  await wait(100);
+  assert.deepEqual(peer.notices.map(n=>n._meta['reversaship/evento']),['interrompida','falhou','concluida']);
+  assert.equal(peer.requests.length,before);
+});
+
+test('MCP 013 · queda do GET reconcilia pendência e nova ponte reata sem repetir', {timeout:15000},async t=>{
+  const lab=await observationLab(t), peer=await lab.connect();
+  const uri=await watchTask(peer), session=peer.transport.sessionId;
+  const pending=peer.next();
+  lab.emit({type:'question',id:'q'});
+  await pending;
+  peer.disconnect();
+  await wait(100);
+  const during=peer.next();
+  lab.emit({type:'question_closed',id:'q'});
+  lab.emit({type:'question',id:'q2'});
+  const second=await during;
+  assert.equal(peer.requests.filter(x=>x==='GET').length,2);
+  assert.equal(session,peer.transport.sessionId);
+  assert.notEqual(second._meta['reversaship/versao'],peer.notices[0]._meta['reversaship/versao']);
+  await peer.transport.terminateSession();
+  const fresh=await lab.connect(true);
+  await watchTask(fresh,uri);
+  const {contents}=await fresh.client.readResource({uri});
+  assert.equal(JSON.parse(contents[0].text).versao,second._meta['reversaship/versao']);
+  const end=fresh.next();
+  lab.emit({type:'question_closed',id:'q2'});
+  lab.emit({type:'completed',scope:'work'});
+  assert.equal((await end)._meta['reversaship/evento'],'concluida');
+  assert.equal(fresh.notices.length,1);
+  assert.equal(peer.notices.length,2);
+});
+
+test('MCP 013 · mesmo nome não transfere inscrição entre execuções ou projetos', {timeout:10000},async t=>{
+  const lab=await observationLab(t), peer=await lab.connect();
+  lab.jobs.push({...lab.job,task:'draft',token:randomUUID(),events:[],running:false});
+  const uri=await watchTask(peer);
+  await assert.rejects(peer.client.subscribeResource({uri:uri+'?extra=1'}));
+  lab.emit({type:'question',id:'other'},lab.jobs[1]);
+  const replacement={...lab.job,token:randomUUID(),events:[...lab.job.events]};
+  lab.jobs.push(replacement);
+  lab.emit({type:'question',id:'replacement'},replacement);
+  await assert.rejects(peer.client.readResource({uri}));
+  lab.projects.shift();
+  await assert.rejects(peer.client.subscribeResource({uri}));
+  await wait(100);
+  assert.deepEqual(peer.notices,[]);
+});
+
+test('MCP 013 · desinscrição e revogação impedem entrega e leitura obsoleta', {timeout:10000},async t=>{
+  const lab=await observationLab(t), a=await lab.connect(), b=await lab.connect();
+  const uri=await watchTask(a);
+  await watchTask(b,uri);
+  await a.client.unsubscribeResource({uri});
+  const next=b.next();
+  lab.emit({type:'question',id:'q'});
+  await next;
+  lab.emit({type:'failed',scope:'work'});
+  lab.valid=false;
+  await assert.rejects(b.client.readResource({uri}));
+  await assert.rejects(b.client.subscribeResource({uri}));
+  await wait(120);
+  assert.deepEqual(a.notices,[]);
+  assert.equal(b.notices.length,1);
+});
+
+test('MCP 013 · POST legado só conserva ferramentas, sessão inválida não usa esse caminho', {timeout:8000},async t=>{
+  const lab=await observationLab(t);
+  const call=(method,headers={})=>fetch(lab.endpoint,{method:'POST',
+    headers:{...lab.headers,...headers,Accept:'application/json, text/event-stream','Content-Type':'application/json'},
+    body:JSON.stringify({jsonrpc:'2.0',id:1,method})});
+  assert.equal((await (await call('tools/list')).json()).result.tools.length,8);
+  assert.ok((await (await call('resources/list')).json()).error);
+  assert.equal((await call('tools/list',{'mcp-session-id':randomUUID()})).status,404);
+  const peers=await Promise.all(Array.from({length:5},()=>lab.connect()));
+  assert.equal((await peers[0].client.listTools()).tools.length,8);
+  const {client}=peers[0];
+  const uri=await watchTask(peers[0]);
+  for(let i=0;i<64;i++)lab.jobs.push({...lab.job,task:'task'+i,token:randomUUID()});
+  const page=await client.listResources();
+  assert.equal(page.resources.length,64);
+  assert.ok(page.nextCursor);
+  const last=await client.listResources({cursor:page.nextCursor});
+  assert.deepEqual(last.resources.map(r=>r.uri),[uri]);
+  await client.readResource({uri});
+});
+
+test('MCP 013 · queda do Antigravity durante o prompt preserva a retomada',{timeout:15000},async t=>{
+  const {Antigravity}=require('../desktop/antigravity.cjs');
+  const {antigravity}=require('../desktop/antigravity-cli.cjs');
+  const {JsonRpc}=require('../desktop/process.cjs');
+  const {job,project,service,peer,uri,snapshot,request}=await observedSession(t);
+  const settings={acct:antigravity.id,provider:'google',model:'chosen',approvalsReviewer:'user'};
+  Object.assign(job,{version:'1',skill:'reversa-brainstorm',running:false,settings:{...settings},
+    dispatched:true,providerSession:'one',answers:[],messages:[],entry:{skill:'reversa-brainstorm'}});
+
+  // Local ACP over stdio. Only a prompt in the loaded session causes the expected exit.
+  function server() {
+    const configOptions=['mode','model'].map((id,i)=>({id,type:'select',currentValue:'other',
+      options:[{value:i?'chosen':'default'}]}));
+    require('node:readline').createInterface({input:process.stdin}).on('line',line=>{
+      const {id,method,params}=JSON.parse(line);
+      const reply=result=>console.log(JSON.stringify({jsonrpc:'2.0',id,result}));
+      if(method==='initialize')return reply({protocolVersion:1,agentCapabilities:{loadSession:true}});
+      if(params.sessionId!=='one')process.exit(2);
+      if(method==='session/load')return reply({configOptions});
+      if(method==='session/set_config_option'){
+        configOptions.find(o=>o.id===params.configId).currentValue=params.value;
+        return reply({configOptions});
+      }
+      process.exit(method==='session/prompt' && configOptions[1].currentValue==='chosen'?1:2);
+    });
+  }
+  const driver=new Antigravity(project,service.signals(job),antigravity,null,async()=>({
+    home:project.folder,verify:async()=>{},
+    open:()=>new JsonRpc(process.execPath,['-e','('+server.toString()+')()'],{cwd:project.folder,env:{}})
+  }));
+  service.live.set(job.token,driver);
+  await driver.connect();
+  await driver.start(settings,'one');
+  const notice=peer.next();
+  await service.dispatch({...request,action:'resume'});
+  const update=await notice, last=job.events.findLast(e=>e.scope==='work');
+  assert.equal(update.uri,uri);
+  assert.equal(last.type,'failed');
+  assert.match(last.detail,/encerrou a conexão \(1\)/);
+  assert.equal(job.providerSession,'one');
+  assert.deepEqual(job.settings,settings);
+  assert.deepEqual([last.interrupted,update._meta['reversaship/evento'],(await snapshot()).status],
+    [true,'interrompida','interrompida']);
+  assert.equal(peer.notices.length,1);
+});
+
+test('MCP 013 · perda do processo no turno chega à ponte com a mesma tarefa', {timeout:15000},async t=>{
+  const {Sessions}=require('../desktop/sessions.cjs');
+  const {JsonRpc}=require('../desktop/process.cjs');
+  const lab=await observationLab(t), {job}=lab, project=lab.projects[0];
+  Object.assign(job,{version:'1',skill:'reversa-brainstorm',running:false,sequence:1,
+    settings:{acct:'fixture',model:'fixture'},dispatched:true,providerSession:'fixture',
+    answers:[],messages:[],entry:{skill:'reversa-brainstorm'}});
+  const store={data:{projects:{[project.key]:project},sessions:{[job.token]:job}},save:async()=>{}};
+  const service=new Sessions(store,()=>{},async()=>({provider:'fixture'}));
+  const detach=service.observeWork((task,event)=>{for(const fn of lab.listeners)fn(task,event)});
+  t.after(()=>{detach();service.close()});
+  const peer=await lab.connect(true);
+  const uri=await watchTask(peer);
+  let turns=0;
+  service.live.set(job.token,{
+    async turn(){
+      turns++;
+      await service.publish(job,{type:'step',title:'private-stage',id:'step'});
+      const rpc=new JsonRpc(process.execPath,['-e','process.exit(1)'],{cwd:project.folder,env:{}});
+      return new Promise((resolve,reject)=>{rpc.onClose=reject});
+    },
+    close(){}
+  });
+  const notice=peer.next();
+  await service.dispatch({session:job.token,task:job.task,project:job.project,action:'resume'});
+  const update=await notice;
+  assert.equal(update._meta['reversaship/evento'],'interrompida');
+  assert.equal(update.uri,uri);
+  assert.equal(job.events.find(e=>e.interrupted).stage,'private-stage');
+  assert.doesNotMatch(JSON.stringify(update),/private-|executor/);
+  assert.equal(turns,1);
+  assert.equal(peer.notices.length,1);
 });

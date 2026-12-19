@@ -21,6 +21,9 @@
 - 🟢 R13a · Dado uma tarefa pendente livre, quando a pessoa arquiva, então o registro recebe archivedAt.
 - 🟢 R13b · Dado uma sessão com turno ativo, quando a disponibilidade é calculada, então arquivar fica indisponível.
 
+- 🟢 R04c · Uma tarefa com resultado em Falhou entra no histórico após os filtros de arquivo e vínculo. Só o estado de falha não fecha o ramo da Casa de máquinas (app/work-manager.js:182–185 e app/project-list.js:104–122).
+- 🟢 R13c · Fora da sessão atual, uma falha livre de bloqueios e sem heldWith admite arquivamento (app/workspace.js:6150–6155).
+
 ## Prioridade e rastreabilidade
 
 🟡 Must para R03, R04, R13 por controlarem o resultado principal do fluxo. Classificação técnica inferida.

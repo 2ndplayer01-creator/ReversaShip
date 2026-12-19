@@ -20,7 +20,7 @@ const localEvents = job => Array.isArray(job?.events) ? job.events : [];
 
 function taskState(job) {
   if (job.awaitingApproval) return {status:'aguarda_aprovacao_no_app',pendencia:'aprovacao_no_app'};
-  const closed = new Set(), events = localEvents(job);
+  const closed = new Set(job.answerReceipts?.map(r=>r.question)), events = localEvents(job);
   for (let i=events.length-1; i>=0; i--) {
     const e=events[i];
     if (e.type==='question_closed') closed.add(e.id);
@@ -48,8 +48,7 @@ function createTaskCatalog(adapter) {
   function idFor(project, job) {
     return createHmac('sha256',key).update(JSON.stringify([project.key,job.task])).digest('hex');
   }
-  function list(project) {
-    const jobs=adapter.jobs?.() || [];
+  function list(project,jobs=adapter.jobs?.() || []) {
     const result = new Map();
     // The desktop store inserts a new native session before starting its executor.
     // Use the latest saved session per task, without exposing native session keys.

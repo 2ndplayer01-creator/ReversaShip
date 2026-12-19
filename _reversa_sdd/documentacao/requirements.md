@@ -1,12 +1,10 @@
 # Documentação, respostas e site · Requisitos
 
-> **Atualização 0.1.44:** a ação **Aplicar na pasta do projeto**, o contrato IPC docs-copy e a rotina applyDocuments foram retirados. R08/R08a/R08b e os critérios de cópia abaixo são históricos. A aba lê os originais; a geração do site permanece separada.
-
 ## Responsabilidades e regras
 
 🟢 **R07** · Gravar respostas somente na revisão correspondente (desktop/documentation-review.cjs · fillDocumentationAnswers).
 
-🟢 **R08** · Preservar documentos existentes ao aplicar cópia (desktop/projects.cjs · applyDocuments).
+🟢 **R08** · A partir da [0.1.44](../adendo-0.1.44.md), consultar os originais na saída do projeto. O contrato anterior de cópia foi retirado. O site mantém saída própria (desktop/projects.cjs:284–304 e desktop/main.cjs:165–167).
 
 🟢 **R15** · Separar a referência de arquivo da posição citada (app/documentation.js · resolveLink).
 
@@ -18,8 +16,8 @@
 
 - 🟢 R07a · Dado um ID pendente e texto preenchido, quando a revisão coincide, então a resposta entra como citação.
 - 🟢 R07b · Dado uma revisão alterada, quando a pessoa envia respostas antigas, então a gravação é rejeitada.
-- 🟢 R08a · Dado um nome livre, quando a cópia é solicitada, então o arquivo novo conta em copied.
-- 🟢 R08b · Dado um nome ocupado, quando a escrita exclusiva encontra EEXIST, então o existente é preservado e conta em preserved.
+- 🟢 R08a · Ao abrir ou atualizar, ler os Markdown no diretório configurado. Contabilizar os arquivos omitidos sem criar uma segunda pasta.
+- 🟢 R08b · Sem _reversa_docs/index.html, recusar a abertura do site. A consulta dos documentos permanece independente.
 - 🟢 R15a · Dado um destino interno com linha, quando o link é resolvido, então arquivo e linha são retornados separadamente.
 - 🟢 R15b · Dado um caminho absoluto Windows de outro projeto, quando o link é resolvido, então a navegação é recusada.
 
@@ -31,4 +29,7 @@
 
 ## Revisão 0.1.40
 
-🟢 **R21** · Separar nível declarado, cobertura e disponibilidade dos arquivos. Na busca, localizar o texto por arquivo e linha. (desktop/document-metadata.cjs:25–43 e app/sdd-map.js:65–101)
+🟢 **R21** · Separar nível declarado, cobertura e disponibilidade dos arquivos. Na busca, localizar o texto por arquivo e linha. (desktop/document-metadata.cjs:25–43 e app/sdd-map.js:65–85,130–153)
+
+- 🟢 R21a · Com as cinco fases pendentes, mesmo com todos os arquivos e nível completo, mostrar cobertura parcial.
+- 🟢 R21b · Se só o caminho corresponder a todos os termos, apontar a linha 1. Um título correspondente precede uma linha comum.

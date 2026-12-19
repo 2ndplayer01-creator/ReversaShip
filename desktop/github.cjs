@@ -5,6 +5,8 @@ const { available, execute, spawnTracked } = require('./process.cjs');
 const { recordedDelivery } = require('./delivery-receipt.cjs');
 const { assertPublishTree } = require('./git-hygiene.cjs');
 const { FirstPublication } = require('./github-first.cjs');
+const { Repositories } = require('./github-repositories.cjs');
+const { inspectLocal } = require('./github-local.cjs');
 
 function parseRemote(text) {
   const raw = text.trim();
@@ -31,6 +33,7 @@ class GitHub {
     this.notify = notify;
     this.processes = new Map();
     this.first = new FirstPublication(this);
+    this.repositories = new Repositories(this);
   }
 
   async binary() {
@@ -149,6 +152,11 @@ class GitHub {
   }
 
   async inspect(project) {
+    const [info,local] = await Promise.all([this.publicationInfo(project),inspectLocal(this,project)]);
+    return {...info,local};
+  }
+
+  async publicationInfo(project) {
     const target = await this.target(project);
     if (target && project.githubFirstCommit) {
       return { target: null, suggested: project.github || null, accounts: this.accounts(),
@@ -194,7 +202,7 @@ class GitHub {
   }
 
   async repositoryIdentity(project) {
-    const inspected = await this.inspect(project);
+    const inspected = await this.publicationInfo(project);
     const selected = project.github || inspected.suggested;
     const account = inspected.accounts.find(item => item.id === selected && item.push);
     if (!account || !inspected.target) return null;

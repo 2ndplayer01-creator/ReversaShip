@@ -1,6 +1,6 @@
-# Perguntas para validação · ReversaShip 0.1.40
+# Perguntas para validação · ReversaShip
 
-Q01 permanece aberta por orientação do responsável. UNC e unidades mapeadas seguem sem homologação. A validação da letra após resolução está no código (app/workspace.js:2193 e desktop/projects.cjs:15–21). Q02 registra a resposta histórica da 0.1.36. Não informe dados de conta ou caminhos reais.
+Revisão de 19/12/2026 sobre a fonte local 0.2.3. Q01 segue aberta por orientação do responsável. A interface aceita a sintaxe UNC (app/workspace.js:2138–2147,2247), mas o desktop no Windows exige letra após a resolução. Não há homologação registrada de UNC ou unidades mapeadas. Q02 conserva o relato da 0.1.36. Q03 registra um achado para a revisão geral, com validação gráfica pendente no Linux. Não informe contas ou caminhos reais.
 
 ## Q01 · Pastas de rede no Windows
 
@@ -31,3 +31,21 @@ Q01 permanece aberta por orientação do responsável. UNC e unidades mapeadas s
 **Resposta:**
 
 > Na verificação da 0.1.36 instalada no Windows em 17/12/2026, a integração com o Codex funcionou para consultar o catálogo de uma conta já conectada, iniciar Documentar o app, responder à entrevista e gerar os documentos desta cópia. Não foi testado um login novo. Não localizei homologação operacional desta versão em GitHub, Compose ou entrega real por SSH. A reconstrução limpa e os 40 testes automatizados passaram em uma cópia separada, incluindo contratos simulados de atualização. São evidências externas a esta extração e não certificam produção. Não há atestado de homologação formal dessas integrações nos registros revisados.
+
+---
+
+## Q03 · Caminhos locais no Linux
+
+**Contexto:** A rotina de primeira abertura aceita a base Linux em desktop/project-base.cjs:7–28. No formulário, a pasta do seletor volta ao campo de texto. Em teste isolado, absoluteFolder recusou /home/exemplo/Projetos/App e aceitou um caminho com letra de unidade (app/workspace.js:2138–2147,2220–2226,2244–2248).
+
+**Spec afetada:** [Projetos · R11 e R18](projetos/requirements.md)
+
+**Pergunta:** No Linux, quais operações devem aceitar caminhos locais absolutos como /home/exemplo/Projetos/App, tanto digitados quanto escolhidos pelo diálogo?
+
+**Impacto:** Define se a rejeição do caminho em Criar ou Abrir é uma divergência da regra de produto. A confirmação do escopo não comprova funcionamento da janela.
+
+✅ Respondida quanto ao tratamento documental em 19/12/2026. A validação da janela continua pendente.
+
+**Resposta:**
+
+> Registre a divergência de caminhos no Linux como achado para a revisão geral: o resultado da função isolada é evidência parcial, ainda falta conferir a janela em Linux.

@@ -136,6 +136,7 @@ class JsonRpc {
   fail(error) {
     if (this.closed) return;
     this.closed = true;
+    if (!this.closing && this.child.pid) error.executorDisconnected = true;
     for (const entry of this.pending.values()) {
       clearTimeout(entry.timer);
       entry.reject(error);
@@ -145,6 +146,7 @@ class JsonRpc {
   }
 
   close() {
+    this.closing = true;
     if (!this.closed) this.child.kill();
   }
 }

@@ -9,13 +9,18 @@ stateDiagram-v2
     EmAndamento --> Aguardando : pergunta
     Aguardando --> EmAndamento : resposta
     EmAndamento --> Pausada : pausa
-    EmAndamento --> Interrompida : interrupção
+    EmAndamento --> Interrompida : perda comprovada do turno
+    EmAndamento --> Falhou : falha comum
+    Falhou --> Arquivada : elegível fora da sessão
+    Interrompida --> Disponivel : conferir ponto salvo
     Pausada --> Arquivada : elegível
     Pendente --> Arquivada : elegível
     Arquivada --> Disponivel : restaurar
     Disponivel --> EmAndamento : retomar
     EmAndamento --> Encerrada : entrega validada
 ```
+
+🟢 Com resultado, Falhou e Interrompida podem aparecer no histórico. Um aviso MCP de pergunta não muda o estado nem responde pelo usuário (app/work-manager.js:182–185 e desktop/mcp-observation.cjs:78–89).
 
 Em app/work-manager.js, waiting também reconhece Aguarda tarefa vinculada, Para continuar, Aguarda sua resposta, Bloqueada, Conferir registro e Revisão disponível. Sugerida alimenta Sugestões. Arquivada é uma projeção de archivedAt. Encerrado pela sessão é outro marcador de fechamento em roomFilter.
 

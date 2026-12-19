@@ -20,6 +20,7 @@ const openrouter=require('./openrouter.cjs');
 const anthropic=require('./anthropic.cjs');
 const { saveAssistantModel } = require('./assistant-models.cjs');
 const { GitHub } = require('./github.cjs');
+const { inspectLocal, repositoryURL } = require('./github-local.cjs');
 const { identityOf, singleLogin } = require('./account-login.cjs');
 const { recordedDelivery } = require('./delivery-receipt.cjs');
 const { linkVerifiedProfile } = require('./account-link.cjs');
@@ -41,7 +42,7 @@ const { mcpConfiguration, startMcp } = require('./mcp-server.cjs');
 const { readInstalledMcp } = require('./mcp-install.cjs');
 const { createMcpDesktop } = require('./mcp-desktop.cjs');
 const { answerHelpTarget } = require('./mcp-handoff.cjs');
-let mcpServer, mcpConfig, mcpConfigError;
+let mcpServer, mcpConfig, mcpConfigError, installedMcp=false;
 try { mcpConfig = mcpConfiguration(process.env); }
 catch (error) { mcpConfigError = error; }
 let rootFolder;
@@ -267,7 +268,17 @@ function setupMcp() {
     entry.report(currentHelp(entry)?receipt.helpState:'cancelada_no_app');
     return true;
   });
+  let revoked=false;
   void startMcp(mcpConfig,{
+    observe:listener=>sessions.observeWork(listener),
+    authorized:async()=>{
+      if(exiting||revoked)return false;
+      if(!installedMcp)return true;
+      const current=await readInstalledMcp(store.folder).catch(()=>null);
+      if(!current || current.token!==mcpConfig.token || current.project!==mcpConfig.project ||
+          current.port!==mcpConfig.port)revoked=true;
+      return !revoked&&!exiting;
+    },
     projects:() => Object.values(store.data.projects),
     dispatch:bridge.dispatch,
     draftStatus:bridge.draftStatus,
@@ -666,7 +677,26 @@ function registerHandlers() {
     await shell.openExternal('https://' + host + '/login/device');
     return true;
   });
-  handle('github-info', key => github.inspect(projectAt(key)));
+  handle('github-info', async request => {
+    if (request?.localOnly !== true) return github.inspect(projectAt(request));
+    // Skip publicationInfo, which may verify accounts against GitHub.
+    const local = await inspectLocal(github, projectAt(request.key));
+    return {
+      repository: repositoryURL(local.origin)?.full ?? null,
+      branch: local.branch === 'HEAD destacado' ? null : local.branch
+    };
+  });
+  handle('github-repos', ({account,page}) => github.repositories.list(account,page));
+  handle('github-preview', ({key,mode,account,url,folder}) =>
+    github.repositories.preview({mode,account,url,folder},mode==='link'?projectAt(key):null));
+  handle('github-confirm', ({key,ticket,action}) => {
+    const service=github.repositories;
+    const project=action==='link'?projectAt(key):null;
+    const scope=project || service.tickets.get(ticket)?.state.dest;
+    if (!scope) throw Error('Verifique a origem novamente.');
+    return sessions.exclusive(scope,()=>service.confirm(ticket,action,project));
+  });
+  handle('github-cancel', ticket => github.repositories.cancel(ticket));
   handle('github-select', ({ key, id }) => github.select(projectAt(key), id));
   handle('github-first', ({ key, ...input }) => {
     const project = projectAt(key);
@@ -708,7 +738,7 @@ else {
     const { dockerTrials } = require('./docker-trials.cjs');
     void dockerTrials.open(store.folder);
     if (process.env.REVERSASHIP_MCP === undefined) {
-      try { mcpConfig = await readInstalledMcp(store.folder); }
+      try { mcpConfig = await readInstalledMcp(store.folder); installedMcp=!!mcpConfig; }
       catch (error) { mcpConfigError = error; }
     }
     firstUse = !store.data.projectBase && !store.data.view && [store.data.projects,store.data.accounts,store.data.sessions].every(values => !Object.keys(values).length);

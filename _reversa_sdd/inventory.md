@@ -1,6 +1,10 @@
-# Inventário do ReversaShip 0.1.36
+# Inventário do ReversaShip · fonte local 0.2.3
 
-> **Atualização 0.2.3** · As contagens abaixo registram a extração original. O [mapa atual](../test/medallion-suites.json) inclui 46 suítes, com uma em Ouro, 36 em Prata e nove em Bronze. O [replay](../scripts/test-tour-desktop.cjs) roda separadamente. Os [controles negativos](../test/medallion-controls.cjs) são uma verificação adicional da sensibilidade dos testes.
+🟢 Em 19/12/2026, a [matriz](traceability/code-spec-matrix.md) cobre 30 arquivos em app, 87 em desktop, 9 em scripts e 56 em test. Os 182 incluem recursos locais como o CLI embarcado. Há mais 9 entradas de build, ops e configuração na raiz. A relação entre disco e test/medallion-suites.json cobre 48 suítes, com 2 em Ouro, 37 em Prata e 9 em Bronze. O replay segue separado. As diferenças desde a candidata estão nas entregas [013](../CHANGELOG.md#024), [014](../CHANGELOG.md#024) e [015](../CHANGELOG.md#024).
+
+## Histórico de inventários · 0.1.36 até a candidata 0.2.3
+
+> **Atualização 0.2.3** · As contagens abaixo registram a extração original. O [mapa de testes](../test/medallion-suites.json) inclui 46 suítes, com uma em Ouro, 36 em Prata e nove em Bronze. O [replay](../scripts/test-tour-desktop.cjs) roda separadamente. Os [controles negativos](../test/medallion-controls.cjs) são uma verificação adicional da sensibilidade dos testes.
 
 🟢 CONFIRMADO pelo manifesto e pela árvore desta cópia. O produto é uma interface Windows Electron. O motor Reversa de Sandeco Macedo tem versão própria (1.3.7). As pastas de instalação do motor ficam fora da contagem.
 

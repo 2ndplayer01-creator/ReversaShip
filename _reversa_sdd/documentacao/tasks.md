@@ -1,7 +1,5 @@
 # Documentação, respostas e site · Verificações de manutenção
 
-> **Atualização 0.1.44:** a ação **Aplicar na pasta do projeto**, o contrato IPC docs-copy e a rotina applyDocuments foram retirados. R08/R08a/R08b e os critérios de cópia abaixo são históricos. A aba lê os originais; a geração do site permanece separada.
-
 🟡 Ordem sugerida para testes com dados sintéticos e adaptadores simulados. Os itens não indicam execução.
 
 ## 1 · R07
@@ -12,9 +10,8 @@
 
 ## 2 · R08
 
-- [ ] 🟢 Reproduzir o contrato de desktop/projects.cjs · applyDocuments. Preservar documentos existentes ao aplicar cópia.
-- [ ] 🟢 Conferir o caso de recusa ou exceção. Dado um nome ocupado, quando a escrita exclusiva encontra EEXIST, então o existente é preservado e conta em preserved.
-- 🟢 Critério de pronto · Dado um nome livre, quando a cópia é solicitada, então o arquivo novo conta em copied.
+- [ ] 🟢 Conferir leitura na pasta de saída e o contador de omissões com um arquivo além do limite. Verificar que a consulta não cria cópias.
+- [ ] 🟢 Tentar abrir o site sem índice e verificar a recusa sem perda de documentos.
 
 ## 3 · R15
 
@@ -26,4 +23,4 @@
 
 ## Cenários adicionais da 0.1.40 · propostos
 
-- [ ] 🟢 R21 · Simular nível completo sem comprovação das fases, remover um canônico da amostra e conferir cobertura parcial. Buscar texto e verificar arquivo e linha.
+- [ ] 🟢 R21 · Simular nível completo sem comprovação das fases, remover um canônico da amostra e conferir cobertura parcial. Buscar uma palavra presente em título e corpo, depois apenas no caminho. Conferir arquivo e linha.

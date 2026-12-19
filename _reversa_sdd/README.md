@@ -1,5 +1,32 @@
 # Documentação do ReversaShip
 
+## ReversaShip 0.2.4 · 19/12/2026
+
+**Entrega 016** · Em **Ambiente e produção → Guia da Vercel**, consulte o repositório GitHub e a branch local e veja como importar o projeto na Vercel. O guia abre somente quando solicitado. As [notas da 0.2.4](../CHANGELOG.md#024) registram o que foi validado nesta entrega.
+
+O manifesto indica 0.2.4. Esta revisão cobre [observação MCP](../CHANGELOG.md#024), [vínculo, clone e fork no GitHub](../CHANGELOG.md#024) e [tutorial](../CHANGELOG.md#024). Os cinco módulos permanecem na mesma saída de nível completo. As notas datadas preservam o escopo de cada verificação anterior.
+
+Consulte [regras vigentes](domain.md), [cobertura por arquivo](traceability/code-spec-matrix.md), [impacto](traceability/spec-impact-matrix.md), [confiança](confidence-report.md) e [validações pendentes](gaps.md). O estado inicial do motor ainda registra cinco fases pendentes. O mapa pode indicar cobertura parcial mesmo quando a inspeção de arquivos passa.
+
+**Ao abrir um projeto**, a escolha manual usa o caminho exato. No Linux, a validação da base inicial e a do formulário são distintas. O teste isolado indica uma possível divergência nos caminhos. A [revisão geral](gaps.md) ainda precisa conferir a janela no Linux. A revisão de documentação para Criar uma função vale apenas para a tarefa confirmada, conforme [R05](trabalho/requirements.md).
+
+## Observação MCP 013
+
+**Notas da correção local posterior à 0.2.3 · 19/12/2026.** Base `060fba8` com diff local. Sem nova tag, publicação, instalação ou migração de perfil. Naquele momento, o manifesto ainda indicava 0.2.3.
+
+- **Perguntas e resultados.** O cliente que escolhe uma tarefa iniciada e se inscreve recebe avisos de pergunta pendente, conclusão, falha e interrupção inesperada. Uma espera por decisão, pausa, cancelamento solicitado ou saída do observador não identifica perda da execução. As oito ferramentas e as confirmações nativas permanecem disponíveis. Veja [como acompanhar uma tarefa](../mcp-local.md#acompanhar-uma-tarefa-por-avisos) e o [papel do operador](../docs-mcp-operador.md#observação-de-trabalho-iniciado).
+- **Trabalho.** Em perda comprovada de execução local, a aba distingue **Interrompida** de **Falhou**, mostra a etapa ou indica que ela não foi registrada. Confira o ponto salvo antes de escolher **Retomar trabalho**. Se surgir uma revisão protegida, siga a conferência do pedido ou recibo. A observação não responde, aprova ou inicia nada.
+- **Identidade.** O recurso identifica projeto, tarefa e sessão nativa. A inscrição pertence à sessão MCP. Na reabertura do canal de eventos o servidor reconcilia a mudança elegível. Em uma nova ponte, inscreva-se explicitamente na mesma URI e compare a versão com a última observada. Vínculo inválido, ambíguo ou expirado exige nova seleção. Após reiniciar o servidor, a URI antiga não é recuperável.
+- **Limites.** O SDK 1.32.3 recusou reutilizar um transporte sem sessão. Na prova sem reconciliação recebeu os eventos 1 e 3, perdendo o 2 emitido durante a queda. O produto usa Streamable HTTP com sessão no loopback e ponte stdio. O servidor admite até 32 sessões, oito canais de eventos simultâneos, 64 inscrições por sessão e 64 itens por página. Após 60 segundos sem conexão nem requisição ativa, a sessão pode expirar. A fila retém até 64 referências por inscrição e prioriza o estado mais recente em sobrecarga. Não há recibo de leitura, histórico durável de avisos ou garantia de entrega única após falha de rede. A autorização local é por projeto. Não se atesta a identidade pessoal de clientes que compartilham uma credencial.
+
+### Validação Windows da 013
+
+Em Windows com Node 24.18.0, a [matriz Medallion](../test/MEDALLION.md#observação-mcp-013) e o disco mantiveram os mesmos 46 arquivos sem repetição. O comando `node --test --test-concurrency=1 --test-reporter=spec --test-skip-pattern="owner confirms one project" test/*.test.cjs`, com Git limitado a file, registrou **478 aprovações, zero falhas e seis casos pulados** em 484 resultados. Ficaram desativados quatro casos opcionais da janela, Ollama real e o caso exclusivo de Linux. O filtro excluiu separadamente o teste de instalação e registro do cliente. O replay em Electron percorreu 84 passos a 100% e 200% sem rede. A rodada ampla acompanhou ajustes de revisão. A repetição focada final passou nos 19 casos e não se soma à contagem ampla.
+
+Os [testes de transporte](../test/mcp.test.cjs) exercitaram clientes SDK, servidor HTTP e ponte stdio reais, inclusive o encaminhamento do desktop. Uma queda do GET preservou a sessão e recuperou uma pergunta surgida no intervalo. Um ensaio separado recebeu HTTP 404 após 62,5 segundos de desconexão. A revogação durante o envio revelou uma corrida corrigida antes da validação final. A saída deliberada de um subprocesso Node de laboratório simulou a perda inesperada do executor. A [janela real](../test/desktop.test.cjs) usou eventos de teste para conferir a etapa, a navegação e a ausência de ações até o clique. Contas, autorizações, projetos e executores eram de teste. Não houve inferência paga ou verificação de clientes externos.
+
+A SDD continua única, de nível completo e com cinco módulos. Retomada local em `_reversa_forward/013-notificacoes-mcp/`, com ações, progresso, impacto, vigilância e resultado Windows. A 002 permanece pausada. As notas da 0.2.3 abaixo registram a revisão anterior.
+
 ## Candidata local 0.2.3 · 19/12/2026
 
 Consulte o [tutorial de 84 passos e a validação em dois níveis de zoom](adendo-0.2.3.md#tutorial-interativo). Comece pela [auditoria Medallion](adendo-0.2.3.md#auditoria-medallion), pelo [inventário das 46 suítes e do replay](../test/MEDALLION.md) e pelas [provas de sensibilidade](adendo-0.2.3.md#controles-negativos). Consulte a [validação final no Windows](adendo-0.2.3.md#validação-final-no-windows) e o [ponto de retomada no Linux](adendo-0.2.3.md#retomada-da-candidata).
@@ -100,7 +127,7 @@ A entrada **Iniciar projeto** separa **Neste computador** de **Produção por SS
 | Pedido personalizado | Pedido em texto livre com assistência de redação opcional |
 | Mais fluxos e especialidades | Precificação, princípios, mapas, gráficos, identidade visual e ajuda. O catálogo também associa análise de telas, dados, design, retomada, sincronização e diagnóstico aos fluxos correspondentes. |
 
-A documentação completa é pré-condição para a correção comum e a criação de funções. A inspeção de uma área é uma exceção. O ritmo de execução e a preferência de perguntas são independentes. Reunir dúvidas para o final preserva as aprovações obrigatórias.
+A correção comum exige cobertura. Criar uma função também aceita a revisão específica da tarefa nas condições de R05. A inspeção de uma área é uma exceção. O ritmo de execução e a preferência de perguntas são independentes. Reunir dúvidas para o final preserva as aprovações obrigatórias.
 
 ## Por que uma tarefa mudou de lugar?
 
@@ -108,7 +135,7 @@ A aba Tarefas reúne pendências por prioridade e separa sugestões, resultados 
 
 ## Integrações e manutenção
 
-O projeto oferece Codex, Google Antigravity, Claude por API, OpenRouter e Ollama local. O GitHub do projeto trata conta e envio de commits. Ambiente e produção trata cópia local, testes e destino por SSH. Uma transferência de revisão não comprova que o serviço foi ativado ou verificado. [Contratos de integração](integracoes/contracts.md).
+O projeto oferece Codex, Google Antigravity, Claude por API, OpenRouter e Ollama local. O GitHub do projeto trata conta, vínculo e envio de commits. Iniciar projeto também permite importar do GitHub. Ambiente e produção trata cópia local, testes e destino por SSH. Uma transferência de revisão não comprova que o serviço foi ativado ou verificado. [Contratos de integração](integracoes/contracts.md).
 
 - [Inventário](inventory.md) e [versões](dependencies.md)
 - [Regras de domínio](domain.md), [permissões](permissions.md) e [estados](state-machines.md)

@@ -13,6 +13,10 @@ A interface dá um lugar ao trabalho: mostra o projeto, o fluxo, as decisões, o
 4. **Devolver estado verificável.** Diferencie rascunho aberto, solicitação recebida, aguardando decisão, execução e resultado. Não informe uma conclusão que o app não registrou. Os identificadores opacos podem expirar antes de o app reiniciar.
 5. **Limitar a exposição.** A consulta de estado não é exportação de arquivos, transcrições, segredos ou credenciais. Não ofereça terminal, publicação ou acesso genérico a operações externas.
 
+## Observação de trabalho iniciado
+
+Siga o [contrato de inscrição local](mcp-local.md#acompanhar-uma-tarefa-por-avisos) se houver suporte no cliente e no servidor. Observe apenas a URI escolhida. Um aviso de pergunta orienta a pessoa a responder em Trabalho. Não peça ajuda, não aprove e não inicie outra tarefa como consequência do aviso. Ao perder a conexão, confira a mesma identidade e a versão do evento antes de apresentar uma pendência. Uma pausa, uma espera por decisão ou uma desconexão do cliente não justificam anunciar interrupção.
+
 ## Critérios de entrega
 
 | Prioridade | Resultado esperado |

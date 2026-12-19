@@ -2122,9 +2122,10 @@ function newStart(){
  for(const [page,label,detail,glyph] of [
   ['Criar',flowNames.new,'Começar um app do zero, com uma pasta própria e documentação desde a primeira etapa.','folder-plus'],
   ['Abrir','Abrir projeto existente','Escolher a pasta de um app que você já tem, onde quer que esteja.','folder-open'],
+  ...(desktop?[['GitHub','Importar do GitHub','Clonar um repositório por URL, escolher um projeto da conta ou fazer um fork.','git-fork']]:[]),
   ['Varredura','Varredura de projetos',scanDetail,'scan-search']
  ]){
-  const row=btn(rows,'',()=>show(page),'task-row');row.setAttribute('aria-label',label);
+  const row=btn(rows,'',()=>page==='GitHub'?importGithub(row):show(page),'task-row');row.setAttribute('aria-label',label);
   const badge=h('span',undefined,'icon-cell'),copy=h('span',undefined,'task-text'),arrow=h('span','›','arrow');
   badge.append(icon(glyph));copy.append(h('strong',label),h('small',detail));arrow.setAttribute('aria-hidden','true');row.append(badge,copy,arrow);
   if(page==='Varredura'){copy.lastChild.id='rs-scan-description';row.setAttribute('aria-describedby',copy.lastChild.id)}
@@ -2633,7 +2634,10 @@ function documentBody(project,section,value=project.docs[section],className='rs-
  const article=h('article',undefined,className);
  const env={},tokens=documentMarkdown.parse(value,env);
  if(section)for(const token of tokens){
-  if(token.map&&token.nesting===1&&!token.hidden)token.attrSet('data-source-line',String(token.map[0]+1));
+  if(!token.map||token.hidden)continue;
+  const code=token.type==='fence'||token.type==='code_block';
+  if(token.nesting===1||code)token.attrSet('data-source-line',String(token.map[0]+1));
+  if(code)token.attrSet('data-code-start',String(token.map[0]+(token.type==='fence'?2:1)));
  }
  article.innerHTML=documentMarkdown.renderer.render(tokens,documentMarkdown.options,env);
  if(className==='rs-document')window.reversaDocuments.diagrams(article);
@@ -3028,12 +3032,34 @@ async function offerGithub(p,created=false){
   p.github=result.suggested;p.githubPromptResolved=true;save();
  }else if(created||result.target||result.accounts.length||githubProfiles.length)return githubDialog(p,result);
 }
+function importGithub(opener){
+ const dlg=roomDialog('Importar do GitHub',opener);
+ window.reversaImportGitHub({dlg,h,btn,desktop,accounts:githubProfiles,
+  login:()=>{dlg.close();show('Conexões');openGithubLogin(content.querySelector('.account-section'))},
+  complete:async({folder,account})=>{
+   const selected=await desktop['resolve-folder'](folder);
+   const {id}=projectList.selection(defaultProjectFolder,selected,s.projects,discoveredFolders,'');
+   const name=selected.split(/[\\/]/).at(-1);
+   await desktop.register({key:id,name,folder:selected});
+   await desktop['github-select']({key:id,id:account});
+   await desktop['open-edit-policy'](id);
+   const p=s.projects[id]??=project(name,selected,'local');
+   p.github=account;p.githubPromptResolved=true;
+   openApp(id,selected);
+  }
+ });
+ root.append(dlg);dlg.showModal();
+}
 async function githubDialog(p,known){
  const key=projectKey(p);
  const result=known||await desktop['github-info'](key);
  if(active()!==p)return;
  const dlg=roomDialog('GitHub do projeto',el('rs-project-github'));
  const account=window.reversaGitHub({dlg,h,btn,info:result,project:p,key,desktop,
+  linked:({account})=>{
+   p.github=account;p.githubPromptResolved=true;save();
+   note('Repositório vinculado','Nenhuma alteração foi enviada. Confira o destino em GitHub do projeto.');
+  },
   link:()=>{dlg.close('link');s.returnGithubProject=key;show('Conexões');openGithubLogin(content.querySelector('.account-section'))},
   saveIdentity:async id=>{
    await desktop['github-select']({key,id});p.github=id;p.githubPromptResolved=true;save();
@@ -3170,6 +3196,32 @@ function showPermissionRequest(p,run){
  const open=btn(panel,'Revisar permissão',()=>editPermission(p,open,{...request,blocked:true,status,message}));
  content.append(panel);
 }
+function vercelGuide(key){
+ const guide=h('details',undefined,'route-guide'), project=h('div'),error=h('small');
+ project.setAttribute('aria-live','polite');
+ guide.append(h('summary','Guia da Vercel'),project,
+  h('p','Na Vercel, crie um projeto, selecione o repositório do GitHub e importe-o.'),
+  h('p','A branch local é a selecionada neste PC. Você escolhe a branch de produção na Vercel, que faz o deploy e normalmente gera prévias das outras branches.'));
+ guide.ontoggle=async()=>{
+  project.replaceChildren();
+  error.textContent='';
+  if(!guide.open)return;
+  const loading=h('small','Lendo dados locais…');
+  project.append(loading);
+  guide.scrollIntoView({block:'nearest'});
+  const local=await desktop['github-info']({key,localOnly:true}).catch(()=>null);
+  loading.replaceWith(h('small','Repositório GitHub · '+(local?.repository||'Não identificado')),
+   h('small','Branch local · '+(local?.branch||'Não identificada')));
+ };
+ error.setAttribute('role','status');
+ btn(guide,'Abrir documentação da Vercel ↗',async()=>{
+  error.textContent='';
+  try{await desktop['docs-link']('https://vercel.com/docs/git')}
+  catch{error.textContent='Não foi possível abrir a documentação no navegador.'}
+ });
+ guide.append(error);
+ return guide;
+}
 async function environmentDialog(p){
  const key=projectKey(p);
  if(!p.path){editProduction(p);return}
@@ -3256,6 +3308,7 @@ async function environmentDialog(p){
    });
   }
  }
+ dlg.append(vercelGuide(key));
  root.append(dlg);dlg.showModal();
 }
 const teamNames=['Descoberta','Ideação','Projeto novo','Funcionalidades','Migração','Documentação visual','Defeitos','Qualidade de código','Design de interface','Precificação','Automação n8n'];
@@ -5185,7 +5238,13 @@ function applySessionReport(p,event){
   delete run.stopping;delete run.stopError;
   for(const item of trace.activity||[])if(item.state==='live'){item.state='wait';item.status='Última atualização'}
   run.idle=false;delete run.outcome;delete run.finishCandidate;run.hold={title:event.title,detail:event.detail||'',type:event.type,documents:event.documents,documented:event.documented,interaction:event.interaction,recovery:event.recovery};
-  task.status=run.hold.status=event.type==='failed'?'Interrompida':event.type==='blocked'?'Bloqueada':'Pausada';
+  if(event.type==='failed'&&event.interrupted===true){
+   run.hold.interrupted=true;
+   run.hold.stage=typeof event.stage==='string'?event.stage.trim():'';
+  }
+  task.status=run.hold.status=event.type==='failed'?
+   (run.hold.interrupted?'Interrompida':event.recoveryOnly?'Conferir registro':'Falhou'):
+   event.type==='blocked'?'Bloqueada':'Pausada';
  }else if(event.type==='resumed'){
   if(!whole||!run.hold&&!run.resumeSession)return false;
   if(event.guidance)remember(p,run,'Você',event.guidance);
@@ -6008,9 +6067,13 @@ function renderJourneyWork(p){
    if(hold.recovery==='review'&&hold.detail)note('O pedido continua salvo',hold.detail);
   }
   else if(hold.type==='paused'&&hold.detail)showWorkText(p,hold.detail,'Motivo da pausa','pause');
-  else note(hold.status||'Situação do trabalho',hold.detail||'A sessão interrompeu a execução antes da conclusão.');
+  else note(hold.status||'Situação do trabalho',hold.detail||hold.title);
   showPermissionRequest(p,run);
-  if(!recoveryKind(hold))info('Última etapa · '+event.title);
+  if(hold.interrupted){
+   info(hold.stage?'Execução interrompida na etapa '+hold.stage+'.':'Execução interrompida. Etapa não registrada.');
+   info(recoveryKind(hold)?'Confira o pedido salvo antes de decidir como continuar.':
+    'Para continuar nesta sessão, confira o ponto salvo e escolha “Retomar trabalho”.');
+  }else if(!recoveryKind(hold))info('Última etapa · '+event.title);
   if(run.deliveryError)note('Comunicação com a sessão',run.deliveryError);
   if(run.source==='demo'){
    if(hold.prerequisite){
@@ -6118,7 +6181,7 @@ function showDeliveryFiles(p,task,parent){
 function canArchive(p,t){
  if(!t||t.archivedAt||t.superseded||t.blocking||t.type==='Pedido do Reversa'||t.native?.warning)return false;
  const run=p.journey;
- if(run?.id!==t.id)return !t.heldWith&&['Para continuar','Pausada','Bloqueada','Interrompida','Pendente'].includes(t.status);
+ if(run?.id!==t.id)return !t.heldWith&&['Para continuar','Pausada','Bloqueada','Interrompida','Falhou','Pendente'].includes(t.status);
  return run.source==='session'&&!run.outcome&&run.idle===true&&!run.hold?.resuming&&!run.awaitingReplay&&!run.waitingForTurn&&
   !run.launch&&!run.sendingAnswer&&!run.pendingMessage&&!run.sendingInteraction&&!outstandingBranches(p,run)&&!run.activeTurn;
 }

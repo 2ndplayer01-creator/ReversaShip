@@ -124,6 +124,21 @@ async function run(){
     check(q('.shell-main').firstElementChild===q('#rs-app-update')&&visible(q('#rs-app-update'))&&
      text('#rs-app-update span')==='ReversaShip 0.2.3 · Atualização disponível'&&labels('#rs-app-update button')==='Ver novidades|Atualizar|Depois','oferta simulada do app');
    }else check(!q('#rs-app-update:not([hidden])'),'oferta fora da cena');
+   const hint=text('.film-note p');
+   if(frame==='project'&&at===10){
+    check(labels('#rr-content .task-row strong')==='Criar um projeto novo|Abrir projeto existente|Importar do GitHub|Varredura de projetos','opções de Iniciar projeto');
+    check(/Iniciar projeto → Importar do GitHub.*conta.*URL.*Clonar e abrir.*Fazer fork e clonar.*separada/.test(hint),'importação e fork');
+   }
+   if(frame==='github')check(text('#rs-project-github')===label&&/raiz Git.*branch.*remoto.*Vincular repositório existente.*não envia/.test(hint),'inspeção e vínculo');
+   if(frame==='github-empty'||frame==='github-done'){
+    check(labels('.github-dialog section:first-of-type .gh-detail small')==='Raiz Git|Branch|origin · fetch|origin · push'&&
+     text('.github-dialog .gh-publication button')==='Vincular repositório existente','resumo Git e vínculo');
+    const target=q('[data-film="'+at+'"]');
+    check(frame==='github-empty'?target.matches('select[aria-label="Conta GitHub"]'):
+     target.textContent==='Salvar'&&/Primeiro envio privado.*separado/.test(hint),'escolha da conta sem envio');
+   }
+   if(frame==='work'&&label==='Trabalho')check(/perguntas e resultados.*Interrompida.*ponto salvo.*Retomar trabalho/.test(hint),'retomada em Trabalho');
+   if(frame==='waiting')check(/avisos via MCP.*opcionais.*cliente compatível.*inscrever nesta tarefa/.test(hint),'avisos por inscrição');
    if(frame==='create')check(q('.edit-consent input[type=checkbox]')?.checked&&text('#rr-actions button')==='Criar projeto'&&
     rect(q('.edit-consent')).bottom<rect(q('#rr-actions')).top,'edição inicial');
    if(frame==='open')check(!q('.edit-consent')&&text('#rr-actions button')==='Abrir projeto'&&/Sem uma regra de edição/.test(text('#rr-intro')),'pasta existente');
@@ -145,7 +160,8 @@ async function run(){
    wc.setZoomFactor(factor);await delay(180);
    a(await open());
    const errors=[],frames=await act(()=>window.reversaFilm.tape.map(s=>s.frame));
-   for(const name of ['alias','login','connected','claude','router','assistants','offer','create','open','permission','google','ollama','model','pending','deploy-new','managed-result'])
+   a.equal(frames.length,84,'passos da calculadora');
+   for(const name of ['alias','login','connected','claude','router','assistants','offer','project','create','open','permission','github','github-empty','github-done','work','waiting','google','ollama','model','pending','deploy-new','managed-result'])
     a(frames.includes(name),'cena ausente: '+name);
    for(let i=0;i<frames.length;i++){
     await delay(45);

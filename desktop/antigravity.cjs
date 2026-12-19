@@ -69,7 +69,12 @@ class Antigravity {
   close() { this.ended=true; this.rpc?.close(); }
   async call(method,params,timeout) {
     try { return await this.rpc.call(method,params,timeout); }
-    catch (error) { throw failure(error); }
+    catch (error) {
+      const diagnostic = failure(error);
+      if (method==='session/prompt' && !error.remote && error.executorDisconnected===true)
+        diagnostic.executorDisconnected = true;
+      throw diagnostic;
+    }
   }
   async connect() {
     if (this.account?.id!==antigravity.id || this.account.provider!=='google') throw Error('Escolha Google com a conta gerida pelo Antigravity.');

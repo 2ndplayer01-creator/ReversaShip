@@ -6,19 +6,82 @@ As camadas organizam os testes internamente. O nome histórico de um interpretad
 
 ## Executar e interpretar
 
-Com Node 24 e as dependências do lockfile já disponíveis, use `npm test` no Windows x64, com Git e sessão gráfica. O executor exige que cada `test/*.test.cjs` apareça exatamente uma vez no mapa, confere a plataforma, prepara o GitHub CLI, roda o replay e chama o Node em série para os 46 arquivos. O preparo pode baixar o CLI se os hashes locais não conferirem. Para trabalhar sem acesso externo, confira antes os dois hashes e o marcador em [prepare-github.ps1](../scripts/prepare-github.ps1).
+Com Node 24 e as dependências do lockfile já disponíveis, use `npm test` no Windows x64, com Git e sessão gráfica. O executor exige que cada `test/*.test.cjs` apareça exatamente uma vez no mapa, confere a plataforma, prepara o GitHub CLI, roda o replay e chama o Node em série para os 48 arquivos. O preparo pode baixar o CLI se os hashes locais não conferirem. Para trabalhar sem acesso externo, confira antes os dois hashes e o marcador em [prepare-github.ps1](../scripts/prepare-github.ps1).
 
 - Um arquivo pode ser investigado com `node --test --test-concurrency=1 test/updates.test.cjs`. Isso não executa o validador do mapa nem o replay.
 - Para conferir só o replay, use `node_modules\.bin\electron.cmd scripts/test-tour-desktop.cjs` no Windows. O código de saída dele também conta para o resultado global. As contagens do Node excluem o replay.
-- Para testar a sensibilidade, use `node test/medallion-controls.cjs --electron` separadamente. São 20 controles com Electron e 19 sem janela. Os dois de abertura Git removem a proteção local ou ampliam a regra para a pasta inteira na cópia de teste. Os processos usam uma cópia temporária em `test/rs-controls-*`, com dados fictícios. O script compara um caso íntegro com o mesmo caso sob uma única alteração, restaura a cópia e ao fim remove a árvore criada. Exige um teste selecionado e falha por asserção. Fragmento ausente, falha de carga, cancelamento e teste pulado invalidam a prova. O script de apoio fica fora das 46 suítes.
+- Para testar a sensibilidade, use `node test/medallion-controls.cjs --electron` separadamente. São 20 controles com Electron e 19 sem janela. Os dois de abertura Git removem a proteção local ou ampliam a regra para a pasta inteira na cópia de teste. Os processos usam uma cópia temporária em `test/rs-controls-*`, com dados fictícios. O script compara um caso íntegro com o mesmo caso sob uma única alteração, restaura a cópia e ao fim remove a árvore criada. Exige um teste selecionado e falha por asserção. Fragmento ausente, falha de carga, cancelamento e teste pulado invalidam a prova. O script de apoio fica fora das 48 suítes.
 - Registre revisão e diff, sistema, versões, fonte ou executável, comando, serviços substituídos, opt-ins, aprovados, falhos, cancelados, pulados e resultado independente do replay. A [evidência da candidata](../_reversa_sdd/adendo-0.2.3.md#evidência-reproduzível) identifica os registros locais.
 
 **Plataformas.** W indica o alvo Windows desta validação. N indica caso Node sem homologação multiplataforma implícita. FS exige criação de arquivos temporários e, onde indicado, links e junções. Git usa repositórios descartáveis. VM indica execução de funções ou trechos reais em contexto JavaScript com dependências substituídas. W/L sim. indica seleção explícita das regras Windows e Linux no teste. L nativo exige Linux. Uma janela pode existir dentro de uma suíte de contratos, como no MCP. Somente o fluxo de janela como objetivo central está em Ouro.
+
+## Regressões funcionais após rs-34
+
+A [matriz de rastreabilidade](../CHANGELOG.md#validação) liga as quatro fichas aos contratos e à evidência local. As 48 suítes permanecem nas mesmas camadas. Estes seis casos fazem parte de duas suítes existentes.
+
+| Camada e arquivo | Casos | Critério |
+|---|---:|---|
+| Prata · [mcp.test.cjs](mcp.test.cjs) | 2 | Duas aprovações no mesmo turno, com gravação normal e invertida. Avisos na ordem das perguntas, versões distintas, sem aviso extra ao repetir o ID. |
+| Prata · [mcp.test.cjs](mcp.test.cjs) | 2 | Cada recibo retira apenas a pendência respondida. Com uma ou duas respostas, o recurso e a consulta de documentação retornam ao estado em andamento. Uma pergunta comum continua visível. |
+| Prata · [mcp.test.cjs](mcp.test.cjs) | 1 | Saída de subprocesso ACP no prompt de retomada. Verificar conversa, modelo, sinal de interrupção, aviso e leitura do recurso. |
+| Ouro · [desktop.test.cjs](desktop.test.cjs) | 1 | Busca em Electron com bloco delimitado, código indentado e prosa. Conferir arquivo de teste, linha, foco, texto literal e quebras. |
+
+Na fonte anterior à correção, os seis falharam por asserção em 19/12/2026. Usar Node 24, dependências existentes, ambiente temporário sem credenciais nem opções de testes reais, perfil descartável e loopback local. O filtro abaixo não executa os demais casos, o instalador ou o replay.
+
+```powershell
+node --test --test-concurrency=1 --test-reporter=spec '--test-name-pattern=duas aprovações no mesmo turno|queda do Antigravity durante o prompt|recibos removem só|busca documental foca' test/mcp.test.cjs test/desktop.test.cjs
+```
+
+Consultar o [relatório da rodada](../CHANGELOG.md#validação) para resultados e limites. Não somar a linha de base, as repetições ou a inspeção original.
+
+## Tutorial da calculadora 015
+
+Em 19/12/2026, Windows x64, Node 24.18.0 e Electron 45.6.2, fonte local com 013 e 014. O [ajuste do tutorial](../CHANGELOG.md#024) preservou a ordem, os alvos e as ações dos 84 passos. O mapa segue com 48 suítes, todas presentes uma vez. O replay permanece separado.
+
+- `node --test --test-reporter=spec test/tutorial.test.cjs` passou nos cinco casos, sem falhas, cancelamentos ou pulos. A suíte confere a estrutura e a ausência de superfícies externas.
+- `node_modules\.bin\electron.cmd scripts/test-tour-desktop.cjs` passou nos 84 passos a 100% e nos 84 a 200%. O replay confere as legendas de importação, fork separado, vínculo, primeiro envio, avisos MCP e retomada em Trabalho. Confere também os controles gravados, a visibilidade dos alvos e os visores 6, 5, 20 e 5. Zero solicitações HTTP(S) ou WS(S).
+- Os rótulos foram comparados com [a janela](../app/index.html), [as opções de projeto e Trabalho](../app/workspace.js) e [os diálogos GitHub](../app/github.js). O Electron usou perfil descartável e janela fora da tela. As cenas são fictícias. Sem conta, Git, conexão MCP, servidor ou publicação reais. Sem suíte global ou instalação.
+
+## Repositórios GitHub 014
+
+A revisão 014 passa a 48 suítes (9 Bronze, 37 Prata e 2 Ouro). As contagens das revisões anteriores são históricas.
+
+Windows, fonte 060fba8 com alterações locais da 013 e da 014, Node 24.18.0 e Git 2.55.0.windows.3. Em 19/12/2026 passaram 33 testes focados, sem falhas, pulos ou cancelamentos. Os dois comandos abaixo usam Git local. Os ambientes temporários ficaram dentro do checkout. As chamadas externas foram substituídas. A janela é real e os perfis são descartáveis. Sem instalação, opt-ins, replay ou execução global.
+
+```powershell
+$env:TEMP=(Resolve-Path .reversa).Path
+$env:TMP=$env:TEMP
+$env:GIT_CONFIG_NOSYSTEM='1'
+$env:GIT_CONFIG_GLOBAL='NUL'
+$env:GIT_ALLOW_PROTOCOL='file'
+node --test --test-concurrency=1 test/github-first.test.cjs test/github-releases-ui.test.cjs test/github-repositories.test.cjs test/github-window.test.cjs
+node --test --test-concurrency=1 --test-name-pattern='GitHub do projeto prepara|escolhe a conta GitHub|recupera somente o código do login GitHub|envia o commit e a branch escolhidos' test/contracts.test.cjs test/desktop.test.cjs
+```
+
+A primeira chamada cobriu 29 testes. A segunda cobriu quatro regressões, inclusive o envio aprovado para um Git descartável. O laboratório redireciona o clone para arquivo local e verifica o helper da conta separadamente, sem autenticação real. A prova de perda de resposta reinicia o serviço e verifica que o POST não se repete. Não certifica disponibilidade, tempos ou permissões reais do GitHub.
+
+## Observação MCP 013
+
+O inventário continua com 46 arquivos. A revisão reaproveita as três suítes que já exercitam estas fronteiras. Rodar os casos novos com `node --test --test-concurrency=1 --test-name-pattern="MCP 013|Windows routes calculator" test/mcp.test.cjs test/session-recovery.test.cjs test/desktop.test.cjs`. O teste separado de instalação e registro do cliente fica fora desta revisão.
+
+| Camada e suíte | Caso mantido | Risco específico |
+|---|---|---|
+| Prata · mcp | Cliente stdio | Duas perguntas distintas podem parecer iguais. Mede duplicatas, privacidade e leituras enquanto nada muda. |
+| Prata · mcp | Resultados de trabalho | Eventos de etapa, espera e pausa não podem virar resultado. Confere as três categorias finais e o número de requisições. |
+| Prata · mcp | Queda do GET | Reabrir o transporte pode perder a pergunta. Compara sessão, versão e URI inclusive numa nova ponte. |
+| Prata · mcp | Mesmo nome | Troca de projeto, rascunho ou sessão homônima não pode herdar uma inscrição. |
+| Prata · mcp | Desinscrição e revogação | Remover uma inscrição não cancela a outra. Revogar durante a entrega bloqueia o envio pendente. |
+| Prata · mcp | POST legado | As ferramentas anteriores continuam acessíveis sem habilitar recursos por sessão inválida. Exercita clientes simultâneos. |
+| Prata · mcp | Perda do processo | Um subprocesso Node descartável encerra a conexão durante o turno. O sinal passa por JsonRpc, Sessions e a ponte real, sem executor de IA. |
+| Prata · mcp | Calculadora Windows existente | Ampliado para validar o encaminhamento real do desktop ao cliente após resposta explícita, sem registrar ou instalar cliente. |
+| Prata · session-recovery | Estado recuperado | Distingue perda persistida de pergunta, aprovação, pausa ou resultado gravado antes de idle. |
+| Ouro · desktop | Trabalho, navegação e retomada | Ampliado o percurso existente. Janela real com eventos simulados distingue falha e interrupção, mantém a etapa e conta ações antes do clique. |
 
 ## Ouro
 
 | Suíte | Risco e comportamento observado | Fronteira e plataforma | Decisão e motivo |
 |---|---|---|---|
+| [github-window.test.cjs](github-window.test.cjs) | Vínculo, escolha, pasta ocupada, cancelamento, homônimo, criação e reuso de fork. | W, Electron e Playwright, perfil isolado, Git local e API simulada. | Manter. Confere cliques, abertura e remotos no disco. |
 | [desktop.test.cjs](desktop.test.cjs) | Abertura, escolha de modelo, formulários, permissões, arquivos, filas, retomada, GitHub e atualização podem divergir entre abas ou enviar duas vezes. | W, Electron e Playwright reais, perfis temporários, FS e Git local. Eventos de sessão, logins, catálogos, APIs, SSH e Compose de laboratório. | **Corrigir** as pré-condições e separar seletor de documentos. Manter a janela, que observa foco, cliques, reinício e ação de destino. Quatro casos são opt-in. |
 
 **Replay independente** · [test-tour-desktop.cjs](../scripts/test-tour-desktop.cjs) · **Manter**. Electron fora da tela, perfil próprio, Chromium, teclado e geometria reais. Intercepta HTTP(S) e WS(S), recusa nova janela e exige zero solicitações. Confere os cartões, o circuito com 2, 4 e 7 agentes, capítulos, retorno, movimento reduzido, foco e rolagem a 200%. Os valores 6, 5, 20 e 5 aparecem nas cenas de erro, correção, percentual e remoto. São cenas gravadas. Não há aplicação de correção, cálculo de negócio, túnel ou servidor real.
@@ -81,11 +144,12 @@ node --test --test-concurrency=1 --test-reporter=tap --test-name-pattern='^Ambie
 | [executor.test.cjs](executor.test.cjs) | Modelo sem fallback no início, esforço no turno e retomada da conversa correta. | N, App Server simulado. Seleção de pacote W/L sim. e CLI local com `--version` em plataforma compatível. | Corrigir. Conferir o payload de abertura e o ID na retomada, além da velocidade e do revisor. |
 | [feature-reviews.test.cjs](feature-reviews.test.cjs) | Exige documentação completa, tarefa correta e conteúdo estável até a confirmação. | FS, links, impressão digital real sobre SDD sintética, interface simulada. | Manter. Um backup não supre contrato ausente nem justifica aceitar conteúdo trocado. |
 | [git-hygiene.test.cjs](git-hygiene.test.cjs) | Recusa árvore com arquivos privados, gerados ou grandes demais. | N, analisador real de listagem Git sintética. | Manter. Exercita classificação e limite em bytes. Não varre segredos do repositório. |
+| [github-repositories.test.cjs](github-repositories.test.cjs) | Raiz, conta, URL, divergência, clone privado ou público e idempotência do fork. | N, Git real, FS e respostas simuladas em [github-lab.cjs](github-lab.cjs). | Manter. Confere configuração, histórico, objetos e reentrada. |
 | [github-first.test.cjs](github-first.test.cjs) | Confere proprietário, visibilidade, Actions, revisão e autorização única. | N, serviço real, API e transporte injetados. | Manter. Recusa mudança entre revisão e clique, inclusive após um 404. |
 | [github-releases-ui.test.cjs](github-releases-ui.test.cjs) | Só oferece Releases de repositório verificado e abre o link após clique. | VM, DOM, navegador e API simulados. | Manter. Leitura não deve acionar publicação. |
 | [local-production.test.cjs](local-production.test.cjs) | Separa dados, valida revisão, porta e origem do túnel e preserva preparo alheio. | Git, FS, HTTP em loopback real. Cloudflare e ambiente remoto simulados. | Manter. A prova local detecta troca de conteúdo e disputa de porta sem exposição pública. |
 | [managed-artifacts.test.cjs](managed-artifacts.test.cjs) | Exige manifesto íntegro, diretório próprio e inatividade antes do descarte. | FS, processos e sonda nativos, links e injeção de disputas. | Manter. Arquivo extra, PID vivo, caminho redirecionado ou dúvida impedem a remoção. |
-| [mcp.test.cjs](mcp.test.cjs) | Escopo, autenticação, aprovação nativa e continuidade da solicitação. | N, HTTP local, STDIO, tokens fictícios. Caso Electron só W. | Manter. Cliente perdido ou consentimento fechado não inicia trabalho. Sem alteração de MCP. |
+| [mcp.test.cjs](mcp.test.cjs) | Escopo, autenticação, aprovação nativa e continuidade da solicitação. | N, HTTP local, STDIO, tokens fictícios. Caso Electron só W. | Manter. Cliente perdido ou consentimento fechado não inicia trabalho. A [revisão posterior à 0.2.3](#observação-mcp-013) cobre inscrição e reconexão. |
 | [native-interactions.test.cjs](native-interactions.test.cjs) | Interpreta perguntas, preenche revisões e confere anexo, destinatário e resposta literal. | N, FS, protocolo real e sessão de laboratório. | Manter. Liga o texto interpretado à gravação e ao encaminhamento. |
 | [ollama.test.cjs](ollama.test.cjs) | Restringe modelo local, capacidades, resposta completa, aprovação e retomada. | N, Git, teste Node local, HTTP e App Server simulados por padrão. | Manter. Recusa alias remoto e mistura de provedores. Serviço real é opt-in. |
 | [openrouter.test.cjs](openrouter.test.cjs) | Vincula conta, modelo e cofre a cada função, sem lista de alternativas ou fallback. | N, VM, API, catálogo e cofre W/L simulados. | Corrigir. Uma ferramenta de outro modelo deve ser recusada em uma chamada mesmo que outra conta exista. |

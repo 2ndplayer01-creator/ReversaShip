@@ -21,3 +21,7 @@
 - 🟢 Critério de pronto · Dado uma tarefa pendente livre, quando a pessoa arquiva, então o registro recebe archivedAt.
 
 [Cenários completos](requirements.md)
+
+- [ ] 🟢 R04 e R13 · Comparar tarefa em Falhou com e sem resultado, depois com heldWith. Verificar histórico, possibilidade de arquivar e independência do filtro de ramos.
+
+- [ ] 🟢 R03 · Comparar ramos de mesmo nome com IDs diferentes (test/project-list.test.cjs:100).

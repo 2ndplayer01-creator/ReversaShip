@@ -188,3 +188,26 @@ test('queda na confirmação permite somente reconciliar a resposta comprovada, 
   assert.equal(f.job().turnLog.at(-1).original.text,'Resultado confirmado');
   assert.equal(f.job().transfer,undefined);
 });
+
+test('MCP 013 · recuperação distingue perda de execução de decisão, pausa e resultado salvo',async()=>{
+  const cases=[
+    [{type:'step',title:'Conferência'},true],
+    [{type:'question',id:'texto'},false],
+    [{type:'question',id:'pedido'},false],
+    [{type:'paused',scope:'work'},false],
+    [{type:'completed',scope:'work'},false],
+    [{type:'failed',scope:'work'},false]
+  ];
+  const sessions=cases.map(([event],i)=>({token:randomUUID(),task:'case'+i,running:true,
+    awaitingApproval:i===2,activeApprovals:i===2?['pedido']:[],sequence:2,
+    events:[{type:'busy',seq:1},{...event,seq:2}]}));
+  const service=new Sessions({data:{sessions},save:async()=>{}},()=>{});
+  await service.recoverInterrupted();
+  await service.recoverInterrupted();
+  for(const [i,job] of sessions.entries()){
+    assert.equal(job.events.filter(e=>e.interrupted===true).length,Number(cases[i][1]));
+    assert.equal(job.events.filter(e=>e.type==='failed'&&!e.recoveryOnly).length,
+      Number(i===0||i===5));
+    assert.equal(job.running,false);
+  }
+});

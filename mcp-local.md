@@ -18,6 +18,18 @@ O cliente MCP é um **operador externo**: descobre as rotas, encaminha o pedido 
 
 O MCP não assume a sessão de um agente interno, não envia respostas a aprovações e não aceita executar comandos ou publicar. Não expõe arquivos, conversas, logs, credenciais nem tarefas de outros projetos. Os identificadores são temporários e podem expirar, inclusive antes de reiniciar o aplicativo.
 
+### Acompanhar uma tarefa por avisos
+
+Na revisão local posterior à 0.2.3, o cliente pode acompanhar uma tarefa já iniciada. Verifique se o servidor anuncia `resources.subscribe` e se o cliente trata `notifications/resources/updated`. As oito ferramentas continuam disponíveis para quem só usa ferramentas. A inscrição não vem ativada com a conexão.
+
+1. Em `resources/list`, relacione o campo `_meta["reversaship/tarefa"]` ao ID público de `reversaship_tarefas`. Escolha a URI exata do recurso. Um rascunho não iniciado ou uma execução ambígua não oferece vínculo.
+2. Use `resources/subscribe` com essa URI e leia o estado inicial uma vez por `resources/read`. Compare `versao` com `_meta["reversaship/versao"]` do aviso. A URI e a versão identificam uma mudança. Não repita ações se a leitura inicial e o aviso coincidirem.
+3. Os valores de `_meta["reversaship/evento"]` são `pergunta`, `concluida`, `falhou` e `interrompida`. Esses metadados são uma convenção do ReversaShip. O cliente que recebe apenas a URI pode ler o recurso quando ela mudar. Não há consulta periódica. A pergunta e qualquer aprovação continuam no aplicativo.
+4. Se o canal de eventos HTTP cair, o SDK pode reabri-lo na mesma sessão. Se a ponte reiniciar, reconecte com autorização vigente, inscreva-se na mesma URI e confira o estado uma vez. Compare a versão com a última vista. Se o vínculo expirou, escolha explicitamente a tarefa de novo. Não encaminhe o pedido outra vez.
+5. Use `resources/unsubscribe` para deixar de acompanhar. Sair do cliente não interrompe o trabalho. Em perda inesperada da execução, confira **Trabalho**, a etapa e o ponto salvo antes de decidir se deseja retomar. Uma revisão ou confirmação pendente continua obrigatória.
+
+O servidor guarda vínculos em memória. Um novo processo do servidor pode invalidar as URIs. Sessões de observação são independentes, mas a credencial local autoriza o projeto e não identifica uma pessoa. Não compartilhe credencial ou cabeçalhos de sessão. Os avisos não são um histórico durável. Consulte os [limites e resultados da revisão](./_reversa_sdd/README.md#observação-mcp-013).
+
 ### Quando pedir ajuda para responder
 
 Se houver uma **dúvida real** em uma pergunta de texto da tarefa, confira se `reversaship_status` retorna `ajuda.pergunta` e `ajuda.status: "pode_solicitar"`. Com a pergunta aberta em **Trabalho**, chame `reversaship_ajuda_resposta` com o `id` do pedido e a `pergunta` que acabou de aparecer. A ferramenta usa o modelo já configurado em **Me ajude a responder**, sem ler o teu rascunho ou incluir instruções livres do agente. Só o estado volta ao cliente; a sugestão fica no aplicativo e tu decide se quer usá-la ou enviar uma resposta.
@@ -43,7 +55,7 @@ Use a [receita de instalação do agente](mcp-agent-setup.json) do mesmo código
 
 O helper salva uma credencial no perfil local do aplicativo. A conexão usa somente `127.0.0.1`; a credencial não entra na configuração do cliente nem na resposta do instalador. Não faça cópia da credencial, não abra porta externa e não configure túnel. Cada execução que muda o projeto ainda depende da confirmação no ReversaShip.
 
-Para desativar, peça ao agente: “Desligue o MCP local do ReversaShip só neste projeto.” O helper pede de novo o caminho exato. Encerre e reabra o ReversaShip para a desativação entrar em vigor. Se autorizado, o agente pode remover do cliente só a entrada que comprovadamente corresponde a esta instalação.
+Para desativar, peça ao agente: “Desligue o MCP local do ReversaShip só neste projeto.” O helper pede de novo o caminho exato. Nesta revisão, a ausência ou troca da configuração instalada bloqueia o acesso na próxima verificação, inclusive antes de enviar um aviso. Encerre e reabra o ReversaShip para desligar o servidor local. Se autorizado, o agente pode remover do cliente só a entrada que comprovadamente corresponde a esta instalação.
 
 **Validação:** a configuração foi exercitada com um cliente MCP local por stdio e o registro do Codex CLI foi conferido em perfil isolado. Isso não implica que outro cliente aceite a conexão ou que uma Dot pessoal consiga instalá-la a partir da nuvem.
 

@@ -1,6 +1,7 @@
 {
   "ouro": [
-    "desktop.test.cjs"
+    "desktop.test.cjs",
+    "github-window.test.cjs"
   ],
   "prata": [
     "account-login.test.cjs",
@@ -22,6 +23,7 @@
     "git-hygiene.test.cjs",
     "github-first.test.cjs",
     "github-releases-ui.test.cjs",
+    "github-repositories.test.cjs",
     "local-production.test.cjs",
     "managed-artifacts.test.cjs",
     "mcp.test.cjs",

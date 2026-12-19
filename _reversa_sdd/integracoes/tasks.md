@@ -36,3 +36,14 @@
 - [ ] 🟢 R25 · Com adaptadores simulados, preservar receita parcial e recusar destino alterado. Com preparo válido, conferir ausência de execução do teste e de envio.
 - [ ] 🟢 R26 · Simular operação incerta e revisão divergente. Bloquear avanço. Conferir que a consulta de capacidades não gera ticket de atualização.
 - [ ] 🟢 R27 · Simular porta ocupada, hash alterado e sessão antiga. Recusar a troca. Verificar retorno e desligamento em dados sintéticos e estado indisponível sem conector.
+
+## Verificações da fonte local
+
+- [ ] 🟢 R09c · Comparar varredura, abertura explícita, restrição preexistente, raiz Git limpa e subpasta. Preservar mudanças anteriores.
+- [ ] 🟢 R16c · Simular perda do recibo e consulta posterior. Conferir que a transferência não se repete.
+- [ ] 🟢 R27a · Simular o conector configurado com endereço divergente e ticket vencido. Com dados válidos, exigir confirmação para ativar.
+- [ ] 🟢 R30 · Simular vínculo sem envio, pasta ocupada, destino alterado, ticket reutilizado e criação de fork inconclusiva. Conferir que não há segunda criação.
+- [ ] 🟢 R31 · Comparar seleção inicial e retomada do modelo Google, identidade local Ollama e divergências de modelo em respostas auxiliares simuladas.
+- [ ] 🟢 R32 · Simular ocupação antes e depois do preparo, pacote divergente e versão recusada. Verificar que o assistente só recebe uma instalação confirmada e válida.
+
+- [ ] 🟢 R17 · Conferir perda de confirmação e rejeição de aceite reutilizado em test/updates.test.cjs:191–203,374–389.

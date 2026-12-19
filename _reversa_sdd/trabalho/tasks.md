@@ -26,3 +26,6 @@
 
 - [ ] 🟢 R19 · Com perfil vazio e com perfil existente, distinguir abertura automática e manual. Verificar Voltar, Esc, Pular, movimento reduzido, conclusão final e preservação do rascunho sem IPC do tutorial.
 - [ ] 🟢 R20 · Expandir e redesenhar. Conferir que a leitura mantém a aba e não abre tarefa, site ou modal. Selecionar pelo menu real.
+
+- [ ] 🟢 R05c · Aprovar apenas a tarefa de função selecionada. Trocar o conteúdo e repetir. Cancelar, trocar de projeto e comparar com correção comum. Conferir que as fases permanecem intactas.
+- [ ] 🟢 R29 · Comparar desconexão do observador, interrupção real simulada e falha comum. Reabrir o canal, conferir o aviso pendente e verificar que a retomada exige ação humana.

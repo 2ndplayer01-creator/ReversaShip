@@ -10,5 +10,9 @@ subgraph Electron
 end
 M <-->|JSON| S[(Estado local)]
 M <-->|Markdown e configuração| A[(Pasta do projeto)]
-M -->|Processos| C[Codex e ferramentas locais]
+M -->|Processos| C[Executores e ferramentas locais]
+M -->|HTTPS| D[APIs externas]
+M <-->|HTTP local MCP| E[Ponte stdio]
+M --> F[Servidor estático local]
+F --> G[Túnel opcional]
 ```

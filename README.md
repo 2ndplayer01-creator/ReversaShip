@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="https://github.com/2ndplayer01-creator/ReversaShip/releases/latest"><strong>Baixar para Windows ou Linux</strong></a>
-  · <a href="https://github.com/2ndplayer01-creator/ReversaShip/releases/tag/v0.2.3">Novidades da 0.2.3</a>
+  · <a href="CHANGELOG.md">Notas de versão</a>
   · <a href="#rodar-pelo-código">Rodar pelo código</a>
 </p>
 
@@ -19,10 +19,17 @@ O ReversaShip é um app de desktop para trabalhar com o [Reversa, de Sandeco Mac
 | Se tu quer… | Faz assim |
 | --- | --- |
 | **Instalar ou atualizar no Windows x64** | Na [página de downloads](https://github.com/2ndplayer01-creator/ReversaShip/releases/latest), baixe o **ReversaShip Setup (.exe)** e execute por cima da versão anterior. Não precisa desinstalar. |
-| **Abrir no Linux x64** | Baixe o **AppImage** na mesma página, dê permissão de execução e abra o arquivo. Em um terminal: `chmod +x ReversaShip-0.2.3-linux-x64.AppImage`. |
+| **Abrir no Linux x64** | Baixe o **AppImage** na mesma página, dê permissão de execução e abra o arquivo. Em um terminal: `chmod +x ReversaShip-*-linux-x64.AppImage`. |
 | **Conhecer o app sem mexer nos teus projetos** | Abra **Ajuda → Tutorial**. A calculadora de exemplo passa por documentação, correção, nova função e entrega com dados fictícios e sem se conectar a servidores. |
 
 Na primeira abertura, a pasta padrão dos projetos é `C:\Projetos` no Windows e `~/Projetos` no Linux. Se tu já escolheu outra pasta, ela é preservada. Os downloads têm checksums SHA-256. O instalador Windows não tem assinatura digital; os relatórios do VirusTotal ficam nas notas da versão.
+
+## Novidades da 0.2.4
+
+- **Importar do GitHub:** em **Iniciar projeto**, cole a URL ou selecione um repositório de uma conta conectada. O app clona em uma pasta nova ou vazia e abre o projeto. Para projetos públicos de terceiros, também dá pra criar ou reutilizar um fork.
+- **Usar o Git que já existe:** veja a raiz, a branch e os remotos antes de vincular. Vincular não envia código; o primeiro envio de um projeto novo continua reservado a repositórios vazios.
+- **Acompanhar pelo MCP:** clientes autorizados podem receber avisos de tarefas em andamento, sem aprovar nem responder por ti.
+- **Tutorial e Vercel:** a jornada da calculadora continua igual, com explicações das novas funções. O guia opcional da Vercel fica em **Ambiente e produção** e não conecta contas nem faz deploy.
 
 ## Do projeto à entrega
 
@@ -68,7 +75,7 @@ npm start
 | --- | --- |
 | Rodar os testes completos no Windows | `npm test` · [Guia Medallion](test/MEDALLION.md) |
 | Gerar um pacote para o meu sistema | `npm run dist` · [Guia de empacotamento](manutencao.md) |
-| Entender como o app funciona | [Documentação técnica](_reversa_sdd/README.md) · [O que foi validado na 0.2.3](_reversa_sdd/adendo-0.2.3.md) |
+| Entender como o app funciona | [Documentação técnica](_reversa_sdd/README.md) · [Notas de versão e validação](CHANGELOG.md) |
 
 ## Créditos e comunidade
 

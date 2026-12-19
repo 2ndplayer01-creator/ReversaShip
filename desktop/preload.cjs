@@ -12,6 +12,7 @@ document.addEventListener('click',event=>{
 
 const methods = ['boot', 'storage', 'storage-review', 'save-view', 'scan', 'resolve-folder', 'pick-folder', 'pick-ssh-key', 'register', 'project', 'review-feature-docs', 'session', 'work-files', 'mcp-route-receipt', 'connect-account', 'cancel-account-login', 'account-state', 'catalog',
   'edit-policy', 'open-edit-policy', 'save-edit-policy', 'answer-help', 'cancel-answer-help', 'assistant-model',
+  'github-repos', 'github-preview', 'github-confirm', 'github-cancel',
   'production-save', 'production-check', 'environment', 'environment-start', 'environment-test', 'production-review', 'production-send',
   'local-production', 'local-prepare', 'local-web', 'local-access', 'local-switch', 'deploy-inspect', 'deploy-prepare', 'deploy-probe', 'update-review', 'update-step', 'ssh-remember',
   'disconnect-account', 'github-link', 'github-code', 'github-info', 'github-select', 'github-first', 'github-push', 'site', 'docs-link', 'work-result', 'clipboard', 'open-source'];

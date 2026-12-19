@@ -8,5 +8,6 @@ A --> D{Perguntas disponíveis}
 D -->|Sim| E[Conferir revisão e respostas]
 E --> F[Salvas ou aplicadas]
 A --> G[Site local se disponível]
-A --> H[Cópia explícita preserva existentes]
+A --> H[Mapa de cobertura e omissões]
+H --> I[Busca por texto ou caminho]
 ```

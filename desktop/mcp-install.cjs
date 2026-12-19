@@ -97,11 +97,20 @@ async function bridge(profile) {
   const {ListToolsRequestSchema,CallToolRequestSchema}=require('@modelcontextprotocol/sdk/types.js');
   const vp=require('../package.json').version;
   const client=new Client({name:'reversaship-local-link',version:vp});
+  const opened=Promise.withResolvers();
+  let transport;
   try {
     const url=new URL('http://127.0.0.1:'+config.port+'/mcp');
-    await client.connect(new StreamableHTTPClientTransport(url,{
-      requestInit:{headers:{Authorization:'Bearer '+config.token}}
-    }),{timeout:6000});
+    transport=new StreamableHTTPClientTransport(url,{
+      requestInit:{headers:{Authorization:'Bearer '+config.token}},
+      fetch:async(endpoint,init)=>{
+        const response=await fetch(endpoint,init);
+        if(init.method==='GET')opened.resolve(response.ok &&
+          response.headers.get('content-type')?.startsWith('text/event-stream'));
+        return response;
+      }
+    });
+    await client.connect(transport,{timeout:6000});
   } catch {
     await client.close().catch(()=>{});
     throw Error('Não encontrei o MCP local. Abra ou reinicie o ReversaShip normalmente e recarregue a conexão no cliente.');
@@ -109,8 +118,72 @@ async function bridge(profile) {
   const server=new Server({name:'reversaship',version:vp},{capabilities:{tools:{}}});
   server.setRequestHandler(ListToolsRequestSchema,req=>client.listTools(req.params));
   server.setRequestHandler(CallToolRequestSchema,(req,extra)=>client.callTool(req.params,undefined,{timeout:150000,signal:extra.signal}));
-  server.onclose=()=>{void client.close().catch(()=>{});};
+  if(client.getServerCapabilities()?.resources?.subscribe){
+    let timeout;
+    const ready=await Promise.race([opened.promise,new Promise(resolve=>{
+      timeout=setTimeout(()=>resolve(false),6000);
+    })]);
+    clearTimeout(timeout);
+    if(ready)bridgeResources(server,client);
+  }
+  // StdioServerTransport listens to data and error, not EOF. An open GET
+  // otherwise keeps the bridge alive when the observing client goes away.
+  const end=()=>{void server.close().catch(()=>{});};
+  server.onclose=()=>{
+    process.stdin.off('end',end);
+    void transport.terminateSession().catch(()=>{}).finally(()=>client.close().catch(()=>{}));
+  };
+  process.stdin.once('end',end);
   await server.connect(new StdioServerTransport());
+}
+
+function bridgeResources(server,client) {
+  const {ListResourcesRequestSchema,ReadResourceRequestSchema,SubscribeRequestSchema,
+    UnsubscribeRequestSchema,ResourceUpdatedNotificationSchema,McpError}=require('@modelcontextprotocol/sdk/types.js');
+  const subscriptions=new Map();
+  server.registerCapabilities({resources:{subscribe:true}});
+  function forward(schema,perform) {
+    server.setRequestHandler(schema,async({params},{signal})=>{
+      try { return await perform(params,{timeout:6000,signal}); }
+      catch { throw new McpError(-32002,'Recurso indisponível.'); }
+    });
+  }
+  forward(ListResourcesRequestSchema,(params,opts)=>client.listResources(params,opts));
+  forward(ReadResourceRequestSchema,({uri},opts)=>client.readResource({uri},opts));
+  forward(UnsubscribeRequestSchema,({uri},opts)=>{
+    subscriptions.delete(uri);
+    return client.unsubscribeResource({uri},opts);
+  });
+  forward(SubscribeRequestSchema,async({uri},opts)=>{
+    const sub=subscriptions.get(uri)??{pending:[],seen:new Set()};
+    subscriptions.set(uri,sub);
+    try {
+      await client.subscribeResource({uri},opts);
+      if(subscriptions.get(uri)!==sub||opts.signal.aborted)throw Error();
+      sub.ready=true;
+      for(const event of sub.pending.splice(0))deliver(event);
+      return {};
+    } catch(error) {
+      if(subscriptions.get(uri)===sub)subscriptions.delete(uri);
+      throw error;
+    }
+  });
+  function deliver({uri,_meta}) {
+    const sub=subscriptions.get(uri);
+    const version=_meta?.['reversaship/versao'],kind=_meta?.['reversaship/evento'];
+    if(!sub || !['pergunta','concluida','falhou','interrompida'].includes(kind) ||
+        typeof version!=='string'||!/^[0-9a-f]{64}$/.test(version)||sub.seen.has(version))return;
+    const event={uri,_meta:{'reversaship/evento':kind,'reversaship/versao':version}};
+    if(!sub.ready){
+      if(sub.pending.length>=64)sub.pending.shift();
+      sub.pending.push(event);
+      return;
+    }
+    sub.seen.add(version);
+    if(sub.seen.size>64)sub.seen.delete(sub.seen.values().next().value);
+    void server.sendResourceUpdated(event).catch(()=>{});
+  }
+  client.setNotificationHandler(ResourceUpdatedNotificationSchema,({params})=>deliver(params));
 }
 
 function parse(args) {

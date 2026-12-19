@@ -1,5 +1,5 @@
 // The desktop owns every GitHub operation. The dialog only presents its next decision.
-window.reversaGitHub = function ({ dlg, h, btn, info, project, key, desktop, link, saveIdentity }) {
+window.reversaGitHub = function ({ dlg, h, btn, info, project, key, desktop, link, saveIdentity, linked }) {
   dlg.classList.add('github-dialog');
   dlg.append(h('small', project.name));
   const label = (parent, caption, field) => {
@@ -31,6 +31,25 @@ window.reversaGitHub = function ({ dlg, h, btn, info, project, key, desktop, lin
     line.append(h('small', title), h('span', text));
     return line;
   };
+  if (info.local) {
+    const local=info.local, summary=h('section');
+    summary.append(row('Raiz Git',local.root || 'Sem raiz Git identificada'),row('Branch',local.branch || '—'));
+    if (!local.remotes.length) summary.append(row('Remoto',local.root?'Git local sem remoto':'—'));
+    for (const remote of local.remotes) {
+      summary.append(row(remote.name+' · fetch',remote.fetch || 'Não reconhecido ou ambíguo'),
+        row(remote.name+' · push',remote.push || 'Não reconhecido ou ambíguo'));
+    }
+    if (local.blocked) summary.append(h('small',local.blocked));
+    dlg.insertBefore(summary,account.parentElement);
+    if (!local.blocked) {
+      const area=h('section',undefined,'gh-publication');
+      dlg.insertBefore(area,panel);
+      btn(area,'Vincular repositório existente',()=>{
+        area.replaceChildren(h('h4','Vincular repositório existente'));
+        repositoryForm({dlg,h,btn,desktop,area,account,key,initial:local.origin,complete:linked});
+      });
+    }
+  }
   let busy = false;
   async function run(message, task, retry) {
     if (busy) return;
@@ -204,3 +223,147 @@ window.reversaGitHub = function ({ dlg, h, btn, info, project, key, desktop, lin
   releaseSection();
   return account;
 };
+
+
+window.reversaImportGitHub = function ({dlg,h,btn,desktop,accounts,complete,login}) {
+  dlg.classList.add('github-dialog');
+  const account=h('select'),label=h('label',undefined,'rr-label');
+  account.setAttribute('aria-label','Conta GitHub');
+  account.add(new Option('Sem login · somente públicos',''));
+  for (const item of accounts.filter(a=>a.host==='github.com')) account.add(new Option(item.login,item.id));
+  label.append(h('span','Conta GitHub'),account);
+  const area=h('section',undefined,'gh-publication');
+  dlg.append(label);
+  if (account.options.length===1) btn(dlg,'Vincular conta GitHub',login);
+  dlg.append(area);
+  repositoryForm({dlg,h,btn,desktop,area,account,complete});
+};
+
+function repositoryForm({dlg,h,btn,desktop,area,account,key,initial,complete}) {
+  const linking=!!key;
+  const field=(caption,tag='input')=>{
+    const label=h('label',undefined,'rr-label'),input=h(tag);
+    input.setAttribute('aria-label',caption);
+    label.append(h('span',caption),input);
+    area.append(label);
+    return input;
+  };
+  const visibility=v=>v==='private'?'Privado':'Público';
+  const list=h('div'),status=h('p','','gh-status'),review=h('div'),controls=h('div',undefined,'gh-actions');
+  status.setAttribute('aria-live','polite');
+  let ticket,working=false,confirming=false;
+  function reset(){
+    if (ticket) void desktop['github-cancel'](ticket).catch(()=>{});
+    ticket=null;
+    review.replaceChildren();
+    status.textContent='';
+  }
+  async function run(message,task){
+    if (working) return;
+    working=true;
+    const enabled=[...dlg.querySelectorAll('button:enabled,input:enabled,select:enabled')];
+    for (const item of enabled) item.disabled=true;
+    status.textContent=message;
+    try { await task(); }
+    catch(error){reset();status.textContent=error.message;}
+    finally {
+      for (const item of enabled) item.disabled=false;
+      working=false;
+      if (dlg.open) (review.lastChild || status).scrollIntoView({block:'nearest'});
+    }
+  }
+  const repos=field('Meus repositórios','select');
+  area.append(list);
+  const url=field('URL do GitHub');
+  url.placeholder='https://github.com/conta/projeto';
+  url.value=initial || '';
+  url.autocomplete='off';
+  function chooseAccount(){
+    reset();
+    repos.replaceChildren(new Option('Escolha um repositório ou cole a URL',''));
+    repos.parentElement.hidden=true;
+    list.replaceChildren();
+    if (account.value) btn(list,'Listar meus repositórios',()=>load(1));
+  }
+  function load(page){
+    return run('Consultando a conta…',async()=>{
+      const result=await desktop['github-repos']({account:account.value,page});
+      repos.parentElement.hidden=false;
+      for (const r of result.items) repos.add(new Option(r.full+' · '+visibility(r.visibility),r.url));
+      list.replaceChildren();
+      if (result.more) btn(list,'Carregar mais',()=>load(page+1));
+      status.textContent=repos.options.length>1?'':'Nenhum repositório próprio acessível.';
+    });
+  }
+  account.addEventListener('change',chooseAccount);
+  chooseAccount();
+  repos.onchange=()=>{reset();url.value=repos.value};
+  url.oninput=()=>{
+    reset();repos.value='';
+    if (/:\/\/[^/]*@|[?#]/.test(url.value)) {
+      url.value='';
+      status.textContent='Use uma URL sem credenciais nem parâmetros.';
+    }
+  };
+  let folder;
+  if (linking) {
+    area.append(h('small','Use a raiz Git do projeto. O vínculo não envia nem baixa commits.'));
+    btn(controls,'Verificar vínculo',()=>preview('link'));
+  } else {
+    folder=field('Pasta de destino');
+    folder.placeholder='Pasta nova ou vazia';
+    folder.oninput=reset;
+    btn(area,'Escolher pasta',async()=>{
+      try {
+        const choice=await desktop['pick-folder']();
+        if (choice){reset();folder.value=choice}
+      } catch(error){status.textContent=error.message}
+    });
+    area.append(h('p','Cole uma URL pública ou selecione uma conta com acesso. Para um projeto público de terceiros, você também pode criar uma cópia na sua conta.'));
+    btn(controls,'Verificar origem',()=>preview('clone'));
+    btn(controls,'Fazer fork e clonar',()=>preview('fork'));
+  }
+  area.append(controls,status,review);
+  dlg.addEventListener('close',reset);
+  dlg.addEventListener('cancel',event=>{if(confirming)event.preventDefault()});
+  dlg.addEventListener('click',event=>{if(confirming && event.target===dlg)event.stopImmediatePropagation()},true);
+  url.focus();
+  function preview(mode){
+    reset();
+    return run('Verificando origem e acesso…',async()=>{
+      const p=await desktop['github-preview']({mode,key,account:account.value || null,url:url.value.trim(),folder:folder?.value.trim()});
+      if (!dlg.open) return desktop['github-cancel'](p.ticket);
+      ticket=p.ticket;
+      const captions={link:'Confirmar vínculo',clone:'Clonar e abrir',create:'Confirmar criação do fork e clonar',reuse:'Reutilizar fork e clonar'};
+      const row=(caption,value)=>{
+        const line=h('div',undefined,'gh-detail');
+        line.append(h('small',caption),h('span',value));review.append(line);
+      };
+      status.textContent='Confira os dados antes de confirmar.';
+      row('Conta',p.login || 'Sem login');
+      row('Origem · '+visibility(p.visibility),p.url);
+      if (p.destination) row(p.action==='create'?'Criar fork público':'Reutilizar fork público existente',p.destination);
+      row(linking?'Raiz Git':'Pasta',p.folder);
+      if (p.history) review.append(h('p',p.history));
+      if (p.action==='create') review.append(h('small','Cancelar o clone não exclui um fork já solicitado.'));
+      const actions=h('div',undefined,'gh-actions');
+      review.append(actions);
+      btn(actions,'Cancelar',reset);
+      btn(actions,captions[p.action],()=>run(linking?'Vinculando…':p.action==='create'?'Aguardando o fork e preparando a cópia…':'Preparando a cópia local…',async()=>{
+        confirming=true;
+        actions.replaceChildren();
+        if (!linking) btn(actions,'Cancelar operação',async e=>{
+          e.currentTarget.disabled=true;
+          status.textContent='Cancelando…';
+          await desktop['github-cancel'](ticket).catch(()=>{});
+        });
+        try {
+          const result=await desktop['github-confirm']({key,ticket,action:p.action});
+          ticket=null;
+          await complete({...result,account:account.value || null});
+          dlg.close('ok');
+        } finally { confirming=false; }
+      }),'rr-primary');
+    });
+  }
+}

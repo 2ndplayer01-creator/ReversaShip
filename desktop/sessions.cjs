@@ -53,6 +53,24 @@ function reviewTarget(state, hasFiles) {
   return {folder:outputFolder(state),level:state.doc_level || null};
 }
 
+// Use only structured evidence from the current turn. Lost observers never enter here.
+function turnEvidence(job) {
+  const events = job.events;
+  const start = events.findLastIndex(e => e.type === 'busy');
+  const turn = events.slice(start + 1);
+  const settled = turn.some(e => e.scope === 'work' && ['completed','paused','blocked','failed'].includes(e.type)
+    || e.type === 'idle' || e.type === 'message' && e.phase === 'final');
+  const open = new Set();
+  for (const e of turn) {
+    if (e.type === 'question') open.add(e.id);
+    if (e.type === 'question_closed') open.delete(e.id);
+  }
+  for (const receipt of job.answerReceipts || []) open.delete(receipt.question);
+  const waiting = !!(job.awaitingApproval || job.activeApprovals?.length || open.size);
+  const stage = turn.findLast(e => ['step','checkpoint'].includes(e.type) && typeof e.title === 'string')?.title;
+  return {stage, active: start >= 0 && job.running && !waiting && !settled};
+}
+
 class Sessions {
   constructor(store, notify, accountAt, github) {
     this.store = store;
@@ -68,6 +86,7 @@ class Sessions {
     this.requests = new Map();
     this.attachments = new Map();
     this.observers = new Map();
+    this.workListeners = new Set();
   }
 
   async status(project) {
@@ -174,9 +193,17 @@ class Sessions {
     finally { this.running.delete(folder); }
   }
 
+  observeWork(listener) {
+    this.workListeners.add(listener);
+    return () => this.workListeners.delete(listener);
+  }
+
   async publish(job, event) {
     const report = this.record(job, event);
     await this.store.save();
+    for (const listener of this.workListeners) {
+      void Promise.resolve().then(() => listener(job,report)).catch(() => {});
+    }
     this.notify({ kind: 'session', project: job.project, session: job.token, event: report });
     return report;
   }
@@ -192,14 +219,22 @@ class Sessions {
       .filter(job => job.running || job.awaitingApproval || job.activeApprovals?.length);
     if (!interrupted.length) return;
     for (const job of interrupted) {
+      const turn = turnEvidence(job);
+      const orphan = job.awaitingApproval || job.activeApprovals?.length;
       for (const id of job.activeApprovals || []) this.record(job, { type: 'question_closed', id });
       job.activeApprovals = [];
       job.awaitingApproval = false;
       job.running = false;
-      this.record(job, { type: 'failed', scope: 'work', title: 'A conexão com a execução foi interrompida',
-        recovery:job.transfer ? job.transfer.sent ? 'receipt' : 'review' : undefined,
-        detail: job.transfer ? 'Confira a entrega registrada antes de continuar. Nada será enviado automaticamente.' :
-          'O histórico foi recuperado. Retome para reconectar à sessão salva pelo executor.' });
+      // A saved result or ordinary open question can precede the final idle write.
+      if (turn.active || orphan || job.transfer) {
+        this.record(job, { type: 'failed', scope: 'work',
+          ...(turn.active ? {interrupted:true, stage:turn.stage} : {recoveryOnly:true}),
+          title:turn.active ? 'A conexão com a execução foi interrompida' : 'Confira a sessão recuperada',
+          recovery:job.transfer ? job.transfer.sent ? 'receipt' : 'review' : undefined,
+          detail: job.transfer ? 'Confira a entrega registrada antes de continuar. Nada será enviado automaticamente.' :
+            orphan ? 'A aprovação anterior foi encerrada sem resposta. Confira o pedido antes de continuar.' :
+            'O histórico foi recuperado. Retome para reconectar à sessão salva pelo executor.' });
+      }
       this.record(job, { type: 'idle', scope: 'session' });
     }
     await this.store.save();
@@ -926,6 +961,7 @@ class Sessions {
       } else await this.publish(job, { type:'message', phase:'final', title:result.title, notice, text:result.text?.trim() ? result.text :
         'O executor terminou este turno sem uma resposta final. O trabalho continua aberto. Você pode pedir uma atualização aqui.', interaction });
     } catch (error) {
+      const lost = error.executorDisconnected && !control.stopping && !this.closing && turnEvidence(job);
       this.controls.delete(job.token);
       clearInterval(timer);
       await monitoring;
@@ -941,15 +977,18 @@ class Sessions {
             job.transfer ? error.message : 'A sessão já está aberta em outro processo. Seu pedido foi preservado.'});
         return;
       }
-      if (error.code==='TURN_INTERRUPTED' || error.code==='BEFORE_DISPATCH') {
-        const reason = error.code==='BEFORE_DISPATCH' ? 'O próximo pedido ficou guardado para a retomada.' :
+      if (error.code==='TURN_INTERRUPTED' || error.code==='BEFORE_DISPATCH' ||
+          (control.stopping && error.executorDisconnected)) {
+        const reason = error.executorDisconnected ? 'A conexão foi encerrada durante a parada solicitada.' :
+          error.code==='BEFORE_DISPATCH' ? 'O próximo pedido ficou guardado para a retomada.' :
           'O executor confirmou a interrupção. Alterações já feitas foram mantidas. A etapa em curso pode estar incompleta.';
         await this.publish(job,{type:'paused',scope:'work',title:'Trabalho interrompido',
           detail:reason+' Ao retomar, o Reversa usa a conversa e os pontos que já conseguiu salvar.'});
         return;
       }
       await this.publish(job, { type: /cota|assinatura|crédito|limite|quota|rate.limit|usage.limit|resource.exhausted/i.test(error.message) ? 'blocked' : 'failed',
-        scope: 'work', title: 'A execução precisa de atenção', detail: error.message });
+        scope: 'work', title: 'A execução precisa de atenção', detail: error.message,
+        ...(lost?.active ? {interrupted:true,stage:lost.stage} : {}) });
       const live = this.live.get(job.token);
       live?.close();
       this.live.delete(job.token);
@@ -965,6 +1004,8 @@ class Sessions {
   }
 
   close() {
+    this.closing = true;
+    this.workListeners.clear();
     for (const controller of this.observers.values()) controller.abort();
     this.observers.clear();
     for (const approval of this.requests.values()) approval.resolve({});
