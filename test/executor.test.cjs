@@ -173,10 +173,11 @@ test('catálogo percorre páginas e aceita velocidades novas sem liberar modelos
   assert.deepEqual(models[2].speeds.map(s=>s.id),['default']);
 });
 
-test('modelo, velocidade e revisão automática ou manual chegam ao Codex, inclusive na retomada',async()=>{
-  const d=client(),requests=[];
+test('Codex pede modelo sem fallback no início e retoma a conversa com a revisão escolhida',async()=>{
+  const d=client(),requests=[],methods=[];
   d.rpc={call:async(method,p)=>{
     if(method==='windowsSandbox/readiness')return {status:'ready'};
+    methods.push(method);
     requests.push(p);
     if(method==='turn/start'){
       d.event('turn/completed',{threadId:'s',turn:{id:'t',status:'completed'}});
@@ -187,6 +188,11 @@ test('modelo, velocidade e revisão automática ou manual chegam ao Codex, inclu
   const config={model:'modelo',serviceTier:'priority',reasoningEffort:'low'};
   await d.start(config);await d.turn({text:'teste',config});
   await d.start({...config,approvalsReviewer:'user'},'s');
+  assert.deepEqual(methods,['thread/start','turn/start','thread/resume']);
+  assert.equal(requests[0].model,config.model);
+  assert.equal(requests[0].allowProviderModelFallback,false);
+  assert.equal(requests[1].threadId,'s');
+  assert.equal(requests[2].threadId,'s');
   assert.deepEqual(requests.map(r=>r.serviceTier),['priority','priority','priority']);
   assert.equal(requests[0].approvalsReviewer,'auto_review');
   assert.equal(requests[0].sandbox,'workspace-write');

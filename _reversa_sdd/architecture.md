@@ -25,4 +25,4 @@ Não foi localizada API HTTP pública produzida pela interface. OpenAPI não se 
 
 🟡 INFERIDO. A concentração de navegação, simulação e sessões em app/workspace.js aumenta o risco de atribuir comportamento de demonstração ao desktop. Mudanças na conclusão afetam a projeção visual e a validação nativa. Os testes presentes cobrem recortes específicos. Não há base local para avaliar atualização de dependências ou desempenho real.
 
-**Revisão editorial** · A fonte reconciliada recuperou o arquivo de testes de janela. A execução integral de `npm run test:desktop` permanece pendente.
+**Revisão 0.2.3** · O [executor](../scripts/test-medallion.cjs) inclui a janela Playwright em `npm test` no Windows. Ele abre o replay do tutorial em outro processo Electron. O [inventário](../test/MEDALLION.md) distingue DOM simulado, janela real e roteiro gravado. Consulte os [resultados da fonte](adendo-0.2.3.md#auditoria-medallion).

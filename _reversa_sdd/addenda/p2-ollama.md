@@ -6,7 +6,7 @@
 
 Inicie o Ollama em `127.0.0.1:11434`. Na Casa de máquinas, abra Modelo do projeto, escolha **Ollama · Neste computador**, selecione um modelo e salve. A escolha vale para novos trabalhos. Para atualizar a lista, use Recarregar modelos. O aplicativo não instala modelos nem oferece URL, login ou troca automática de provedor.
 
-O seletor consulta [GET /api/tags](https://docs.ollama.com/api/tags) e [POST /api/show](https://docs.ollama.com/api/show). Exige nome com tag, descarta indicações de modelo remoto inclusive nos metadados de aliases e verifica novamente antes de cada turno. A execução exige `completion`, `tools` e contexto declarado de pelo menos 65.536 tokens. Configure o serviço com esse contexto ou maior. A capacidade declarada não garante o tamanho efetivamente alocado. Imagens exigem `vision`. Serviço parado, modelo removido, resposta incompatível ou seleção remota interrompem a operação.
+O seletor consulta [GET /api/tags](https://docs.ollama.com/api/tags) e [POST /api/show](https://docs.ollama.com/api-reference/show-model-details). Exige nome com tag, descarta indicações de modelo remoto inclusive nos metadados de aliases e verifica novamente antes de cada turno. A execução exige `completion`, `tools` e contexto declarado de pelo menos 65.536 tokens. Configure o serviço com esse contexto ou maior. A capacidade declarada não garante o tamanho efetivamente alocado. Imagens exigem `vision`. Serviço parado, modelo removido, resposta incompatível ou seleção remota interrompem a operação.
 
 ## Caminho do trabalho
 

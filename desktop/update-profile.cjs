@@ -93,7 +93,13 @@ async function reviewNodeTest(project) {
 async function plans(project) {
   if (!project.production) throw Error('Configure o destino SSH para selecionar um ambiente.');
   const commit = await cleanRevision(project);
-  if (!commit) throw Error('Registre as alterações e mantenha a pasta limpa para revisar esta versão.');
+  if (!commit) {
+    const policy = '.reversa/reversa-config.json';
+    const untracked = await git(project, ['ls-files','--others','--exclude-standard','-z','--',policy])
+      .then(({stdout}) => stdout === policy+'\0', () => false);
+    const hint = untracked ? ' O Git lista '+policy+' como não rastreado. Confira a origem e as permissões com o responsável antes de decidir como tratar esse arquivo.' : '';
+    throw Error('Registre as alterações e mantenha a pasta limpa para revisar esta versão.'+hint);
+  }
   const body = await tracked(project,commit,file);
   const destination = productionUrl(project.production);
   const matches = parseRecipe(body).filter(p=>productionUrl(p.target)===destination);

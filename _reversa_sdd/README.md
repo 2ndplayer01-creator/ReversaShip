@@ -2,6 +2,10 @@
 
 ## Candidata local 0.2.3 · 19/12/2026
 
+Consulte o [tutorial de 84 passos e a validação em dois níveis de zoom](adendo-0.2.3.md#tutorial-interativo). Comece pela [auditoria Medallion](adendo-0.2.3.md#auditoria-medallion), pelo [inventário das 46 suítes e do replay](../test/MEDALLION.md) e pelas [provas de sensibilidade](adendo-0.2.3.md#controles-negativos). Consulte a [validação final no Windows](adendo-0.2.3.md#validação-final-no-windows) e o [ponto de retomada no Linux](adendo-0.2.3.md#retomada-da-candidata).
+
+**Abertura com Git · bug #3 encerrado em 19/12/2026.** A [regra aprovada](addenda/bug-BUG-20261219-OMHD-v001.md#regra-de-abertura) complementa a decisão 001. Consulte a [decisão sobre a abertura com Git](adendo-0.2.3.md#abertura-de-projetos-com-git), os [testes focados](../test/MEDALLION.md#abertura-com-git) e a [implementação](../desktop/edit-policy-git.cjs). No Windows, passaram 22 testes de edição, 8 de janela e 7 de contratos. Os 20 controles negativos detectaram as falhas induzidas. Em Linux, a [confirmação separada](adendo-0.2.3.md#abertura-de-projetos-com-git) registrou 56 aprovações e um caso exclusivo do Windows pulado, sem interface gráfica.
+
 Consulte as [notas da candidata e a matriz de evidências](adendo-0.2.3.md). O comparativo usa a T013 para Google. Os resultados anteriores abaixo continuam como histórico. Os caminhos de laboratório em `.reversa/` e os registros de trabalho em `_reversa_forward/` são referências locais, fora da distribuição.
 
 ## Google Antigravity · 19/12/2026

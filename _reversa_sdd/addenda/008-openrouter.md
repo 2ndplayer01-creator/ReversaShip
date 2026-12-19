@@ -21,7 +21,7 @@ A sessão usa o [host local da 007](007-claude-api.md), com os mesmos limites de
 Passaram 19 testes nas duas APIs com contas, transporte e cofres fictícios. O teste de tarefa percorreu etapa, recusa, pergunta, resposta, pausa, retomada e interrupção com B livre. A compatibilidade de cada modelo real e o cofre da instalação pessoal ficaram fora do ensaio.
 
 ## Regras sob vigilância
-[W001](../../_reversa_forward/008-openrouter/regression-watch.md)
+W001 (local · `_reversa_forward/008-openrouter/regression-watch.md`)
 
 ## Fontes
-[Requisitos](../../_reversa_forward/008-openrouter/requirements.md), [impacto](../../_reversa_forward/008-openrouter/legacy-impact.md), [ações](../../_reversa_forward/008-openrouter/actions.md) e [execução](../../_reversa_forward/008-openrouter/progress.jsonl).
+Requisitos (local · `_reversa_forward/008-openrouter/requirements.md`), impacto (local · `_reversa_forward/008-openrouter/legacy-impact.md`), ações (local · `_reversa_forward/008-openrouter/actions.md`) e execução (local · `_reversa_forward/008-openrouter/progress.jsonl`).

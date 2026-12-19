@@ -19,7 +19,7 @@ A conexão [Ollama](p2-ollama.md) permanece local. Um identificador reservado co
 Nas quatro suítes de provedores, 35 testes passaram. O teste de serviço real ficou desativado. O ensaio com App Server simulado verificou etapa, decisões, interrupção, identificador de sessão e modelo na retomada. Nenhum modelo foi baixado. A capacidade efetivamente alocada pelo serviço local ainda requer homologação.
 
 ## Regras sob vigilância
-[W001](../../_reversa_forward/009-ollama/regression-watch.md)
+W001 (local · `_reversa_forward/009-ollama/regression-watch.md`)
 
 ## Fontes
-[Requisitos](../../_reversa_forward/009-ollama/requirements.md), [impacto](../../_reversa_forward/009-ollama/legacy-impact.md), [ações](../../_reversa_forward/009-ollama/actions.md) e [execução](../../_reversa_forward/009-ollama/progress.jsonl).
+Requisitos (local · `_reversa_forward/009-ollama/requirements.md`), impacto (local · `_reversa_forward/009-ollama/legacy-impact.md`), ações (local · `_reversa_forward/009-ollama/actions.md`) e execução (local · `_reversa_forward/009-ollama/progress.jsonl`).

@@ -42,8 +42,6 @@
  function replayDocumentation(scene){
   const parent=scene.querySelector('#rr-content');
   if(!parent)return;
-  const old=parent.querySelector('.sdd-nav'),legacy=parent.querySelector('.film-doc-evidence');
-  old?.remove();legacy?.remove();
   const docs={
    'README.md':'# Guia da Calculadora\n\n## Comece aqui\n- [Regras de cálculo](calculo/requirements.md)\n- [Arquitetura](architecture.md)\n- [Relatório de confiança](confidence-report.md)',
    'calculo/requirements.md':'# Regras de cálculo\n\n## Regra da soma\n2 + 3 deve retornar 5. O teste do exemplo retornou 6.',
@@ -55,8 +53,11 @@
   const project={path:'C:\\Projetos\\Calculadora de exemplo',docs};
   const markdown=window.markdownit?.({html:false}).disable('image');
   window.reversaDocuments.navigation(parent,project,{level:'completo',complete:true},markdown,()=>{});
-  parent.prepend(parent.querySelector('.sdd-nav'));
-  const title=scene.querySelector('#rr-intro');title.textContent='6 documentos gerados e revisados nesta demonstração.';
+  const location=document.createElement('details'),summary=document.createElement('summary'),folder=document.createElement('p');
+  summary.textContent='Onde está salvo';
+  folder.textContent=project.path+'\\_reversa_sdd';
+  location.append(summary,folder);parent.append(location);
+  scene.querySelector('#rr-intro').textContent=Object.keys(docs).length+' documentos disponíveis para consulta.';
  }
 
  function start(){
@@ -162,7 +163,19 @@
    area.style.setProperty('--browser-scale',Math.min(1,Math.max(.3,(area.clientHeight-16)/target.offsetHeight)));
    if(opening)return;
    const anchor=scene.querySelector('.film-browser-origin');
-   const b=(waiting?anchor:target).getBoundingClientRect(),v=area.getBoundingClientRect();
+   const v=area.getBoundingClientRect();
+   let b=(waiting?anchor:target).getBoundingClientRect();
+   if(waiting){
+    const overlaps=()=>{
+     const note=box.getBoundingClientRect();
+     return b.right>note.left&&b.left<note.right&&b.bottom+6>note.top&&b.top<note.bottom+6;
+    };
+    if(overlaps()&&b.top<box.offsetHeight+pad+6){
+     anchor.scrollIntoView({block:'start',inline:'nearest',behavior:'instant'});
+     b=anchor.getBoundingClientRect();
+    }
+    if(overlaps())box.style.top=pad+'px';
+   }
    const left=Math.max(waiting?0:v.left,b.left),right=Math.min(waiting?W:v.right,b.right),
     top=Math.max(waiting?0:v.top,b.top),bottom=Math.min(waiting?H:v.bottom,b.bottom);
    Object.assign(ring.style,{left:(left-3)+'px',top:(top-3)+'px',width:(right-left+6)+'px',height:(bottom-top+6)+'px'});
@@ -176,6 +189,20 @@
    if(!openingMore)target.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
    const W=host.clientWidth,H=host.clientHeight;
    let r=target.getBoundingClientRect();
+   box.style.removeProperty('--height');
+   const w=box.offsetWidth,h=box.offsetHeight,gap=20,pad=H<=360?6:12;
+   const provider=target.previousElementSibling?.querySelector('select[aria-label="Provedor"]');
+   const account=target.matches('.model-grid [aria-label="Modelo"]')&&scene.querySelector('.model-grid [aria-label="Conta"]');
+   // At high zoom leave a separate strip for the note and its navigation.
+   // Scroll the native pane (or dialog), keeping controls at their original size.
+   if(!openingMore&&Math.max(r.left,W-r.right)<w+gap+pad&&Math.max(r.top,H-r.bottom)<Math.min(h,154)+gap+pad){
+    (provider||account||target).scrollIntoView({block:'start',inline:'nearest',behavior:'instant'});
+    r=target.getBoundingClientRect();
+    if(r.top>H-r.bottom){
+     target.scrollIntoView({block:'end',inline:'nearest',behavior:'instant'});
+     r=target.getBoundingClientRect();
+    }
+   }
    if(openingMore){
     const {scroller,clip}=flowViewport();
     if(play&&(r.top<clip.top||r.bottom>clip.bottom)){
@@ -192,18 +219,23 @@
    const l=Math.max(5,r.left),t=Math.max(5,r.top),b=Math.min(H-5,r.bottom),right=Math.min(W-5,r.right);
    if(l>=right||t>=b){fail();return}
    Object.assign(ring.style,{left:(l-4)+'px',top:(t-4)+'px',width:(right-l+8)+'px',height:(b-t+8)+'px'});
-   box.style.removeProperty('--height');
-   const w=box.offsetWidth,h=box.offsetHeight,gap=20,pad=12,cx=(l+right)/2,cy=(t+b)/2;
+   // Leave related controls readable when there is room around the whole row.
+   const row=target.closest('.account-row,.rr-label');
+   const context=(provider?.parentElement||account||row)?.getBoundingClientRect();
+   const modal=target.closest('.film-modal')?.getBoundingClientRect();
+   const cx=(l+right)/2,cy=(t+b)/2;
    let x=clamp(cx-w/2,pad,W-w-pad),y=clamp(cy-h/2,pad,H-h-pad),edge;
-   if(W-right>=gap+w+pad){x=right+gap;edge='left'}
+   if(modal&&W-modal.right>=gap+w+pad){x=modal.right+gap;edge='left'}
+   else if(context&&context.top>=h+gap+pad){y=context.top-h-gap;edge='bottom'}
+   else if(row&&H-b>=h+gap+pad){y=b+gap;edge='top'}
+   else if(W-right>=gap+w+pad){x=right+gap;edge='left'}
    else if(l>=gap+w+pad){x=l-gap-w;edge='right'}
    else{
-    const down=H-b>=h+gap+pad||H-b>=t;
+    const down=H-b>=h+gap+pad||H-b>=(context?.top??t);
     const available=(down?H-b:t)-gap-pad;
     if(available<Math.min(h,140)){
-     // Keep controls reachable when a narrow viewport cannot fit the note beside the target.
-     // The cursor still points to the target; Next remains usable if the note covers the ring.
-     y=cy<H/2?H-h-pad:pad;edge='pinned';
+     box.style.setProperty('--height',Math.max(110,available+gap-6)+'px');
+     y=down?H-box.offsetHeight-pad:pad;edge='pinned';
     }else{
      if(available<h)box.style.setProperty('--height',available+'px');
      y=down?b+gap:t-gap-box.offsetHeight;edge=down?'top':'bottom';
@@ -214,7 +246,8 @@
    const side=edge==='left'||edge==='right';
    box.style.setProperty('--tip',(side?clamp(cy-y,18,box.offsetHeight-18):clamp(cx-x,18,w-18))+'px');
    const px=l+Math.min(right-l-6,Math.max(8,(right-l)*.82));
-   const py=b-Math.min(8,(b-t)/4);
+   const cursorLimit=(y>=b?y:H)-30;
+   const py=provider?b+1:clamp(b-8,t+3,cursorLimit);
    point(Math.round(px)-2,Math.round(py)-2,play);
   }
   function flowViewport(){

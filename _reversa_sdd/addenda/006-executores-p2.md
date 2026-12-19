@@ -31,7 +31,7 @@ O cofre atual abre a chave dentro de desktop/openrouter.cjs para HTTP direto. J�
 - Nenhuma chamada de tarefa alcançou Claude ou OpenRouter. Faltam provas na fronteira de cada provedor para identidade, modelo, login, cota, aprovações, resposta, retomada e cancelamento. As simulações de auxiliares não cobrem tarefa. Retomar Claude após autorização e disponibilidade oficial. Para OpenRouter, primeiro comprovar isolamento da credencial inclusive em shell e logs. Em ambos repetir o ciclo com transporte fictício, inclusive falha remota de A com B disponível e zero requisições alternativas, antes de considerar ativação.
 
 ## Regras sob vigilância
-[W001, W002, W003](../../_reversa_forward/006-executores-p2/regression-watch.md)
+W001, W002, W003 (local · `_reversa_forward/006-executores-p2/regression-watch.md`)
 
 ## Fontes
-[Requisitos](../../_reversa_forward/006-executores-p2/requirements.md), [impacto](../../_reversa_forward/006-executores-p2/legacy-impact.md) e [execução](../../_reversa_forward/006-executores-p2/progress.jsonl).
+Requisitos (local · `_reversa_forward/006-executores-p2/requirements.md`), impacto (local · `_reversa_forward/006-executores-p2/legacy-impact.md`) e execução (local · `_reversa_forward/006-executores-p2/progress.jsonl`).

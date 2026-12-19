@@ -1,6 +1,6 @@
 # ReversaShip
 
-**Candidata local 0.2.3** · [Mudanças, conexões de IA e limites de validação](_reversa_sdd/adendo-0.2.3.md). Os links de download e o exemplo de Linux abaixo continuam referentes à versão publicada.
+**Candidata local 0.2.3** · [Mudanças e conexões de IA](_reversa_sdd/adendo-0.2.3.md) · [Auditoria dos testes, evidências e pendências](_reversa_sdd/adendo-0.2.3.md#auditoria-medallion). Veja a [validação final no Windows](_reversa_sdd/adendo-0.2.3.md#validação-final-no-windows) e o [tutorial de 84 passos](_reversa_sdd/adendo-0.2.3.md#tutorial-interativo). Os links de download e o exemplo de Linux abaixo continuam referentes à versão publicada.
 
 **Do “por onde eu começo?” ao projeto entregue.**
 
@@ -55,6 +55,10 @@ npm start
 ```
 
 A mesma base de código usa `npm run dist` nos dois sistemas. Na 0.2.2, a release inclui o instalador NSIS x64 (`.exe`) e o AppImage Linux x64 (`.AppImage`). Consulte o [guia de empacotamento](manutencao.md) para requisitos. Para rodar a suíte completa no Windows, use `npm test`.
+
+O [guia Medallion](test/MEDALLION.md) descreve o que cada teste protege, quais serviços são simulados e quais casos requerem autorização. As camadas são internas. O comando inclui o replay do tutorial em um processo separado.
+
+Ao abrir deliberadamente um projeto sem política de edição, o app pode criar `.reversa/reversa-config.json`. Em uma [raiz Git isolada](_reversa_sdd/adendo-0.2.3.md#abertura-de-projetos-com-git), o app pode excluir esse único caminho da lista de arquivos não rastreados antes de criar a política. Uma política anterior é preservada. Se o Git indicar uma mudança, a atualização do servidor ficará bloqueada. Confira `git status --untracked-files=all` e a política do repositório antes de preparar a revisão. Uma permissão local não deve ser compartilhada automaticamente.
 
 ## Créditos e comunidade
 

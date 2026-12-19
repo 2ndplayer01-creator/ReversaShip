@@ -21,7 +21,7 @@ O host local oferece etapas, arquivos e a atualização cadastrada quando dispon
 Testes com transporte e cofre fictícios verificaram registro no cartão, clique confiável, ausência de chave em rascunhos, snapshots públicos, eventos, argv e ambiente, recusa de troca de conta, erros, cancelamento e retomada inclusive após fechar o adaptador. A proteção do sistema operacional e a janela real não foram homologadas. Não houve geração real, instalação ou publicação.
 
 ## Regras sob vigilância
-[W001](../../_reversa_forward/007-claude-api/regression-watch.md)
+W001 (local · `_reversa_forward/007-claude-api/regression-watch.md`)
 
 ## Fontes
-[Requisitos](../../_reversa_forward/007-claude-api/requirements.md), [impacto](../../_reversa_forward/007-claude-api/legacy-impact.md), [ações](../../_reversa_forward/007-claude-api/actions.md) e [execução](../../_reversa_forward/007-claude-api/progress.jsonl).
+Requisitos (local · `_reversa_forward/007-claude-api/requirements.md`), impacto (local · `_reversa_forward/007-claude-api/legacy-impact.md`), ações (local · `_reversa_forward/007-claude-api/actions.md`) e execução (local · `_reversa_forward/007-claude-api/progress.jsonl`).

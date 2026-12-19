@@ -4,12 +4,12 @@
 #rr-sessions #rs-help summary:hover,#rr-sessions #rs-tutorial:hover{background:var(--rail-hover);color:var(--rail-ink)}
 #rr-sessions #rs-tutorial{width:100%;text-align:left;border:0;background:none;padding-left:26px}
 body:has(>#rs-film){overflow:hidden}
-#rs-film{position:fixed;inset:0;z-index:2147483647;isolation:isolate;overflow:hidden;background:light-dark(#eef2f9,#101522);font:14px/1.47 "Segoe UI Variable Text","Segoe UI",sans-serif}
+#rs-film{position:fixed;inset:0;z-index:2147483647;isolation:isolate;overflow:clip;background:light-dark(#eef2f9,#101522);font:14px/1.47 "Segoe UI Variable Text","Segoe UI",sans-serif}
 :host{--gold:#ffcf62;--night:#171e30;--white:#f5f7ff}
 :host [hidden]{display:none!important}
 .film-scene{position:absolute;inset:0;overflow:auto;box-sizing:border-box;padding:12px 16px}
 .film-scene #rr-sessions:has(.film-modal)::before{content:"";position:fixed;inset:0;background:#10172d80;z-index:10}
-.film-scene #rr-sessions .film-modal{position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);z-index:11;max-height:calc(100% - 36px);overscroll-behavior:contain}
+.film-scene #rr-sessions .film-modal{position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);z-index:11;overscroll-behavior:contain}
 .film-ring{position:absolute;z-index:20;padding:0;cursor:pointer;border:2px solid var(--gold);border-radius:9px;background:transparent;box-shadow:0 0 0 1px #502d18,0 0 0 200vmax rgba(6,12,27,.47)}
 .film-ring:hover{border-color:#ffe6a6}
 .film-note,.film-done{position:absolute;z-index:22;box-sizing:border-box;width:min(352px,calc(100% - 24px));color:var(--white);background:var(--night);border:1px solid #665737;border-radius:13px;padding:13px 17px 16px;box-shadow:0 13px 42px #070a155c}
@@ -50,6 +50,16 @@ body:has(>#rs-film){overflow:hidden}
  .film-note footer button{padding:4px 8px}
  .film-note p{font-size:13px;margin-top:4px}
 }
+@media(max-height:360px){
+ .film-note{padding:4px 10px 6px}
+ .film-note header{margin:0}
+ .film-note header>div{display:flex;align-items:center;gap:8px}
+ .film-note strong,.film-note .film-position{font-size:11px}
+ .film-note footer{margin-top:4px}
+ .film-note footer button{min-height:28px}
+ .film-note h2{font-size:15px}
+ .film-note p{margin-top:2px}
+}
 .film-calc{box-sizing:border-box;min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#14161c;background:#f4f5f9;font:16px/1.4 system-ui}
 .film-expression{font-weight:600;font-size:22px}
 .film-calc #calculator{box-sizing:border-box;background:white;color-scheme:light;width:min(100%,340px);border-radius:24px;border:1px solid #e4e6ee;padding:20px;box-shadow:0 8px 24px #14161c0f}
@@ -61,6 +71,7 @@ body:has(>#rs-film){overflow:hidden}
 .film-calc .key--clear{color:#e5484d;background:#fff1f1}
 
 /* The overview uses the product layout. Only the tour indicators are added. */
-@media(max-width:650px){.film-scene[data-panorama]:not([data-panorama=""]){padding:0}}
+@media(max-width:650px){.film-scene{padding:0}}
+.film-scene [data-film]{scroll-margin-block:8px}
 .film-scene[data-grouped] #rr-sessions [data-film-mark]{outline:2px solid var(--gold);outline-offset:1px}
 .film-ring[data-grouped]{pointer-events:none;clip-path:inset(0 round 9px);box-shadow:none}

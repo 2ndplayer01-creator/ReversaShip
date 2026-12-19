@@ -14,7 +14,7 @@ const documentFor = (overrides={})=>JSON.stringify({version:1,project:'sample',e
 }});
 const proof='a'.repeat(64);
 
-test('os dois exemplos sintéticos correspondem ao contrato usado pela janela',async()=>{
+test('parseRecipe aceita os métodos de teste e ativação dos dois exemplos sintéticos',async()=>{
   const guide=await fs.readFile(path.join(__dirname,'contratos-sinteticos.md'),'utf8');
   const samples=Array.from(guide.matchAll(/```json\r?\n([\s\S]+?)\r?\n```/g),m=>profile.parseRecipe(m[1])[0]);
   assert.deepEqual(samples.map(p=>p.methods.test),['compose','manual']);
@@ -293,6 +293,12 @@ test('o plano vem da receita do commit limpo e exige correspondência exata do a
   assert.equal(plan.environment,'test');
   assert.notEqual((await profile.plans({...project,key:'other'}))[0].id,plan.id);
   await assert.rejects(profile.plans({...project,production:{...target,port:22}}),/não correspondem/);
+  const pending=path.join(folder,'pendente.txt');
+  await fs.writeFile(pending,'versão local',{flag:'wx'});
+  await assert.rejects(profile.plans(project),/pasta limpa/);
+  assert.equal(await fs.readFile(pending,'utf8'),'versão local');
+  await fs.unlink(pending);
+  assert.equal((await profile.plans(project))[0].id,plan.id);
   await fs.rm(path.join(dir,'delivery.json'));
   assert.ok(await profile.configured(project));
   await assert.rejects(profile.plans(project),/pasta limpa/);

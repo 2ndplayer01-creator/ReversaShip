@@ -1,5 +1,7 @@
 # Inventário do ReversaShip 0.1.36
 
+> **Atualização 0.2.3** · As contagens abaixo registram a extração original. O [mapa atual](../test/medallion-suites.json) inclui 46 suítes, com uma em Ouro, 36 em Prata e nove em Bronze. O [replay](../scripts/test-tour-desktop.cjs) roda separadamente. Os [controles negativos](../test/medallion-controls.cjs) são uma verificação adicional da sensibilidade dos testes.
+
 🟢 CONFIRMADO pelo manifesto e pela árvore desta cópia. O produto é uma interface Windows Electron. O motor Reversa de Sandeco Macedo tem versão própria (1.3.7). As pastas de instalação do motor ficam fora da contagem.
 
 | Área | Responsabilidade |

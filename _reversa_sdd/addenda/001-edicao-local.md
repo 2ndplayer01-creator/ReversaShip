@@ -12,7 +12,7 @@ Ao criar ou abrir deliberadamente um projeto local sem política de edição, a 
 
 O formato v1 não distingue o antigo bloqueio automático de uma recusa do dono. Por isso, a migração automática exige ausência confirmada do arquivo. Bloqueios gravados e listas de caminhos permanecem intactos. Para rever uma restrição, use **Ambiente e produção → Permissão de edição**.
 
-As 20 ações foram concluídas no checkout. A validação visual no Electron e os testes com as dependências completas continuam pendentes para a release.
+As 20 ações foram concluídas no checkout. A [regra de abertura com Git](bug-BUG-20261219-OMHD-v001.md#regra-de-abertura) complementa esta decisão. Consulte os [resultados da versão 0.2.3](../adendo-0.2.3.md#validação-final-no-windows).
 
 ## Impacto por artefato da extração
 
@@ -29,12 +29,12 @@ As 20 ações foram concluídas no checkout. A validação visual no Electron e 
 
 ## Regras sob vigilância
 
-- [W001](../../_reversa_forward/001-edicao-local/regression-watch.md)
+- W001 (local · `_reversa_forward/001-edicao-local/regression-watch.md`)
 
 ## Fontes
 
-- [requirements.md](../../_reversa_forward/001-edicao-local/requirements.md)
-- [actions.md](../../_reversa_forward/001-edicao-local/actions.md)
-- [legacy-impact.md](../../_reversa_forward/001-edicao-local/legacy-impact.md)
-- [regression-watch.md](../../_reversa_forward/001-edicao-local/regression-watch.md)
-- [progress.jsonl](../../_reversa_forward/001-edicao-local/progress.jsonl)
+- (local · `_reversa_forward/001-edicao-local/requirements.md`)
+- (local · `_reversa_forward/001-edicao-local/actions.md`)
+- (local · `_reversa_forward/001-edicao-local/legacy-impact.md`)
+- (local · `_reversa_forward/001-edicao-local/regression-watch.md`)
+- (local · `_reversa_forward/001-edicao-local/progress.jsonl`)

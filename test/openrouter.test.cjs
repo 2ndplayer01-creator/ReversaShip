@@ -385,6 +385,30 @@ for(const provider of ['openrouter','anthropic'])test(provider+' · seletores ma
   }
 });
 
+test('tarefa OpenRouter recusa ferramenta de outro modelo sem repetir ou trocar conta',async t=>{
+  const f=fixture(t),a=await f.add(0);
+  await f.add(1);
+  const settings=f.choice(a,0);
+  const options={system:'Laboratório',history:[],signal:new AbortController().signal,
+    tools:[{name:'consultar',description:'Consultar',inputSchema:{type:'object'}}]};
+  const reply=()=>({finish_reason:'tool_calls',message:{tool_calls:[
+    {id:randomUUID(),type:'function',function:{name:'consultar',arguments:'{}'}}
+  ]}});
+  f.steps=[reply(),reply()];
+  f.calls.length=0;
+  f.actual=models[1];
+  await assert.rejects(f.api.step(settings,options),/modelo/i);
+  assert.equal(f.calls.length,1);
+  const {key,body}=f.calls[0];
+  assert.equal(key,0);
+  assert.equal(body.model,settings.model);
+  assert.equal(body.provider.allow_fallbacks,false);
+  assert.ok(!('models' in body));
+  // The same tool response must be usable when its model matches.
+  f.actual=settings.model;
+  assert.equal((await f.api.step(settings,options)).call.name,'consultar');
+});
+
 test('OpenRouter usa ferramentas locais, responde, retoma e interrompe sem repassar a chave',async t=>{
   const f=fixture(t,'win32'),a=await f.add(0),b=await f.add(1);
   const job={token:randomUUID(),project:'p',task:'x',settings:f.choice(a,0),events:[],answers:[],messages:[],

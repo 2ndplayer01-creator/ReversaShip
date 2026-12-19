@@ -22,4 +22,4 @@ Eric substituiu a exigência da T012. O Google gerencia o login, a conta ativa, 
 
 ## Verificação e retomada
 
-A [T013 do comparativo](010-comparativo.md#t013-modelo-exato-no-antigravity) registra a simulação local e substitui as condições da T012. O roteiro de teste está em [test/antigravity.test.cjs](../../test/antigravity.test.cjs). Consulte o [relatório TAP](../../.reversa/010-janela/continuidade/t013-tests.tap) e o [mapa de hashes](../../.reversa/010-janela/continuidade/windows-t013.json) antes do empacotamento. Não houve uso real do Google nem homologação gráfica nesta rodada.
+A [T013 do comparativo](010-comparativo.md#t013-modelo-exato-no-antigravity) registra a simulação local e substitui as condições da T012. O roteiro de teste está em [test/antigravity.test.cjs](../../test/antigravity.test.cjs). Consulte o relatório TAP (local · `.reversa/010-janela/continuidade/t013-tests.tap`) e o mapa de hashes (local · `.reversa/010-janela/continuidade/windows-t013.json`) antes do empacotamento. Não houve uso real do Google nem homologação gráfica nesta rodada.

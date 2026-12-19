@@ -154,3 +154,221 @@ test('bloqueio gravado durante a abertura ganha da permissão padrão', async t 
   await assert.rejects(openEditPolicy(folder));
   assert.equal(await fs.readFile(file,'utf8'),blocked);
 });
+
+const {git, cleanRevision} = require('../desktop/delivery.cjs');
+const policyPath = '.reversa/reversa-config.json';
+const rule = '/'+policyPath;
+const missing = file => assert.rejects(fs.lstat(file),{code:'ENOENT'});
+
+async function policyRepo(t) {
+  const files = await fixture(t);
+  const {folder} = files;
+  await fs.mkdir(folder);
+  const run = async (...args) => (await git({folder},args)).stdout.trimEnd();
+  const commit = () => run('-c','user.name=Ensaio','-c','user.email=lab@example.invalid',
+    '-c','commit.gpgSign=false','commit','-qm','Fixture');
+  await run('init','-q');
+  await run('config','--local','core.hooksPath',path.join(files.parent,'no-hooks'));
+  await fs.writeFile(path.join(folder,'tracked.txt'),'ok');
+  await run('add','tracked.txt');
+  await commit();
+  const exclude = path.join(folder,'.git','info','exclude');
+  const status = () => run('status','--porcelain','--untracked-files=all');
+  assert.equal(await status(),'');
+  return {...files,run,commit,status,exclude};
+}
+
+test('Git limpo continua no mesmo commit e só a política nova fica excluída',async t=>{
+  const {folder,dir,file,run,exclude,status}=await policyRepo(t);
+  const head=await run('rev-parse','HEAD');
+  const before=await fs.readFile(exclude);
+  assert.equal((await readPolicy(folder)).revision,'missing');
+  await missing(dir);
+  assert.deepEqual(await fs.readFile(exclude),before);
+  const opened=await openEditPolicy(folder);
+  assert.equal(opened.mode,'project');
+  assert.deepEqual(JSON.parse(await fs.readFile(file)),{version:1,allowLegacyEdits:true,allowedPaths:[]});
+  assert.equal(await status(),'');
+  await missing(path.join(folder,'.gitignore'));
+  assert.equal(await cleanRevision({folder}),head);
+  assert.equal(await run('check-ignore',policyPath),policyPath);
+  const after=await fs.readFile(exclude);
+  assert.deepEqual(after.subarray(0,before.length),before);
+  assert.equal(after.subarray(before.length).toString().trim(),rule);
+  assert.deepEqual(await openEditPolicy(folder),opened);
+  assert.deepEqual(await fs.readFile(exclude),after);
+  await fs.writeFile(path.join(dir,'vizinho.txt'),'visível');
+  await fs.mkdir(path.join(folder,'sub','.reversa'),{recursive:true});
+  await fs.writeFile(path.join(folder,'sub',policyPath),'visível');
+  assert.equal(await status(),'?? .reversa/vizinho.txt\n?? sub/'+policyPath);
+  assert.equal(await cleanRevision({folder}),null);
+});
+
+test('Git preserva os bytes de exclude, separa a última linha e não duplica regra anterior',async t=>{
+  for(const prior of [null,Buffer.from([35,255,13,10,35,120]),Buffer.from(rule+'\r\n')]){
+    const {folder,exclude,status}=await policyRepo(t);
+    if(prior)await fs.writeFile(exclude,prior);
+    else await fs.rm(exclude,{force:true});
+    await openEditPolicy(folder);
+    const bytes=await fs.readFile(exclude);
+    assert.deepEqual(bytes.subarray(0,prior?.length||0),prior||Buffer.alloc(0));
+    if(prior?.includes(rule))assert.deepEqual(bytes,prior);
+    else assert.equal(bytes.subarray(prior?.length||0).toString().replaceAll('\r\n','\n'),(prior?'\n':'')+rule+'\n');
+    assert.equal(await status(),'');
+  }
+});
+
+test('Git não adota política anterior, nem mesmo os bytes do padrão da candidata',async t=>{
+  const {folder,dir,file,exclude,status,run,commit}=await policyRepo(t);
+  const before=await fs.readFile(exclude);
+  await fs.mkdir(dir);
+  for(const [mode,config] of [
+    ['project',{version:1,allowLegacyEdits:true,allowedPaths:[]}],
+    ['limited',{version:1,allowLegacyEdits:true,allowedPaths:['src/**'],extra:'preservar'}],
+    ['blocked',{version:1,allowLegacyEdits:false,allowedPaths:[]}]
+  ]){
+    const bytes=JSON.stringify(config,null,2)+'\n';
+    await fs.writeFile(file,bytes);
+    assert.equal((await openEditPolicy(folder)).mode,mode);
+    assert.equal(await fs.readFile(file,'utf8'),bytes);
+    assert.deepEqual(await fs.readFile(exclude),before);
+    assert.equal(await status(),'?? '+policyPath);
+  }
+  await run('add',policyPath);
+  assert.equal((await openEditPolicy(folder)).mode,'blocked');
+  assert.equal(await status(),'A  '+policyPath);
+  await commit();
+  assert.equal((await openEditPolicy(folder)).mode,'blocked');
+  assert.equal(await status(),'');
+  assert.deepEqual(await fs.readFile(exclude),before);
+});
+
+test('Git não repõe política ausente do disco se o índice ou HEAD a conhece',async t=>{
+  for(const state of ['added','deleted','staged-delete']){
+    const {folder,dir,file,run,commit,exclude,status}=await policyRepo(t);
+    await fs.mkdir(dir);
+    await fs.writeFile(file,'{"allowLegacyEdits":false}');
+    await run('add',policyPath);
+    if(state!=='added')await commit();
+    if(state==='staged-delete')await run('rm','-q',policyPath);
+    else await fs.unlink(file);
+    const before=await fs.readFile(exclude), dirty=await status();
+    assert.ok(dirty.includes(policyPath));
+    await assert.rejects(openEditPolicy(folder));
+    await missing(file);
+    assert.equal(await status(),dirty);
+    assert.deepEqual(await fs.readFile(exclude),before);
+  }
+});
+
+test('Git recusa subpasta, worktree vinculada e principal compartilhada sem tocar nos checkouts',async t=>{
+  const {parent,folder,run,exclude,status}=await policyRepo(t);
+  const sub=path.join(folder,'sub'), linked=path.join(parent,'outra');
+  await fs.mkdir(sub);
+  const before=await fs.readFile(exclude);
+  await assert.rejects(openEditPolicy(sub));
+  await missing(path.join(sub,'.reversa'));
+  await run('worktree','add','--detach',linked,'HEAD');
+  for(const root of [folder,linked]){
+    await assert.rejects(openEditPolicy(root));
+    await missing(path.join(root,'.reversa'));
+    assert.equal((await git({folder:root},['status','--porcelain'])).stdout,'');
+  }
+  assert.deepEqual(await fs.readFile(exclude),before);
+  assert.equal(await status(),'');
+});
+
+test('Git preserva destino de junção em info e vínculo físico do exclude',async t=>{
+  const {parent,folder,exclude,file}=await policyRepo(t);
+  const outside=path.join(parent,'externo');
+  const info=path.dirname(exclude);
+  const before=await fs.readFile(exclude);
+  await fs.link(exclude,outside);
+  await assert.rejects(openEditPolicy(folder));
+  await missing(file);
+  assert.deepEqual(await fs.readFile(outside),before);
+  await fs.unlink(outside);
+  await fs.rename(info,outside);
+  await fs.symlink(outside,info,'junction');
+  await assert.rejects(openEditPolicy(folder));
+  await missing(file);
+  assert.deepEqual(await fs.readFile(path.join(outside,'exclude')),before);
+});
+
+test('Git indisponível para ler o índice ou exclude em uso não autoriza a criação',async t=>{
+  const {folder,file,exclude}=await policyRepo(t);
+  const before=await fs.readFile(exclude), lock=exclude+'.lock';
+  await fs.writeFile(lock,'ocupado',{flag:'wx'});
+  await assert.rejects(openEditPolicy(folder));
+  await missing(file);
+  assert.equal(await fs.readFile(lock,'utf8'),'ocupado');
+  assert.deepEqual(await fs.readFile(exclude),before);
+  await fs.unlink(lock);
+  await fs.writeFile(path.join(folder,'.git','index'),'índice ilegível');
+  await assert.rejects(openEditPolicy(folder));
+  await missing(file);
+  assert.deepEqual(await fs.readFile(exclude),before);
+});
+
+test('Git desfaz a regra própria se a publicação falha ou uma recusa vence a corrida',async t=>{
+  const {folder,file,exclude,status}=await policyRepo(t);
+  const before=await fs.readFile(exclude), link=fs.link;
+  let attempts=0, protectedAtPublish=0;
+  t.mock.method(fs,'link',async(src,dst)=>{
+    if(dst===file){
+      ++attempts;
+      await missing(file);
+      assert.equal((await fs.readFile(exclude,'utf8')).trimEnd().split(/\r?\n/).at(-1),rule);
+      ++protectedAtPublish;
+      if(attempts===1)throw Object.assign(Error('sem espaço'),{code:'ENOSPC'});
+      await fs.writeFile(file,'{"allowLegacyEdits":false}',{flag:'wx'});
+    }
+    return link(src,dst);
+  });
+  await assert.rejects(openEditPolicy(folder));
+  assert.equal(attempts,1);
+  await missing(file);
+  assert.deepEqual(await fs.readFile(exclude),before);
+  await assert.rejects(openEditPolicy(folder));
+  assert.equal(attempts,2);
+  assert.equal(protectedAtPublish,2);
+  assert.equal(await fs.readFile(file,'utf8'),'{"allowLegacyEdits":false}');
+  assert.deepEqual(await fs.readFile(exclude),before);
+  assert.equal(await status(),'?? '+policyPath);
+});
+
+test('Git não sobrescreve exclude alterado durante a publicação',async t=>{
+  const {folder,file,exclude}=await policyRepo(t);
+  const link=fs.link;
+  t.mock.method(fs,'link',async(src,dst)=>{
+    if(dst!==file)return link(src,dst);
+    await fs.writeFile(exclude,'# decisão concorrente\n');
+    throw Error('publicação interrompida');
+  });
+  await assert.rejects(openEditPolicy(folder));
+  await missing(file);
+  assert.equal(await fs.readFile(exclude,'utf8'),'# decisão concorrente\n');
+});
+
+test('Git mantém a negação do projeto quando a regra local não tem efeito',async t=>{
+  const {folder,file,exclude,run,commit,status}=await policyRepo(t);
+  const before=await fs.readFile(exclude);
+  await fs.writeFile(path.join(folder,'.gitignore'),'!'+rule+'\n',{flag:'wx'});
+  await run('add','.gitignore');
+  await commit();
+  await assert.rejects(openEditPolicy(folder));
+  await missing(file);
+  assert.deepEqual(await fs.readFile(exclude),before);
+  assert.equal(await status(),'');
+});
+
+test('Git não grava através de .git redirecionado',async t=>{
+  const {folder,parent,file,exclude}=await policyRepo(t);
+  const before=await fs.readFile(exclude);
+  const original=path.join(folder,'.git'), other=path.join(parent,'gitdir');
+  await fs.rename(original,other);
+  await fs.symlink(other,original,'junction');
+  await assert.rejects(openEditPolicy(folder));
+  await missing(file);
+  assert.deepEqual(await fs.readFile(path.join(other,'info','exclude')),before);
+});

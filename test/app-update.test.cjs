@@ -86,6 +86,10 @@ for (const platform of ['win32','linux']) {
     s.bodies.set(name,Buffer.alloc(bytes.length));
     await assert.rejects(stage(),/SHA-256/);
     s.bodies.set(name,bytes);
+    // A matching manifest cannot override a contradictory digest from the release.
+    s.release.pkg.digest='sha256:'+'0'.repeat(64);
+    await assert.rejects(stage(),/SHA-256 divergente/);
+    s.release.pkg.digest='sha256:'+sha(bytes);
     const plan=await stage();
     await fs.appendFile(plan.file,'mudou');
     const opened=[];
@@ -143,7 +147,7 @@ async function renderer(overrides={}) {
   return {...f,bar,click,actions,api:window.reversaDesktop};
 }
 
-test('aviso e IPC reais com transporte simulado, novidades e Depois sem baixar',async()=>{
+test('aviso e handlers de IPC em DOM e transporte simulados, novidades e Depois sem baixar',async()=>{
   const s=await renderer();
   assert.equal(s.bar.hidden,false);
   await s.click('Ver novidades');
@@ -184,6 +188,10 @@ test('processo principal valida a origem IPC, espera a sessão e destrói a band
 test('confirma a versão da janela somente na pasta temporária da instalação',async t=>{
   const s=await sandbox(t,process.platform);
   const plan=await prepare(s.options,s.release,s.request);
+  const decoy=path.join(path.dirname(plan.dir),'outra-pasta');
+  await fs.mkdir(decoy);
+  await confirmLaunch(s.target,path.basename(decoy),'0.10.0');
+  assert.deepEqual(await fs.readdir(decoy),[]);
   await confirmLaunch(s.target,'../perfil','0.10.0');
   await confirmLaunch(s.target,path.basename(plan.dir),'0.10.0');
   assert.equal(await fs.readFile(path.join(plan.dir,'pronto'),'utf8'),'0.10.0');

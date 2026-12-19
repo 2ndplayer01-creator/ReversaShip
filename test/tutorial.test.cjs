@@ -93,7 +93,8 @@ test('preparação e revisão aparecem somente após o pedido de função, no ca
   assert.equal(tape[from-1].frame,'percentual-resultado');
   assert.match(html('percentual-resultado'), /200 × 10% =/);
   assert.match(html('percentual-resultado'), /value="20"/);
-  assert.match(html('pending'), /\d+ documentos gerados e revisados/);
+  assert.match(html('pending'), /6 documentos disponíveis para consulta/);
+  assert.match(html('pending'), /Preparar site da documentação/);
   assert.deepEqual(tape.slice(from,from+labels.length).map(step=>step.label),labels);
   assert.ok(tape.slice(from).every(step=>step.group===6));
   assert.ok(tape.slice(0,from).every(step=>!labels.filter(label=>!["Sua resposta","Me ajude a responder"].includes(label)).includes(step.label)&&

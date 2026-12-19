@@ -50,7 +50,131 @@ async function run(){
   await act(()=>document.querySelector('#rr-content [aria-label="Mais fluxos"]').click());
   const nativeExtra=new Map(await cardSizes());
   await act(()=>document.querySelector('#rs-back-flows').click());
-  a(await open());
+  // Exercise the bundled HTML after tour.js has mounted the real navigation and circuit.
+  const inspectStep=i=>act(i=>{
+   const root=document.querySelector('#rs-film').shadowRoot;
+   const q=s=>root.querySelector(s),all=s=>Array.from(root.querySelectorAll(s));
+   const note=q('.film-note'),scene=q('.film-scene');
+   const {frame,at,browser,panorama,label}=window.reversaFilm.tape[i];
+   const errors=[],check=(ok,reason)=>{if(!ok)errors.push(frame+' / '+label+' · '+reason)};
+   const rect=el=>el.getBoundingClientRect(),box=rect(note);
+   const visible=el=>{
+    if(!el)return false;
+    const b=rect(el);
+    const clip=rect(el.closest('.film-modal,.shell-main,.shell-rail')||scene);
+    return b.width>0&&b.height>0&&b.left>=Math.max(0,clip.left)-1&&b.right<=Math.min(innerWidth,clip.right)+1&&
+     b.top>=Math.max(0,clip.top)-1&&b.bottom<=Math.min(innerHeight,clip.bottom)+1&&
+     (b.bottom<=box.top||b.top>=box.bottom||b.right<=box.left||b.left>=box.right);
+   };
+   check(q('.film-note h2').textContent===label,'passo incorreto');
+   check(q('.film-note>div').clientHeight>=32,'descrição sem espaço');
+   check(q('#rr-sessions')?.inert,'cena ativa');
+   check(!/A implementar/.test(scene.textContent+note.textContent),'roteiro obsoleto');
+   for(const el of [scene,q('#rr-sessions'),q('.shell-main'),q('.film-modal'),q('.film-note>div')].filter(Boolean)){
+    check(el.scrollWidth<=el.clientWidth+1,(el.className||el.id)+' overflow '+el.scrollWidth+' > '+el.clientWidth);
+   }
+   if(browser){
+    check(visible(q('.film-browser-origin')),'origem da calculadora coberta');
+   }else if(!panorama){
+    const target=q('[data-film="'+at+'"]'),ring=q('.film-ring');
+    const b=rect(target),r=rect(ring);
+    check(!ring.hidden&&visible(target)&&visible(ring)&&b.left>=r.left-1&&b.right<=r.right+1&&b.top>=r.top-1&&b.bottom<=r.bottom+1,
+     'alvo '+[b.x,b.y,b.width,b.height].map(Math.round)+' nota '+[box.x,box.y,box.width,box.height].map(Math.round));
+   }
+   const text=sel=>q(sel)?.textContent.trim(),labels=sel=>all(sel).map(el=>el.textContent.trim()).join('|');
+   const account=q('.model-grid [aria-label="Conta"]'),model=q('.model-grid [aria-label="Modelo"]');
+   const provider=q('select[aria-label="Provedor"]');
+   if(['alias','login','claude','router'].includes(frame)){
+    check(labels('[aria-label="Provedor"] option')==='OpenAI|OpenRouter|Claude','opções de cadastro');
+    check(provider?.value===({claude:'anthropic',router:'openrouter'}[frame]||'openai'),'provedor selecionado');
+    check(labels('#rr-content .rr-grid button')==='Conectar conta|Cancelar','ações do formulário');
+    const alias=q('[aria-label="Nome para identificar a conta"]'),warning=q('#rr-content > .rr-minor');
+    const secret=q('input[type=password]');
+    if(frame==='claude'||frame==='router'){
+     const claude=frame==='claude';
+     check(secret?.id===(claude?'rs-anthropic-key':'rs-openrouter-key')&&!secret.value&&secret.autocomplete==='off'&&
+      secret.dataset.private==='true'&&/fictício/.test(alias.value),'chave vazia e identificação fictícia');
+     check(visible(warning)&&warning.textContent===(claude?'Usa a cota da API da Anthropic e pode gerar cobrança. Não usa a assinatura Claude.':
+      'Cobrança separada pelo OpenRouter · modelos gratuitos e pagos'),'aviso visível');
+     check(rect(provider).bottom<=rect(warning).top&&rect(warning).bottom<=rect(alias).top&&rect(alias).bottom<=rect(secret).top,'ordem do formulário');
+     check(visible(provider),'provedor coberto');
+     if(innerWidth>=730&&innerHeight>=590)check([alias,secret].every(visible),'campos de cadastro cobertos');
+    }else check(!secret&&/ChatGPT no Codex/.test(warning.textContent)&&(frame!=='login'||alias.value==='Conta fictícia'),'login Codex');
+   }
+   if(frame==='connected')check(text('.account-title strong')==='OpenAI · Conta fictícia'&&text('.account-status[data-phase=connected]')==='Conectada','conta vinculada');
+   if(frame==='assistants'){
+    check(labels('.assistant-models strong')==='Sugestões de resposta|Interpretação de perguntas'&&
+     labels('.assistant-models button')==='Configurar|Configurar'&&labels('.assistant-models .account-title span')==='Usar o modelo da tarefa|Usar o modelo da tarefa','preferências');
+    check(labels('.account-section h3')==='IA do ReversaShip|GitHub'&&!account,'seções das contas');
+   }
+   if(['google','ollama','model'].includes(frame)){
+    check(text('.model-picker h3')==='Modelo do projeto'&&text('#rs-nav [aria-current]')==='Casa de máquinas','lugar da seleção');
+    check(labels('.model-grid label span')==='Conta|Modelo|Nível de raciocínio|Velocidade|Aprovações de operações','campos do projeto');
+    check(labels('.model-grid [aria-label="Conta"] option')==='Escolha uma conta|OpenAI · Conta fictícia|Claude · Claude fictício|OpenRouter · Roteador fictício|Google · Conta gerida pelo Antigravity|Ollama · Neste computador','contas do projeto');
+    const google=frame==='google',local=frame==='ollama',review=q('.model-grid [aria-label="Aprovações de operações"]');
+    check(account.value===(google?'antigravity-personal':local?'ollama-local':'ficticia')&&model.value===(google?'gemini-4-neon':local?'lab:7b':'modelo-ficticio'),'seleção exata');
+    check(rect(account).bottom<rect(model).top&&Math.abs(rect(account).width-rect(model).width)<1,'grade de modelos');
+    if(at===2)check(visible(account)&&visible(model),'conta e modelo devem aparecer juntos');
+    check(review.disabled===(google||local)&&review.value===(google||local?'user':'auto_review'),'aprovações');
+    check(labels('.film-modal .cm-model-actions button:not([hidden])')===(google?'':'Vincular conta de IA|')+'Recarregar modelos|Salvar','ações do modelo');
+    if(google)check([...model.options].slice(1).every(o=>o.textContent.endsWith(' · '+o.value))&&/Antigravity gerencia/.test(text('.film-modal .cm-model-current')),'nome e ID do catálogo');
+    if(local)check(/64K/.test(text('.model-grid'))&&/sem download automático/.test(text('.film-modal .cm-model-current')),'modelo instalado');
+   }
+   if(frame==='offer'){
+    check(q('.shell-main').firstElementChild===q('#rs-app-update')&&visible(q('#rs-app-update'))&&
+     text('#rs-app-update span')==='ReversaShip 0.2.3 · Atualização disponível'&&labels('#rs-app-update button')==='Ver novidades|Atualizar|Depois','oferta simulada do app');
+   }else check(!q('#rs-app-update:not([hidden])'),'oferta fora da cena');
+   if(frame==='create')check(q('.edit-consent input[type=checkbox]')?.checked&&text('#rr-actions button')==='Criar projeto'&&
+    rect(q('.edit-consent')).bottom<rect(q('#rr-actions')).top,'edição inicial');
+   if(frame==='open')check(!q('.edit-consent')&&text('#rr-actions button')==='Abrir projeto'&&/Sem uma regra de edição/.test(text('#rr-intro')),'pasta existente');
+   if(q('.film-modal[aria-label="Ambiente e produção"]'))check(/Espaço no PCEdição de código · Somente caminhos escolhidosPermissão de edição/.test(text('.film-modal')),'escopo preservado');
+   if(frame==='permission')check(q('.edit-dialog select')?.value==='limited'&&q('.edit-dialog textarea')?.value==='app.js\ntest/**'&&
+    text('.edit-dialog .rr-primary')==='Salvar permissão','configuração existente');
+   if(frame==='docs')check(q('.pace-option input:checked')?.value==='auto'&&q('[aria-label="Tipo de documentação"]')?.value==='standard','configuração da documentação');
+   if(frame==='pending')check(text('.sdd-meta strong')==='Completa'&&q('.sdd-tools input[type=search]')&&/Regras de cálculo/.test(text('.sdd-start'))&&
+    text('#rr-actions button')==='Preparar site da documentação'&&text('#rr-content > details summary')==='Onde está salvo','navegador de documentos');
+   if(['enter-feature','enter-bug','configure-feature','configure-bug','deploy-entry'].includes(frame))
+    check(!q('.gate-hint')&&!/O pedido fica guardado/.test(scene.textContent),'bloqueio depois da revisão');
+   if(frame==='deploy-pick')check(/conector compatível/.test(text('[aria-label="Deploy local"] small')),'descrição local');
+   if(frame==='deploy-new')check(q('[aria-label="Como atualizar"]')?.value==='automatic'&&text('option[value=project]')==='Com executor na pasta do projeto','executor na pasta');
+   if(frame==='managed-confirm')check(text('.update-action button')==='Confirmar atualização'&&q('[data-step=stage][aria-current=step]'),'confirmação do servidor');
+   if(frame==='managed-result')check(text('.update-summary strong')==='Atualização verificada'&&!q('.update-action .rr-primary'),'entrega final');
+   return {errors,kind:q('.film-browser')?.dataset.kind};
+  },i);
+  async function inspectReplay(factor){
+   wc.setZoomFactor(factor);await delay(180);
+   a(await open());
+   const errors=[],frames=await act(()=>window.reversaFilm.tape.map(s=>s.frame));
+   for(const name of ['alias','login','connected','claude','router','assistants','offer','create','open','permission','google','ollama','model','pending','deploy-new','managed-result'])
+    a(frames.includes(name),'cena ausente: '+name);
+   for(let i=0;i<frames.length;i++){
+    await delay(45);
+    let step;
+    try{step=await inspectStep(i)}
+    catch(error){throw Error('Falha ao inspecionar '+frames[i]+' ('+i+')',{cause:error})}
+    errors.push(...step.errors);
+    const {kind}=step;
+    if(kind){
+     const result=await act(async()=>{
+      const root=document.querySelector('#rs-film').shadowRoot;
+      const popup=root.querySelector('.film-browser');
+      const start=performance.now();
+      while(popup.dataset.phase!=='verified'&&performance.now()-start<12000)await new Promise(resolve=>setTimeout(resolve,50));
+      const b=popup.getBoundingClientRect(),note=root.querySelector('.film-note').getBoundingClientRect();
+      return {phase:popup.dataset.phase,value:popup.querySelector('#display').value,
+       visible:b.width>0&&b.width<innerWidth&&b.top>=0&&b.left>=0&&b.right<=innerWidth&&(b.bottom<=note.top||b.right<=note.left)};
+     });
+     a.deepEqual(result,{phase:'verified',value:({bug:'6',local:'5',percentage:'20',remote:'5'})[kind],visible:true},kind+' a '+factor*100+'%');
+    }
+    await act(()=>document.querySelector('#rs-film').shadowRoot.querySelector('.film-note footer button:last-child').click());
+   }
+   a((await state()).complete);
+   await key('Escape',27);
+   a.deepEqual(errors,[],'replay a '+factor*100+'%');
+  }
+  await inspectReplay(1);
+  await inspectReplay(2);
+  wc.setZoomFactor(1);await delay(180);a(await open());
   const first=await state();
   const flow=()=>act(()=>{
    const r=document.querySelector('#rs-film').shadowRoot,q=s=>r.querySelector(s);
@@ -264,7 +388,7 @@ async function run(){
   await delay(160);a((await read()).top>0,'description scrolls via keyboard');
   await key('Escape',27);a(!(await state()).open);
   a(['rs-tutorial','rs-mobile-nav'].includes((await state()).active),'focus restored to the launcher or its visible mobile menu');a.equal(BrowserWindow.getAllWindows().length,1);a.deepEqual(requests,[]);
-  console.log('Tutorial: '+zoom.n+' passos conferidos a 200%, com conclusão, volta, pulo, replay e rolagem pelo teclado, sem rede.');
+  console.log('Tutorial: '+zoom.n+' passos a 100% e 200%, com conteúdo, geometria, calculadora, conclusão, volta, pulo, replay e teclado, sem rede.');
  }finally{win.destroy()}
 }
 app.whenReady().then(run).then(()=>app.exit(0),err=>{console.error(err);app.exit(1)});

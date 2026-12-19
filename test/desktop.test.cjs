@@ -70,7 +70,14 @@ async function windowFor(t, workspace, extra = [], template) {
   return launch();
 }
 
-for (const docker of [true,false]) test('Ambiente e produção · atualização '+(docker?'com Compose e adaptador':'sem Docker e com atestados'),{timeout:150000},async t=>{
+const reviewCases=['limpo','adjacente','regra prévia'];
+for (const docker of [true,false]) for (const scenario of (docker?reviewCases:
+  [...reviewCases,'alteração rastreada','padrão anterior','recusa local','recusa versionada'])) test(
+  'Ambiente e produção · atualização '+(docker?'com Compose e adaptador':'sem Docker e com atestados')+
+  (scenario==='regra prévia'?'':' · Git · '+scenario),{timeout:150000},async t=>{
+  const full=scenario==='regra prévia';
+  const tracked=scenario==='recusa versionada';
+  const existing=tracked||scenario==='padrão anterior'||scenario==='recusa local';
   const name=docker?'LaboratorioCompose':'LaboratorioManual';
   const w=await windowFor(t,name);
   const {git}=require('../desktop/delivery.cjs');
@@ -83,19 +90,46 @@ for (const docker of [true,false]) test('Ambiente e produção · atualização 
   const profile={...production,steps,...(docker?{adapter:'compose-v1'}:{})};
   await fs.writeFile(path.join(dir,'delivery.json'),JSON.stringify({version:1,project:'lab',environments:{sandbox:profile}}));
   if(docker)await fs.writeFile(path.join(dir,'compose.yaml'),'services: {testes: {image: exemplo.invalid/testes}}');
+  const policy='.reversa/reversa-config.json', file=path.join(w.folder,policy);
+  const config={version:1,allowLegacyEdits:!scenario.startsWith('recusa'),allowedPaths:[]};
+  const bytes=JSON.stringify(config,null,2)+'\n';
+  const writePolicy=async()=>{
+    await fs.mkdir(path.dirname(file));
+    await fs.writeFile(file,bytes,{flag:'wx'});
+  };
+  if(full)await fs.writeFile(path.join(w.folder,'.gitignore'),'/'+policy+'\n',{flag:'wx'});
+  if(tracked)await writePolicy();
   await git(project,['init','-q']);
   await git(project,['add','.']);
   await git(project,['-c','user.name=Ensaio','-c','user.email=lab@example.invalid','commit','-qm','Teste']);
   const commit=(await git(project,['rev-parse','HEAD'])).stdout.trim();
+  if(!full&&!tracked){
+    const result=await git(project,['check-ignore','-q',policy]).then(()=>0,error=>error.code);
+    assert.equal(result,1,'a fixture deve começar sem regra para a política');
+  }
+  const exclude=path.join(w.folder,'.git','info','exclude');
+  const before=await fs.readFile(exclude);
+  let dirty='';
+  if(existing&&!tracked){
+    await writePolicy();
+    dirty='?? '+policy;
+  }else if(scenario==='adjacente'){
+    await fs.mkdir(path.dirname(file));
+    await fs.writeFile(path.join(path.dirname(file),'vizinho.txt'),'preservar',{flag:'wx'});
+    dirty='?? .reversa/vizinho.txt';
+  }else if(scenario==='alteração rastreada'){
+    await fs.appendFile(path.join(w.folder,'reservas.mjs'),'// edição local');
+    dirty=' M reservas.mjs';
+  }
   const remote=path.join(w.data,'ensaio.git');
   await git(project,['init','--bare',remote]);
   const {electron,button,page,errors}=await w.reopen(()=>fs.writeFile(path.join(w.data,'workspace.json'),JSON.stringify({projects:{[project.key]:project}})));
-  await electron.evaluate(({app},{remote,commit,docker})=>{
+  await electron.evaluate(({app},{remote,commit,docker,full})=>{
     const load=process.getBuiltinModule('node:module').createRequire(app.getAppPath()+'/package.json');
     const {Updates}=load('./desktop/updates.cjs');
     const {git}=load('./desktop/delivery.cjs');
     const review=Updates.prototype.review;
-    const lab=globalThis.labUpdate={events:[],online:false,supported:false,missed:false};
+    const lab=globalThis.labUpdate={events:[],online:!full,supported:!full,missed:false};
     const ref='refs/reversaship/releases/'+commit;
     Updates.prototype.review=function(project){
       this.ops.endpoint=async r=>r.host+':22';
@@ -111,9 +145,13 @@ for (const docker of [true,false]) test('Ambiente e produção · atualização 
         if(req.step==='activate' && !lab.missed){lab.missed=true;throw Error('resposta perdida')}
         return {...req,state:'done',proof:'b'.repeat(64)};
       };
+      if(!full){
+        const forbidden=async()=>{lab.events.push('operação indevida');throw Error('Somente revisão')};
+        this.ops.deliverRevision=this.ops.testEnvironment=forbidden;
+      }
       return review.call(this,project);
     };
-  },{remote,commit,docker});
+  },{remote,commit,docker,full});
   const dialog=page.getByRole('dialog',{name:'Ambiente e produção'});
   const click=name=>button(name,dialog).click({timeout:25000});
   const wait=text=>dialog.getByText(text,{exact:false}).first().waitFor({timeout:25000});
@@ -126,9 +164,45 @@ for (const docker of [true,false]) test('Ambiente e produção · atualização 
     await dialog.getByRole('checkbox').check();
     await ok.click();
   };
+  const status=async()=> (await git(project,['status','--porcelain','--untracked-files=all'])).stdout.trimEnd();
+  assert.equal(await status(),dirty);
+  if(existing)assert.equal(await fs.readFile(file,'utf8'),bytes);
+  else await assert.rejects(fs.lstat(file),{code:'ENOENT'});
+  assert.deepEqual(await fs.readFile(exclude),before);
   await button(new RegExp('^Abrir '+name+' · Produção SSH')).click();
+  // Opening is asynchronous. Wait for publication and removal of the temporary link.
+  if(!existing){
+    const deadline=Date.now()+15000;
+    while(Date.now()<deadline){
+      const entry=await fs.lstat(file).catch(error=>{if(error.code!=='ENOENT')throw error});
+      if(entry?.nlink===1)break;
+      await new Promise(resolve=>setTimeout(resolve,50));
+    }
+  }
+  assert.equal(await fs.readFile(file,'utf8'),bytes);
+  assert.equal(await status(),dirty);
+  if(existing||full)assert.deepEqual(await fs.readFile(exclude),before);
+  else assert.equal((await fs.readFile(exclude,'utf8')).trimEnd().split(/\r?\n/).at(-1),'/'+policy);
   await button('Ambiente e produção').click();
   await click('Atualizar servidor');
+  if(!full){
+    if(dirty){
+      await wait('mantenha a pasta limpa');
+      if(existing)await wait(policy);
+      assert.equal(await button('Aprovar plano',dialog).count(),0);
+    }else{
+      await wait('Commit · '+commit);
+      await click('Aprovar plano');
+      await button(docker?'Rodar testes locais':'Atestar · Testes locais',dialog).waitFor();
+      assert.equal(await button('Aprovar plano',dialog).count(),0);
+    }
+    assert.equal(await status(),dirty);
+    assert.equal((await git(project,['rev-parse','HEAD'])).stdout.trim(),commit);
+    assert.deepEqual(await electron.evaluate(()=>globalThis.labUpdate.events),[]);
+    assert.equal((await git(project,['ls-remote',remote])).stdout.trim(),'');
+    assert.deepEqual(errors,[]);
+    return;
+  }
   await click('Aprovar plano');
   await wait('SSH indisponível');
   await electron.evaluate(()=>{globalThis.labUpdate.online=true});
@@ -320,13 +394,14 @@ test('guia conserva abertura e fechamento quando a tela é redesenhada no mesmo 
   }
 });
 
-async function openProjectMenu(t) {
+async function openProjectMenu(t, {blocked=false}={}) {
   const w = await windowFor(t, 'AgendaTeste');
   const { page, button, tab, folder } = w;
   await fs.mkdir(path.join(folder,'.reversa'));
   await fs.writeFile(path.join(folder,'.reversa','state.json'),JSON.stringify({
     completed:['reconhecimento','escavacao','interpretacao','geracao','revisao'],pending:[]
   }));
+  if(blocked)await require('../desktop/edit-policy.cjs').savePolicy(folder,{revision:'missing',mode:'blocked'});
   await button('Abrir AgendaTeste').click();
   await page.waitForFunction(()=>{
     const view=JSON.parse(localStorage.getItem('rs-workspace:'+location.pathname));
@@ -362,8 +437,8 @@ async function openProjectMenu(t) {
   return {...w,emit};
 }
 
-async function openDocumentSession(t) {
-  const w=await openProjectMenu(t);
+async function openDocumentSession(t, options) {
+  const w=await openProjectMenu(t, options);
   await w.button('Documentar projeto').click();
   await w.button('Iniciar documentar projeto').click();
   await w.emit('busy', { scope:'session' });
@@ -1007,6 +1082,23 @@ test('o relatório sem perguntas abre completo e a navegação não envia instru
   assert.deepEqual(errors,[]);
 });
 
+test('modelo do projeto sem cadastro oferece Google e Ollama sem escolher por conta própria',async t=>{
+  const {page,button,tab,errors}=await windowFor(t,'SemConta');
+  await button('Abrir SemConta').click();
+  await tab('Casa de máquinas');await button('Modelo do projeto').click();
+  const dialog=page.getByRole('dialog',{name:'Modelo do projeto'});
+  const account=dialog.getByLabel('Conta',{exact:true}),model=dialog.getByLabel('Modelo',{exact:true});
+  assert.equal(await account.inputValue(),'');
+  assert.ok(await account.isEnabled());
+  assert.deepEqual(await account.evaluate(el=>Array.from(el.options,o=>o.value).sort()),['','antigravity-personal','ollama-local']);
+  assert.equal(await model.inputValue(),'');
+  assert.ok(await model.isDisabled());
+  assert.ok(await dialog.getByText('Escolha uma conta para ver os modelos.').isVisible());
+  assert.ok(await button('Salvar',dialog).isDisabled());
+  await button('Fechar',dialog).click();
+  assert.deepEqual(errors,[]);
+});
+
 test('documentos homônimos mantêm o destino e diagramas inválidos preservam o texto',async t=>{
   const {page,folder,button,tab,errors}=await windowFor(t,'Mapas');
   const first=path.join(folder,'_reversa_sdd','agenda');
@@ -1018,11 +1110,6 @@ test('documentos homônimos mantêm o destino e diagramas inválidos preservam o
   await button('Abrir Mapas').click();
   await tab('Tarefas');await button('Escolher um trabalho').click();
   await button('Documentar projeto').waitFor();
-  await tab('Casa de máquinas');await button('Modelo do projeto').click();
-  const dialog=page.getByRole('dialog');
-  assert(await dialog.getByText('Vincule uma conta de IA para escolher o modelo deste projeto.').isVisible());
-  assert(await button('Salvar',dialog).isDisabled());
-  await button('Fechar',dialog).click();
   await tab('Documentação');
   const select=page.getByLabel('Documento',{exact:true});
   await select.locator('option').nth(1).waitFor({state:'attached'});
@@ -1153,7 +1240,7 @@ test('erro de envio mantém a escolha e permite tentar a mesma pergunta de novo'
 });
 
 test('janela Windows mantém as quatro abas sincronizadas e abre a tarefa correta', { timeout: 240000 }, async t => {
-  const w=await openDocumentSession(t);
+  const w=await openDocumentSession(t,{blocked:true});
   const {page,button,tab,folder,emit}=w;
   const clarification='**Q-002 · Transferência**\n\nQuando é possível transferir uma reserva? Quem assume a responsabilidade?';
   const refusal='A implementação está bloqueada pela permissão de edição. Salve a configuração em .reversa/reversa-config.json.\n\n```json\n{"version":1,"allowLegacyEdits":true,"allowedPaths":["oficina/**"]}\n```';
@@ -1166,7 +1253,7 @@ test('janela Windows mantém as quatro abas sincronizadas e abre a tarefa corret
   await button('Usar caminhos sugeridos pelo Reversa',permission).click();
   assert.equal(await permission.getByRole('textbox').inputValue(),'oficina/**');
   await button('Fechar',permission).click();
-  await assert.rejects(fs.stat(file),{code:'ENOENT'});
+  assert.deepEqual(JSON.parse(await fs.readFile(file)),{version:1,allowLegacyEdits:false,allowedPaths:[]});
   assert.equal(await page.evaluate(()=>window.calls.length),1);
   await button('Revisar permissão').click();
   await button('Usar caminhos sugeridos pelo Reversa',permission).click();

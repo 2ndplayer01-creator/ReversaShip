@@ -2,6 +2,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { createHash, randomUUID } = require('node:crypto');
 const { replaceSnapshot } = require('./store.cjs');
+const { withPolicyExclusion } = require('./edit-policy-git.cjs');
 
 const fingerprint = data => createHash('sha256').update(data).digest('hex');
 const changed = () => Error('A permissão mudou desde a abertura da tela. Releia a configuração antes de salvar.');
@@ -64,11 +65,12 @@ async function readPolicy(folder) {
 async function openEditPolicy(folder) {
   const current = await readPolicy(folder);
   if (current.revision !== 'missing') return current;
-  return savePolicy(folder, {revision: current.revision, mode: 'project'});
+  const publish = protect => savePolicy(folder, {revision: current.revision, mode: 'project'}, protect);
+  return withPolicyExclusion(folder, publish);
 }
 
 // Only direct desktop actions may change the policy.
-async function savePolicy(folder, { revision, mode, paths }) {
+async function savePolicy(folder, { revision, mode, paths }, protect) {
   if (!['project','blocked','limited'].includes(mode)) throw invalid();
   const before = await read(folder);
   if (before.revision !== revision) throw changed();
@@ -85,17 +87,41 @@ async function savePolicy(folder, { revision, mode, paths }) {
   const recheck = async () => {
     if ((await read(folder)).revision !== revision) throw changed();
   };
+  const handle = await fs.open(temporary, 'wx');
+  let owned;
+  const ownTemporary = async (exclusive = false) => {
+    await checkProjectRoot(dir);
+    const entry = await fs.lstat(temporary, {bigint:true}).catch(error => {
+      if (error.code !== 'ENOENT') throw error;
+    });
+    return owned && entry && entry.dev === owned.dev && entry.ino === owned.ino &&
+      (!exclusive || entry.nlink === 1n);
+  };
   try {
-    await fs.writeFile(temporary, bytes, { flag: 'wx', flush: true });
+    try {
+      owned = await handle.stat({bigint:true});
+      await handle.writeFile(bytes);
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
     if (revision === 'missing') {
-      // link publishes the complete file only if the destination is still absent.
-      await recheck();
-      await fs.link(temporary, file);
+      // The local rule, if needed, must precede this exclusive publication.
+      const prepared = async () => {
+        await recheck();
+        if (!await ownTemporary(true) || !(await fs.readFile(temporary)).equals(bytes)) throw changed();
+      };
+      const link = async () => {
+        await prepared();
+        await fs.link(temporary, file);
+      };
+      if (protect) await protect(link, prepared);
+      else await link();
     } else {
       await replaceSnapshot(temporary, file, recheck);
     }
   } finally {
-    await fs.rm(temporary, { force: true });
+    if (await ownTemporary()) await fs.unlink(temporary);
   }
   return summary({ config, revision: fingerprint(bytes) });
 }
