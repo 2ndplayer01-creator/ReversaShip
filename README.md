@@ -39,7 +39,9 @@ Na primeira abertura, a pasta padrão dos projetos é `C:\Projetos` no Windows e
 - **Claude** usa a API oficial da Anthropic, não a assinatura Claude. Pode gerar cobrança por uso.
 - **OpenRouter** usa a conexão e o modelo selecionados. **Google Antigravity** gerencia conta e cota na própria CLI; o ReversaShip confere o modelo escolhido.
 
-Ollama foi exercitado numa tarefa local real. Claude, OpenRouter e Google Antigravity foram verificados com simulações, sem inferência real nesses serviços. Veja a [matriz de evidências](_reversa_sdd/adendo-0.2.3.md#matriz-de-evidências).
+**Em experimentação:** Claude, OpenRouter e Google Antigravity. Essas conexões foram verificadas em simulação, sem inferência real nesses serviços.
+
+**A escolha do modelo faz diferença.** Modelos mais capazes de raciocinar, lidar com contextos longos e usar ferramentas tendem a entregar resultados melhores no ReversaShip, principalmente em tarefas complexas. Ollama foi exercitado numa tarefa local real. Veja a [matriz de evidências](_reversa_sdd/adendo-0.2.3.md#matriz-de-evidências).
 
 ## Conectar uma IA por MCP
 
