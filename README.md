@@ -43,6 +43,8 @@ Na primeira abertura, a pasta padrão dos projetos é `C:\Projetos` no Windows e
 
 **A escolha do modelo faz diferença.** Modelos mais capazes de raciocinar, lidar com contextos longos e usar ferramentas tendem a entregar resultados melhores no ReversaShip, principalmente em tarefas complexas. Ollama foi exercitado numa tarefa local real. Veja a [matriz de evidências](_reversa_sdd/adendo-0.2.3.md#matriz-de-evidências).
 
+**O que pode variar:** dependendo do modelo, os recursos de IA da interface podem apresentar comportamentos inesperados e a execução de tarefas pode falhar.
+
 ## Conectar uma IA por MCP
 
 O MCP é opcional e local. Ele permite que um cliente compatível encaminhe pedidos e acompanhe o estado do projeto autorizado; não dá acesso direto a arquivos ou terminal nem publica versões. A conexão vem desligada. Para começar, peça ao teu agente:
