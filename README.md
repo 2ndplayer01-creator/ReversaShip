@@ -7,29 +7,40 @@
 <p align="center"><strong>Do “por onde eu começo?” ao projeto entregue.</strong></p>
 
 <p align="center">
-  <a href="https://github.com/2ndplayer01-creator/ReversaShip/releases/latest"><strong>Baixar para Windows ou Linux</strong></a>
-  · <a href="CHANGELOG.md">Notas de versão</a>
-  · <a href="#rodar-pelo-código">Rodar pelo código</a>
+  <a href="#downloads"><strong>Downloads</strong></a> · <a href="#se-tu-pulou-a-023-começa-por-aqui">Novidades da 0.2.3</a> · <a href="#o-que-muda-na-024">Novidades da 0.2.4</a> · <a href="CHANGELOG.md">Notas de versão</a> · <a href="#rodar-pelo-código">Rodar pelo código</a>
 </p>
 
-O ReversaShip é um app de desktop para trabalhar com o [Reversa, de Sandeco Macedo](https://github.com/sandeco/reversa). Abra ou crie um projeto, entenda o código, acompanhe os agentes na **Casa de Máquinas** e revise a entrega antes de enviar. Sem precisar coordenar tudo pelo terminal.
+O ReversaShip é um app de desktop pra trabalhar com o [Reversa, de Sandeco Macedo](https://github.com/sandeco/reversa). Tu acompanha os agentes na **Casa de Máquinas** e revisa a entrega antes de enviar.
 
-## Comece do teu jeito
+## O que mudou desde a 0.2.2
 
-| Se tu quer… | Faz assim |
-| --- | --- |
-| **Instalar ou atualizar no Windows x64** | Na [página de downloads](https://github.com/2ndplayer01-creator/ReversaShip/releases/latest), baixe o **ReversaShip Setup (.exe)** e execute por cima da versão anterior. Não precisa desinstalar. |
-| **Abrir no Linux x64** | Baixe o **AppImage** na mesma página, dê permissão de execução e abra o arquivo. Em um terminal: `chmod +x ReversaShip-*-linux-x64.AppImage`. |
-| **Conhecer o app sem mexer nos teus projetos** | Abra **Ajuda → Tutorial**. A calculadora de exemplo passa por documentação, correção, nova função e entrega com dados fictícios e sem se conectar a servidores. |
+### Se tu pulou a 0.2.3, começa por aqui
 
-Na primeira abertura, a pasta padrão dos projetos é `C:\Projetos` no Windows e `~/Projetos` no Linux. Se tu já escolheu outra pasta, ela é preservada. Os downloads têm checksums SHA-256. O instalador Windows não tem assinatura digital; os relatórios do VirusTotal ficam nas notas da versão.
+Estas novidades estrearam na [0.2.3](https://github.com/2ndplayer01-creator/ReversaShip/releases/tag/v0.2.3) e continuam na 0.2.4.
 
-## Novidades da 0.2.4
+- **Tutorial com a calculadora.** Em **Ajuda → Tutorial**, tu passa por documentação, correção, nova função e entrega com dados fictícios, sem mexer nos teus projetos nem conectar a servidores.
+- **Contas e modelos.** Configura o acesso em **Contas conectadas** e escolhe o modelo da tarefa na **Casa de Máquinas**. O Codex é a opção mais testada pra começar.
+- **Documentação e Git.** O app reconhece a documentação que já existe, respeita as regras de edição salvas e evita que a própria configuração local bloqueie uma atualização pelo Git.
+- **Atualização pelo app.** Quando há uma versão compatível mais nova, o ReversaShip te avisa. Tu escolhe quando instalar. Se tu tá na 0.2.3 e quer testar a atualização pra 0.2.4, usa esse aviso sem baixar o instalador manualmente.
 
-- **Importar do GitHub:** em **Iniciar projeto**, cole a URL ou selecione um repositório de uma conta conectada. O app clona em uma pasta nova ou vazia e abre o projeto. Para projetos públicos de terceiros, também dá pra criar ou reutilizar um fork.
-- **Usar o Git que já existe:** veja a raiz, a branch e os remotos antes de vincular. Vincular não envia código; o primeiro envio de um projeto novo continua reservado a repositórios vazios.
-- **Acompanhar pelo MCP:** clientes autorizados podem receber avisos de tarefas em andamento, sem aprovar nem responder por ti.
-- **Tutorial e Vercel:** a jornada da calculadora continua igual, com explicações das novas funções. O guia opcional da Vercel fica em **Ambiente e produção** e não conecta contas nem faz deploy.
+### O que muda na 0.2.4
+
+- **Importação do GitHub.** Em **Iniciar projeto**, cola a URL ou escolhe um repositório da conta conectada. O app prepara a cópia numa pasta nova ou vazia antes de abrir. Também dá pra criar ou reutilizar um fork de um projeto público compatível.
+- **Projetos com Git.** Confere a raiz, a branch e os remotos antes de vincular. Vincular não envia teu código. O primeiro envio de um projeto novo ainda exige um repositório vazio.
+- **Avisos pelo MCP.** Um cliente autorizado pode te avisar quando uma tarefa já iniciada tem uma pergunta, termina, falha ou é interrompida. Ele não responde nem aprova nada por ti. Depois de reiniciar a ponte, refaz a inscrição.
+- **Tutorial e Vercel.** A calculadora continua no centro do tutorial, agora com exemplos fictícios de GitHub e MCP. O guia opcional da Vercel em **Ambiente e produção** não faz login, não envia código e não inicia um deploy automático.
+- **Correções.** Aprovações simultâneas pelo MCP ficam separadas, interrupções do Antigravity deixam de aparecer como conclusões e a busca na documentação destaca a linha certa até em blocos de código.
+
+## Downloads
+
+| Sistema | Pacote | Verificação |
+| --- | --- | --- |
+| Windows x64 | [Instalador .exe](https://github.com/2ndplayer01-creator/ReversaShip/releases/download/v0.2.4/ReversaShip.Setup.0.2.4.exe) | [SHA-256](https://github.com/2ndplayer01-creator/ReversaShip/releases/download/v0.2.4/ReversaShip.Setup.0.2.4.exe.sha256) |
+| Linux x64 | [AppImage](https://github.com/2ndplayer01-creator/ReversaShip/releases/download/v0.2.4/ReversaShip-0.2.4-linux-x64.AppImage) | [SHA-256](https://github.com/2ndplayer01-creator/ReversaShip/releases/download/v0.2.4/ReversaShip-0.2.4-linux-x64.AppImage.sha256) |
+
+O instalador Windows não tem assinatura digital. Antes de abrir, compara o SHA-256 do teu download com o arquivo de verificação correspondente. No Windows, usa `Get-FileHash .\ReversaShip.Setup.0.2.4.exe` no PowerShell. No Linux, usa `sha256sum ReversaShip-0.2.4-linux-x64.AppImage` e, se o valor conferir, dá permissão de execução com `chmod +x ReversaShip-0.2.4-linux-x64.AppImage`.
+
+Na primeira abertura, os projetos ficam em `C:\Projetos` no Windows e `~/Projetos` no Linux. Se tu já escolheu outra pasta, ela é preservada.
 
 ## Do projeto à entrega
 

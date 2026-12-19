@@ -2,17 +2,18 @@
 
 ## 0.2.4
 
-- **GitHub:** importe por URL ou conta em **Iniciar projeto**. Clone em uma pasta nova ou vazia, ou use a opção de fork para um repositório público compatível. O app aguarda a preparação do Git antes de abrir a cópia. Em projetos existentes, exibe a raiz Git, a branch e os remotos. Vincular não envia código. O primeiro envio ainda exige um repositório vazio.
-- **MCP:** clientes autorizados recebem avisos de perguntas, conclusão, falhas e interrupções em tarefas já iniciadas. Após reiniciar a ponte, inscreva-se novamente. Avisos não autorizam nem respondem em teu nome.
-- **Tutorial:** exemplos fictícios explicam GitHub e MCP com os controles atuais. A calculadora continua sendo a jornada principal.
-- **Vercel:** guia opcional em **Ambiente e produção**, sem login, envio de código ou deploy automático.
-- **Correções:** aprovações MCP simultâneas não se confundem; uma tarefa interrompida pelo Antigravity não aparece como concluída; a busca na documentação destaca a linha certa dentro de blocos de código.
+- **Importação do GitHub.** Em **Iniciar projeto**, cola a URL ou escolhe um repositório da conta conectada. O app prepara a cópia numa pasta nova ou vazia antes de abrir. Também dá pra criar ou reutilizar um fork de um projeto público compatível.
+- **Projetos com Git.** Confere a raiz, a branch e os remotos antes de vincular. Vincular não envia teu código. O primeiro envio de um projeto novo ainda exige um repositório vazio.
+- **Avisos pelo MCP.** Um cliente autorizado pode te avisar quando uma tarefa já iniciada tem uma pergunta, termina, falha ou é interrompida. Ele não responde nem aprova nada por ti. Depois de reiniciar a ponte, refaz a inscrição.
+- **Tutorial e Vercel.** A calculadora continua no centro do tutorial, agora com exemplos fictícios de GitHub e MCP. O guia opcional da Vercel em **Ambiente e produção** não faz login, não envia código e não inicia um deploy automático.
+- **Correções.** Aprovações simultâneas pelo MCP ficam separadas, interrupções do Antigravity deixam de aparecer como conclusões e a busca na documentação destaca a linha certa até em blocos de código.
 
-### Validação
+### Como a versão foi testada
 
-- **Windows x64:** 502 testes passaram, 6 foram pulados e nenhum falhou na rodada final. O tutorial passou pelos 84 passos em zoom de 100% e de 200%.
-- **Instalador Windows:** [VirusTotal, 0/48 detecções](https://www.virustotal.com/gui/file/9bdad9824e49aae30b1bead5d29918a3d1d8225f7bbf17fdaa589c2645e3523e). SHA-256: 9bdad9824e49aae30b1bead5d29918a3d1d8225f7bbf17fdaa589c2645e3523e. O resultado vale só para esse arquivo e não substitui assinatura digital.
-- **Integrações experimentais:** as validações não comprovam login, cota nem execução real em Claude, OpenRouter ou Google Antigravity.
+- **Windows x64.** Na rodada direcionada de empacotamento, atualização, GitHub e tutorial, 85 testes passaram, um de AppImage foi pulado e nenhum falhou. A rodada completa registrada no desenvolvimento teve 502 aprovações, 6 testes pulados e nenhuma falha. O tutorial percorreu 84 passos em zoom de 100% e 200% nessa etapa.
+- **Linux x64.** Passaram 52 testes direcionados. Um teste exclusivo de Windows foi pulado. O AppImage e os componentes extraídos foram verificados sem abrir a interface gráfica.
+- **Atualização.** Em simulação, o atualizador da 0.2.3 reconheceu os dois pacotes da 0.2.4 e seus arquivos de verificação. A instalação da 0.2.4 pelo aviso do app ainda precisa de um teste real.
+- **Conexões experimentais.** Os testes não comprovam login, cota nem execução real em Claude, OpenRouter ou Google Antigravity.
 
 ## Versões anteriores
 
