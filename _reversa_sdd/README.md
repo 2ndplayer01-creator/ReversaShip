@@ -1,5 +1,56 @@
 # Documentação do ReversaShip
 
+## Candidata local 0.2.3 · 19/12/2026
+
+Consulte as [notas da candidata e a matriz de evidências](adendo-0.2.3.md). O comparativo usa a T013 para Google. Os resultados anteriores abaixo continuam como histórico. Os caminhos de laboratório em `.reversa/` e os registros de trabalho em `_reversa_forward/` são referências locais, fora da distribuição.
+
+## Google Antigravity · 19/12/2026
+
+A [decisão vigente de Eric na T013](addenda/p2-antigravity.md) substitui a T012 e as condições anteriores sobre conta e cobrança Google. O Antigravity gerencia a conta ativa e a cota. O ReversaShip exige confirmação do modelo exato pelo ACP antes do envio e na retomada, sem substituição automática. As demais contas mantêm seus seletores. Validação em Windows com 63 testes locais aprovados e Google simulado. A homologação ao vivo requer uso autorizado.
+
+## Conexões de IA · P2 · 18/12/2026
+
+Consulte o [comparativo dos cinco executores](addenda/010-comparativo.md) e os detalhes de [Claude](addenda/007-claude-api.md), [OpenRouter](addenda/008-openrouter.md), [Ollama](addenda/009-ollama.md) e [Google Antigravity](addenda/p2-antigravity.md). A fila 007 a 010 substitui as conclusões anteriores sobre disponibilidade na 006. A documentação permanece única. A inspeção atual reconhece os backups Markdown do Reversa.
+
+## Histórico da validação integrada anterior à fila 007 a 010
+
+Checkout Windows em `12bc92a` com alterações locais anteriores, manifesto 0.2.2, Node 24.18.0. **Homologação parcial.** A única mudança nos testes foi incluir `claude-auxiliary.test.cjs`, `docker-trials.test.cjs` e `reversa-guidance.test.cjs` em Prata. A comparação com o disco encontrou 9 arquivos Bronze, 36 Prata e 1 Ouro, sem repetição ou ausência.
+
+### Execução e limites
+
+O CLI do GitHub 2.106.1 e sua licença conferiram com os hashes locais. O PowerShell bloqueou a preparação em `node scripts/test-medallion.cjs` (AuthorizationManager). O checkout não resolve Electron nem playwright-core. Sem instalar pacotes, a alternativa foi usar `NODE_PATH` apontando para `resources/app/node_modules` do app instalado e executar `node --test --test-concurrency=1 --test-reporter=tap test/*.test.cjs` no código-fonte.
+
+- A rodada com os 46 arquivos registrou 380 resultados, 357 aprovados, 21 falhas e 2 ignorados (AppImage em Linux e Ollama real). A suíte desktop falhou ao carregar, portanto a contagem não inclui seus casos internos.
+- A revisão automática recusou a repetição ampla fora da sandbox pelo risco de executar integrações fora do escopo. Em repetições isoladas, passaram 12 casos de arquivos e junções, 4 de shell local e HTTP em loopback com túnel simulado e 1 de recibo Git entre repositórios temporários restritos a file. Esses 17 resultados complementam a primeira rodada.
+- Restaram quatro falhas sem validação. Faltou playwright-core para carregar o desktop e um caso gráfico de integração. Os outros dois casos da suíte existente tiveram EACCES no loopback e encerramento do canal STDIO. O replay do tutorial em Electron não iniciou. Falta repetir em laboratório Windows com as dependências gráficas disponíveis e conferir a janela real.
+
+### Evidência por fluxo
+
+| Área | Resultado no laboratório | Pendente |
+|---|---|---|
+| Edição | Criação usa o padrão, abertura distingue ausência de restrição explícita e preserva bloqueios e configuração inválida. | Conferir os cliques na janela. |
+| Documentação e Criar uma função | A revisão aceita apenas a tarefa confirmada e invalida conteúdo alterado. Cancelamento e troca de projeto preservaram a tarefa sem forçar sessionDocumented. | Os backups locais bloqueiam a revisão no checkout. Falta validar o percurso completo pela janela. |
+| Limpeza e espaço | Registros próprios e inativos permitem recuperação. Atividade, origem incerta, links, arquivos extras e alterações bloqueiam remoção. Os testes verificaram margem, déficit e bloqueio antes da escrita. Docker foi simulado. | A execução em ambiente real permanece fora desta validação. |
+| Atualizador | Sentinelas de perfil foram preservadas com instalação e reabertura simuladas. | Falta o ciclo com instalador em laboratório descartável. |
+| Contas conectadas | Em DOM simulado, a mesma tela reuniu IA, preferências e GitHub. Os contratos verificaram conta e modelo exatos, seleção explícita e descarte de catálogo atrasado. | Falta renderização e interação reais. |
+| Auxiliares | Classificação e rascunho receberam apenas a referência pertinente à pergunta ativa. Claude e OpenRouter permaneceram bloqueados para tarefas e retomadas, sem substituição por Codex. | Nenhuma conta real foi usada. |
+
+### Pendências anteriores e retomada
+
+O nível declarado é completo, com cinco fases pendentes no estado nativo. A inspeção de uma cópia temporária dos 69 Markdown validou os cinco módulos, matrizes e relatório de confiança. Na pasta original, `README.md.bak`, `README.md.004.bak` e `addenda/p2-antigravity.md.bak` impedem a inspeção estrita. Estão ignorados pelo Git e fora das origens do pacote. Para a revisão real, será preciso guardar esses backups fora da pasta de documentação. Nenhum estado de conclusão foi imposto.
+
+Os padrões de dados locais verificados ficaram fora da seleção Git. A conferência de empacotamento foi estática, sem gerar instalador. O diff de conteúdo dos caminhos MCP contra HEAD ficou vazio. A 002 continua pausada com 28 ações abertas. A 003 e a 004 conservam suas 31 e 5 ações fechadas. A 005 registra o ajuste do mapa em `_reversa_forward/005-validacao-integrada/`. Não houve instalação, publicação ou deploy.
+
+## Referências anteriores
+
+[P2 · Orientação compartilhada das auxiliares](addenda/004-orientacao-auxiliares.md)
+
+[P2 item 7 · Claude pela API oficial da Anthropic](addenda/p2-claude.md)
+
+[P2 item 8 · Conectar o Ollama local](addenda/p2-ollama.md)
+
+[P2 · OpenRouter na IA do ReversaShip](addenda/p2-openrouter.md)
+
 **Versão 0.2.2.** Comece pelas [notas desta entrega](adendo-0.2.2.md) ou pelo [guia de MCP local](../mcp-local.md). Veja as [notas da 0.2.0](adendo-0.2.0.md). Veja também as [notas da 0.1.45](adendo-0.1.45.md). Consulte a [0.1.43](adendo-0.1.43.md) para a primeira revisão da aba Documentação. Consulte a [0.1.42](adendo-0.1.42.md) para as mudanças do tutorial. O texto abaixo conserva a extração histórica da **0.1.36**.
 
 O **ReversaShip** é a interface desktop para Windows e Linux que reúne projetos, conversas de trabalho, tarefas e documentos. O **Reversa**, criado por **Sandeco Macedo**, é o motor que define os fluxos, especialistas e arquivos de retomada. O manifesto desta cópia declara Reversa 1.3.7. A interface apresenta as escolhas, acompanha a execução e intermedeia operações locais e integrações.
@@ -53,7 +104,7 @@ A aba Tarefas reúne pendências por prioridade e separa sugestões, resultados 
 
 ## Integrações e manutenção
 
-O adaptador de execução encontrado é OpenAI via Codex. Google e OpenRouter aparecem como planejados. O GitHub do projeto trata conta e envio de commits. Ambiente e produção trata cópia local, testes e destino por SSH. Uma transferência de revisão não comprova que o serviço foi ativado ou verificado. [Contratos de integração](integracoes/contracts.md).
+O projeto oferece Codex, Google Antigravity, Claude por API, OpenRouter e Ollama local. O GitHub do projeto trata conta e envio de commits. Ambiente e produção trata cópia local, testes e destino por SSH. Uma transferência de revisão não comprova que o serviço foi ativado ou verificado. [Contratos de integração](integracoes/contracts.md).
 
 - [Inventário](inventory.md) e [versões](dependencies.md)
 - [Regras de domínio](domain.md), [permissões](permissions.md) e [estados](state-machines.md)

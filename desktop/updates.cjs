@@ -1,5 +1,6 @@
 const { randomUUID } = require('node:crypto');
 const delivery = require('./delivery.cjs');
+const { BuildSpaceError } = require('./build-space.cjs');
 const profile = require('./update-profile.cjs');
 const { stages, digest } = profile;
 const registration = require('./register-executor.cjs');
@@ -237,6 +238,7 @@ class Updates {
         proof=details?.proof || result;
       } else throw Error();
     } catch (error) {
+      if (method === 'compose' && error instanceof BuildSpaceError) throw error;
       if (plan.automatic && error.unchanged) {
         await clearPending();
         throw Error('O servidor recusou a operação antes de alterar o serviço. Confira os dados e a versão ativa.');

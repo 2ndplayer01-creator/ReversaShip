@@ -632,3 +632,26 @@ test('reabre a conexão e preserva a resposta se a cota falhar antes do envio', 
   assert.equal(started[2],'thread-preservada');
   service.close();
 });
+
+test('edição local padrão permite dois arquivos internos e preserva a pasta irmã', async t => {
+  const base = await fs.realpath(await scratch(t));
+  const folder = path.join(base,'App'), other = path.join(base,'App2');
+  await fs.mkdir(folder);
+  await fs.mkdir(other);
+  await require('../desktop/edit-policy.cjs').openEditPolicy(folder);
+  const write = file => projectFiles({folder},{operation:'write',file,text:'local'});
+  for (const file of ['a.js','src/b.js']) {
+    await write(file);
+    assert.equal(await fs.readFile(path.join(folder,file),'utf8'),'local');
+  }
+  await assert.rejects(write('../App2/a.js'), /fora/);
+  await assert.rejects(write(path.join(other,'b.js')), /inválido/);
+  await fs.symlink(other,path.join(folder,'link'),'junction');
+  await assert.rejects(write('link/c.js'), /atalho/);
+  assert.deepEqual(await fs.readdir(other),[]);
+  const external = path.join(other,'original.js');
+  await fs.writeFile(external,'preservado');
+  await fs.link(external,path.join(folder,'alias.js'));
+  await assert.rejects(write('alias.js'), /vinculado/);
+  assert.equal(await fs.readFile(external,'utf8'),'preservado');
+});

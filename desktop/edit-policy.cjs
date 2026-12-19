@@ -14,10 +14,16 @@ async function statOrMissing(file) {
 }
 
 // The folder comes from the registered project, never from a renderer-supplied filename.
+async function checkProjectRoot(folder) {
+  if (!path.isAbsolute(folder) || folder.split(/[\\/]/).includes('..') ||
+      path.relative(await fs.realpath(folder), folder) !== '') {
+    throw Error('A pasta do projeto mudou ou contém um atalho. Abra a pasta original.');
+  }
+}
+
 async function read(folder) {
   const dir = path.join(folder, '.reversa'), file = path.join(dir, 'reversa-config.json');
-  const root = await fs.realpath(folder);
-  if (path.relative(root, folder) !== '') throw Error('A pasta do projeto mudou. Abra o projeto novamente.');
+  await checkProjectRoot(folder);
   const directory = await statOrMissing(dir);
   if (directory && (!directory.isDirectory() || directory.isSymbolicLink())) throw invalid();
   const entry = directory && await statOrMissing(file);
@@ -54,7 +60,14 @@ async function readPolicy(folder) {
   return summary(await read(folder));
 }
 
-// Only a direct action in the Windows UI calls this. No agent tool is given this operation.
+// A saved v1 block has no reliable provenance. Only absence proves the implicit default.
+async function openEditPolicy(folder) {
+  const current = await readPolicy(folder);
+  if (current.revision !== 'missing') return current;
+  return savePolicy(folder, {revision: current.revision, mode: 'project'});
+}
+
+// Only direct desktop actions may change the policy.
 async function savePolicy(folder, { revision, mode, paths }) {
   if (!['project','blocked','limited'].includes(mode)) throw invalid();
   const before = await read(folder);
@@ -65,7 +78,10 @@ async function savePolicy(folder, { revision, mode, paths }) {
   const bytes = Buffer.from(JSON.stringify(config, null, 2) + '\n');
   const {dir, file} = before;
   const temporary = path.join(dir, '.edits-' + randomUUID() + '.tmp');
-  if (!before.hasDir) await fs.mkdir(dir);
+  if (!before.hasDir) {
+    await fs.mkdir(dir);
+    await checkProjectRoot(dir);
+  }
   const recheck = async () => {
     if ((await read(folder)).revision !== revision) throw changed();
   };
@@ -85,7 +101,9 @@ async function savePolicy(folder, { revision, mode, paths }) {
 }
 
 // Called only after an exclusive mkdir of a previously absent folder.
-async function createFolder(folder, allowCode, register) {
+async function createFolder(folder, allowCode = true, register) {
+  if (typeof allowCode !== 'boolean') throw invalid();
+  await checkProjectRoot(path.dirname(folder));
   try { await fs.mkdir(folder); }
   catch (error) {
     if (error.code === 'EEXIST') throw Error('A pasta já existe. Escolha outro nome ou abra o projeto existente.');
@@ -93,6 +111,7 @@ async function createFolder(folder, allowCode, register) {
   }
   let created;
   try {
+    await checkProjectRoot(folder);
     const normalized = await fs.realpath(folder);
     created = await savePolicy(normalized, {revision:'missing', mode:allowCode === true ? 'project' : 'blocked'});
     return await register(normalized);
@@ -110,4 +129,4 @@ async function createFolder(folder, allowCode, register) {
   }
 }
 
-module.exports = { readPolicy, savePolicy, createFolder };
+module.exports = { readPolicy, savePolicy, createFolder, openEditPolicy, checkProjectRoot };

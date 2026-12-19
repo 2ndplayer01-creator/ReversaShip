@@ -5,16 +5,26 @@ const { pathToFileURL, fileURLToPath } = require('node:url');
 const { randomUUID, createHash } = require('node:crypto');
 const { Store } = require('./store.cjs');
 const storage = require('./storage.cjs');
+const { registerAppUpdate, confirmLaunch } = require('./app-update.cjs');
+const appTarget = process.platform==='linux'?process.env.APPIMAGE:process.execPath;
+const updateStage = process.env.REVERSASHIP_UPDATE_STAGE;
+const updateFailure = process.env.REVERSASHIP_UPDATE_FAILED;
+delete process.env.REVERSASHIP_UPDATE_STAGE;
+delete process.env.REVERSASHIP_UPDATE_FAILED;
+let pendingCommands = 0;
 let startupStorage, firstUse;
-const { readPolicy, savePolicy, createFolder } = require('./edit-policy.cjs');
+const { readPolicy, savePolicy, createFolder, openEditPolicy, checkProjectRoot } = require('./edit-policy.cjs');
 const { Sessions } = require('./sessions.cjs');
 const { AnswerHelp } = require('./answer-help.cjs');
+const openrouter=require('./openrouter.cjs');
+const anthropic=require('./anthropic.cjs');
 const { saveAssistantModel } = require('./assistant-models.cjs');
 const { GitHub } = require('./github.cjs');
 const { identityOf, singleLogin } = require('./account-login.cjs');
 const { recordedDelivery } = require('./delivery-receipt.cjs');
 const { linkVerifiedProfile } = require('./account-link.cjs');
 const { driverFor } = require('./providers.cjs');
+const { antigravity } = require('./antigravity-cli.cjs');
 const { exists, folderAt, discover, remoteSpec, confirmRemote, projectFile } = require('./projects.cjs');
 const { openWorkResult } = require('./work-artifacts.cjs');
 const { environmentSource, startEnvironment, testEnvironment, workingCopyPath, bindWorkingCopy, reviewDelivery, deliverRevision } = require('./delivery.cjs');
@@ -114,14 +124,18 @@ function notify(message) {
 function handle(name, callback) {
   ipcMain.handle('reversaship:' + name, async (event, payload) => {
     if (event.sender !== window?.webContents || event.senderFrame.url.split('#')[0] !== rendererUrl) throw Error('Origem de comando inválida.');
+    if (exiting && name==='session') return {error:'O aplicativo está encerrando.'};
+    const tracked = !name.startsWith('app-update-');
+    if (tracked) pendingCommands++;
     try { return { value: await callback(payload) }; }
     catch (error) {
       if (error.code === 'ENOSPC') return { error:'Não há espaço disponível no disco. Libere espaço e tente novamente.' };
-      if (['edit-policy','save-edit-policy','register','resolve-folder'].includes(name) && ['EPERM','EACCES','EBUSY'].includes(error.code)) {
+      if (['edit-policy','open-edit-policy','save-edit-policy','register','resolve-folder'].includes(name) && ['EPERM','EACCES','EBUSY'].includes(error.code)) {
         return { error:'O Windows não permitiu o acesso. Verifique se a pasta está disponível e se o arquivo está em uso.' };
       }
       return { error: error.message || 'A operação ficou indisponível.' };
     }
+    finally { if (tracked) pendingCommands--; }
   });
 }
 
@@ -130,7 +144,10 @@ function projectAt(key) {
   return store.data.projects[key];
 }
 
-function publicAccount({ secret, ...account }) { return account; }
+function publicAccount({ secret, ...account }) {
+  if(account.provider==='anthropic')return anthropic.publicAccount(account);
+  return account.provider==='openrouter'?openrouter.publicAccount(account):account;
+}
 
 async function accountAt(id) {
   if (typeof id !== 'string' || !Object.hasOwn(store.data.accounts, id)) return null;
@@ -268,8 +285,26 @@ function setupMcp() {
   });
 }
 
+function registerDesktopUpdate() {
+  if (app.isPackaged) registerAppUpdate(handle,{
+    current:app.getVersion(), platform:process.platform, arch:process.arch,
+    target:appTarget,
+    profile:store.folder, projects:()=>Object.values(store.data.projects).map(p=>p.folder),
+    busy:()=>pendingCommands>0 || sessions.running.size>0 || storage.busy(store.data),
+    flush:()=>store.writes, notify, open:url=>shell.openExternal(url),
+    quit:()=>{
+      exiting=true;
+      tray?.destroy();
+      tray=null;
+      app.quit();
+    }
+  });
+  else handle('app-update-check',()=>null);
+}
+
 function registerHandlers() {
   const updates = sessions.updates;
+  registerDesktopUpdate();
   const local = process.env.REVERSASHIP_DATA_FOLDER ? path.dirname(store.folder) : process.env.LOCALAPPDATA;
   const backupRoot = local && path.join(local, 'ReversaShip-Backups');
   const storageBusy = () => sessions.running.size > 0 || storage.busy(store.data);
@@ -341,13 +376,19 @@ function registerHandlers() {
     return sessions.exclusive(project, () => updates.perform(project, input));
   });
   handle('boot', () => ({ rootFolder, firstUse, projects: Object.values(store.data.projects), accounts: Object.values(store.data.accounts)
-    .filter(account => !account.disconnected).map(publicAccount),
+    .filter(account => !account.disconnected && (account.provider!=='anthropic'||anthropic.available(account))).map(publicAccount),
     view: store.data.view, assistantModels: store.data.assistantModels || {} }));
   handle('assistant-model', request => saveAssistantModel(sessions,request));
   handle('save-view', async (view) => { store.data.view = view;await store.save();return true; });
   handle('scan', async () => await exists(rootFolder) ? (await discover(rootFolder)).children : []);
+  async function localFolderAt(folder) {
+    const normalized = await folderAt(folder);
+    await checkProjectRoot(folder);
+    if (path.relative(folder, normalized)) throw Error('A pasta selecionada mudou.');
+    return normalized;
+  }
   handle('resolve-folder', async folder => {
-    try { return await folderAt(folder); }
+    try { return await localFolderAt(folder); }
     catch (error) {
       if (['ENOENT','ENOTDIR'].includes(error.code)) throw Error('Pasta não encontrada. Confira o caminho e tente novamente.');
       throw error;
@@ -365,7 +406,7 @@ function registerHandlers() {
       }
       return relative.split(path.sep).join('/') + '/**';
     }
-    return result.canceled ? null : folderAt(result.filePaths[0]);
+    return result.canceled ? null : localFolderAt(result.filePaths[0]);
   });
   handle('ssh-remember', file => rememberKey(file));
   handle('pick-ssh-key', async () => {
@@ -381,7 +422,7 @@ function registerHandlers() {
     validProjectKey(key);
     async function register(normalized) {
       const prior = store.data.projects[key];
-      if (prior && (create || (prior.folder && prior.folder.toLowerCase() !== normalized.toLowerCase()))) {
+      if (prior && (create || (prior.folder && path.relative(prior.folder, normalized) !== ''))) {
         throw Error('Essa identidade de projeto já foi associada a outra pasta.');
       }
       const project = Object.assign(prior || {}, { key, name: String(name || path.basename(normalized)).slice(0, 240), folder: normalized });
@@ -397,20 +438,39 @@ function registerHandlers() {
       if (typeof folder !== 'string' || !path.isAbsolute(folder)) throw Error('Informe a pasta do novo projeto.');
       return sessions.exclusive({folder}, () => createFolder(folder, allowCode, async target => register(await folderAt(target))));
     }
-    return register(await folderAt(folder));
+    return register(await localFolderAt(folder));
   });
   handle('edit-policy', key => readPolicy(projectAt(key).folder));
-  handle('save-edit-policy', ({key, ...choice}) => {
+  function changeEditPolicy(key, apply) {
     const project = projectAt(key);
+    const {folder} = project;
     return sessions.exclusive(project, async () => {
-      if (Object.values(store.data.sessions).some(job => job.project === key &&
+      if (Object.values(store.data.sessions).some(job => (job.project === key ||
+          store.data.projects[job.project]?.folder === folder) &&
           (job.running || job.awaitingApproval || job.activeApprovals?.length))) {
         throw Error('Aguarde o fim da operação em andamento antes de alterar a permissão.');
       }
-      return savePolicy(project.folder, choice);
+      if (projectAt(key).folder !== folder) throw Error('A pasta vinculada mudou.');
+      return apply(folder);
+    });
+  }
+  handle('open-edit-policy', key => changeEditPolicy(key, openEditPolicy));
+  handle('save-edit-policy', ({key, ...choice}) => changeEditPolicy(key, folder => savePolicy(folder, choice)));
+  handle('project', key => sessions.status(projectAt(key)));
+  handle('review-feature-docs', ({ key, task }) => {
+    const project = projectAt(key);
+    return sessions.featureReviews.review(project, task, async ({ modules, files }) => {
+      const { response } = await dialog.showMessageBox(window, {
+        type: 'question', buttons: ['Cancelar', 'Confirmar e continuar'], defaultId: 0, cancelId: 0,
+        message: 'A documentação cobre o pedido de Criar uma função?',
+        detail: [project.folder, 'Tarefa ' + task, files + ' documentos no nível completo.',
+          'Áreas verificadas: ' + modules.join(', '),
+          'Confira as lacunas na aba Documentação. Confirme apenas se elas não impedirem este pedido.',
+          'A confirmação vale para esta tarefa e não altera as etapas ou permissões do Reversa.'].join('\n')
+      });
+      return response === 1;
     });
   });
-  handle('project', key => sessions.status(projectAt(key)));
   handle('production-save', async ({ key, name, folder, target }) => {
     if (key) validProjectKey(key);
     const production = remoteSpec(target.host, target.folder, target.port, target.identityFile);
@@ -448,7 +508,10 @@ function registerHandlers() {
       if (await updateProfiles.configured(project)) {
         const plans = await updateProfiles.plans(project);
         if (!plans.some(p=>p.methods.test==='compose' && project.updateRuns?.[p.id])) throw Error('Confira e aprove o plano com Docker Compose antes de abrir o ambiente.');
-        return startEnvironment(project).catch(()=>{throw Error('O ambiente local não iniciou. Confira o Docker e a receita aprovada.');});
+        return startEnvironment(project).catch(error=>{
+          if (error instanceof require('./build-space.cjs').BuildSpaceError) throw error;
+          throw Error('O ambiente local não iniciou. Confira o Docker e a receita aprovada.');
+        });
       }
       return startEnvironment(project);
     });
@@ -510,7 +573,7 @@ function registerHandlers() {
     if (existingId && (!existing || existing.type !== 'ai' || existing.provider !== provider || existing.disconnected)) {
       throw Error('Esta conta mudou. Abra Contas conectadas novamente.');
     }
-    if (!(typeof name === 'string' && name.trim()) || !Object.hasOwn(driverFor, provider)) throw Error('Informe um nome e um provedor de IA.');
+    if (!(typeof name === 'string' && name.trim()) || provider!=='openai') throw Error('Informe um nome e um provedor de IA.');
     const account = { id: existing?.id || randomUUID(), profileId: existing?.profileId || randomUUID(),
       provider, name: existing?.name || name.trim().slice(0, 120), type: 'ai', identity:existing?.identity };
     const driver = new driverFor[provider]({ folder: store.folder }, authSignals(), account, store.folder);
@@ -539,22 +602,46 @@ function registerHandlers() {
     }
     return publicAccount(linked);
   });
+  const registerRouter=singleLogin((input,signal)=>sessions.openrouter.register(input,signal));
+  handle('register-openrouter',registerRouter);
+  const registerClaude=singleLogin((input,signal)=>sessions.anthropic.register(input,signal));
+  handle('register-anthropic',registerClaude);
   handle('connect-account',connectAccount);
-  handle('cancel-account-login',({attempt})=>connectAccount.cancel(attempt));
+  handle('cancel-account-login',async ({attempt})=>await registerClaude.cancel(attempt) || await registerRouter.cancel(attempt) || connectAccount.cancel(attempt));
   sessions.recovery.connect=account=>connectAccount({existingId:account.id,provider:account.provider,name:account.name});
-  handle('catalog', async ({ account: id }) => {
-    const connected = await accountAt(id);
-    if (!connected || connected.type !== 'ai' || !Object.hasOwn(driverFor, connected.provider)) {
+  handle('catalog', async ({ account: id, provider, model, auxiliary }) => {
+    if (provider==='openrouter' || store.data.accounts[id]?.provider==='openrouter') {
+      if (provider!=='openrouter') throw Error('Confira o provedor da conta OpenRouter.');
+      return sessions.openrouter.catalog(id,undefined,auxiliary!==true);
+    }
+    if (provider==='anthropic'||store.data.accounts[id]?.provider==='anthropic'||id==='claude-native') {
+      if(provider!=='anthropic')throw Error('Confira o provedor da conta Claude.');
+      return sessions.anthropic.catalog(id);
+    }
+    const ollama=require('./ollama.cjs');
+    if (id===ollama.local.id && provider==='ollama') return ollama.catalog(auxiliary!==true);
+    const connected = id===antigravity.id && provider==='google' ? antigravity : await accountAt(id);
+    if (connected?.provider==='google' && connected!==antigravity) throw Error('Escolha Google com a conta gerida pelo Antigravity.');
+    if (!connected || connected.id!==id || connected.provider!==provider ||
+        connected.type !== 'ai' || !Object.hasOwn(driverFor, connected.provider)) {
       throw Error('Vincule uma conta de IA disponível para consultar os modelos.');
     }
     const driver = new driverFor[connected.provider]({ folder: store.folder }, authSignals(), connected, store.folder);
-    try { await driver.connect();return await driver.catalog(); }
+    try { await driver.connect();return await driver.catalog(model); }
     finally { driver.close(); }
   });
   handle('disconnect-account', async id => {
     const account = await accountAt(id);
     if (!account) return true;
     if (Object.values(store.data.sessions).some(job => job.running && job.settings?.acct === id)) throw Error('Esta conta está em uso em uma tarefa.');
+    if (account.provider==='anthropic') {
+      await sessions.anthropic.disconnect(id);
+      return true;
+    }
+    if (account.provider==='openrouter') {
+      await sessions.openrouter.disconnect(id);
+      return true;
+    }
     const affected=new Set();
     await store.save(data => {
       if (!data.accounts[id]) return;
@@ -617,6 +704,9 @@ else {
   app.whenReady().then(async () => {
     registerDiagrams();
     store = await new Store(app.getPath('userData')).open();
+    // The single-instance lock is held before looking for interrupted trials.
+    const { dockerTrials } = require('./docker-trials.cjs');
+    void dockerTrials.open(store.folder);
     if (process.env.REVERSASHIP_MCP === undefined) {
       try { mcpConfig = await readInstalledMcp(store.folder); }
       catch (error) { mcpConfigError = error; }
@@ -627,10 +717,31 @@ else {
     startupStorage = await storage.startupCache(session.defaultSession, store);
     github = new GitHub(store, notify);
     const service = new Sessions(store, notify, accountAt, github);
+    service.anthropic=anthropic.createAnthropic(store,require('electron').safeStorage);
+    service.openrouter=openrouter.createOpenRouter(store,require('electron').safeStorage);
+    const wasBusy = storage.busy(store.data);
     await service.recoverInterrupted();
     sessions = service;
+    if (!wasBusy) {
+      await require('./managed-artifacts.cjs').recover({
+        busy: () => sessions.running.size > 0 || storage.busy(store.data),
+        protectedPaths: [store.folder, rootFolder, ...Object.values(store.data.projects)
+          .map(project => project.folder).filter(Boolean)]
+      });
+    }
     registerHandlers();
     openMain();
+    if (app.isPackaged && updateStage) window.once('ready-to-show',()=>{
+      confirmLaunch(appTarget,updateStage,app.getVersion(),updateFailure).catch(()=>{
+        dialog.showErrorBox('Atualização','Não foi possível confirmar a reabertura. A cópia de segurança foi mantida.');
+      });
+    });
+    if (updateFailure) {
+      const reason=updateFailure;
+      dialog.showErrorBox('Atualização não concluída', (reason==='space'?'Espaço insuficiente. ':
+        reason==='hash'?'O SHA-256 do pacote mudou. ':'Falha ao instalar ou reabrir o aplicativo. ')+
+        'A versão anterior foi reaberta. Confira as permissões da pasta antes de tentar novamente.');
+    }
     setupMcp();
     const icon = nativeImage.createFromPath(iconPath);
     if (!icon.isEmpty()) {

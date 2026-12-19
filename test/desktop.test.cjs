@@ -1548,7 +1548,14 @@ test('janela Windows mantém as quatro abas sincronizadas e abre a tarefa corret
   await button('Fechar',modelDialog).click();
   await button('Contas conectadas').click();
   await button('Vincular conta GitHub').waitFor();
-  assert.deepEqual(await page.locator('.account-roadmap li').allTextContents(),['GoogleA implementar','OpenRouterA implementar']);
+  assert.equal(await page.locator('.account-roadmap li').filter({hasText:'OpenRouter'}).count(),0);
+  await button('Vincular conta de IA').click();
+  assert.deepEqual(await page.getByLabel('Provedor',{exact:true}).locator('option').allTextContents(),['OpenAI','OpenRouter','Claude']);
+  await page.getByLabel('Provedor',{exact:true}).selectOption('anthropic');
+  const warning='Usa a cota da API da Anthropic e pode gerar cobrança. Não usa a assinatura Claude.';
+  assert.equal(await page.getByText(warning,{exact:true}).count(),1);
+  assert.equal(await page.locator('#rs-anthropic-key').getAttribute('type'),'password');
+  await button('Cancelar').click();
   assert.equal(await button('Iniciar projeto').count(),1);
   await button('Iniciar projeto',page.locator('.shell-rail')).click();
   await button('Varredura de projetos').waitFor();

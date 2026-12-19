@@ -67,7 +67,7 @@ collectDocuments considera até 500 arquivos Markdown com limite de leitura de 5
 
 ## Contas, permissões, ambiente e entregas
 
-main.handle valida janela e URL remetente antes do callback. preload só expõe métodos enumerados e eventos. O mapa driverFor contém OpenAI via Codex. Google e OpenRouter estão marcados planned. Catálogos demonstrativos não confirmam conexão. A política de edição exige ação direta, revisão atual e, em modo limitado, caminhos relativos normalizados sem travessia.
+main.handle valida janela e URL remetente antes do callback. preload só expõe métodos enumerados e eventos. O mapa driverFor associa Codex, Google Antigravity, Claude por API, OpenRouter e Ollama aos executores locais. Consulte o [comparativo de conexões](addenda/010-comparativo.md). Catálogos demonstrativos não confirmam conexão. A política de edição exige ação direta, revisão atual e, em modo limitado, caminhos relativos normalizados sem travessia.
 
 GitHub distingue primeiro envio privado e envio vinculado. push confere conta, URL, branch e commit novamente. Produção por SSH vincula um destino a uma cópia local. environmentSource prioriza .reversaship/compose.yaml sobre .reversaship-local/compose.yaml. Sem receita, a partida automática falha. O teste Compose usa o serviço testes. O método Node de plano exige relatório TAP com aprovações, sem falhas, cancelamentos, omissões ou pendências. A revisão precisa permanecer limpa e estável para vincular o teste.
 

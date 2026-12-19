@@ -80,6 +80,16 @@ async function tracked(project, commit, relative) {
   return version;
 }
 
+// A local test must belong to this project, never to a parent repository.
+async function reviewNodeTest(project) {
+  const commit = await cleanRevision(project);
+  if (!commit) throw Error('Registre as alterações e mantenha a pasta limpa antes de testar.');
+  const {stdout} = await git(project,['rev-parse','--show-toplevel']);
+  if (path.relative(project.folder,stdout.trimEnd())) throw Error('Confira a raiz Git do projeto.');
+  await tracked(project,commit,'.reversaship/test.cjs');
+  return commit;
+}
+
 async function plans(project) {
   if (!project.production) throw Error('Configure o destino SSH para selecionar um ambiente.');
   const commit = await cleanRevision(project);
@@ -193,4 +203,4 @@ async function call(ops, project, plan, action, step, completed) {
   return {previous,snapshot,proof};
 }
 
-module.exports = { configured, plans, parseRecipe, stages, digest, call, endpoint, adapterCall, confirmRemote };
+module.exports = { configured, plans, reviewNodeTest, parseRecipe, stages, digest, call, endpoint, adapterCall, confirmRemote };

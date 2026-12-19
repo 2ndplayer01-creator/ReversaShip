@@ -35,7 +35,7 @@ window.reversaUpdates = function ({dlg,approval,controls,result,desktop,key,h,bt
         if (plan.adapter) details.append(h('small','Adaptador no servidor · '+plan.adapter+(plan.executorSha256?' · Executor da pasta v1 · '+plan.executorSha256:' · reversaship-ops v1')));
         if (plan.methods.test==='node') details.append(h('small','Teste local · node --test .reversaship/test.cjs'));
         if (plan.methods.test==='compose') {
-          details.append(h('small','Docker Compose local · .reversaship/compose.yaml · run --build --rm testes'));
+          details.append(h('small','Docker Compose local · .reversaship/compose.yaml · run --build testes'));
           if (!plan.automatic && approved && !plan.recovery) btn(panel,'Abrir ambiente local',()=>execute(null));
         }
         const list=h('ol',undefined,'update-steps');

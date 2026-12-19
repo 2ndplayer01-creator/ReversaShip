@@ -1,6 +1,7 @@
 const { Recovery, recoverable, anchor, handoff, digest, changed, uncertain, conflict } = require('./session-recovery.cjs');
 const { valid, loginNeeded } = require('./codex-profile.cjs');
 const { randomUUID } = require('node:crypto');
+const { FeatureReviews } = require('./feature-reviews.cjs');
 const { TurnControl } = require('./turn-control.cjs');
 const { Updates } = require('./updates.cjs');
 const { requestUpdate } = require('./work-update.cjs');
@@ -8,12 +9,17 @@ const { resolveAssistant } = require('./assistant-models.cjs');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { driverFor, taskText, questionPolicy } = require('./providers.cjs');
+const { antigravity } = require('./antigravity-cli.cjs');
+const anthropic = require('./anthropic.cjs');
+const usesApi=provider=>provider==='anthropic'||provider==='openrouter';
+const { local,checkSelection,check:checkLocalModel } = require('./ollama.cjs');
 const { projectFile, readProject, readState, outputFolder, collectDocuments, installLocal, projectFilesNamed, projectFiles } = require('./projects.cjs');
 const { documentMetadata } = require('./document-metadata.cjs');
 const { nativeTasks, forwardProgress } = require('./native-tasks.cjs');
 const { attachOwners, bindings, validateStart } = require('./work-records.cjs');
 const { readDocumentationReview, fillDocumentationAnswers } = require('./documentation-review.cjs');
 const { planProgress, estimateProgress, observeExecutor, reviewCounts, snapshot } = require('./progress.cjs');
+const { questionMetadata } = require('./reversa-guidance.cjs');
 const { captureTurn, resolveTurn, interpret, allowedSuggestion, documentation, reviewRequest, lastDecision } = require('./interpreter/index.cjs');
 
 const uuid = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
@@ -50,6 +56,7 @@ function reviewTarget(state, hasFiles) {
 class Sessions {
   constructor(store, notify, accountAt, github) {
     this.store = store;
+    this.featureReviews = new FeatureReviews();
     this.notify = notify;
     this.accountAt = accountAt;
     this.github = github;
@@ -210,6 +217,23 @@ class Sessions {
     job.answerReceipts = job.answerReceipts.filter(item => item !== receipt);
   }
 
+  checkExecutor(settings) {
+    if (!settings) return;
+    checkSelection(settings);
+    const {acct,provider}=settings;
+    const selected=this.store.data.accounts?.[acct];
+    if (acct==='claude-native' || provider==='anthropic' || selected?.provider==='anthropic') {
+      anthropic.check(settings,selected);
+    }
+    if (provider==='openrouter' || selected?.provider==='openrouter')
+      require('./openrouter.cjs').check(settings,selected);
+    if (provider==='google' && acct!==antigravity.id) throw Error('Escolha Google com a conta gerida pelo Antigravity.');
+    const actual=acct===antigravity.id?'google':acct===local.id?'ollama':selected?.provider;
+    if(provider!=null && actual && actual!==provider)throw Error('O provedor não corresponde à conta selecionada.');
+    if(usesApi(provider)&&settings.approvalsReviewer&&settings.approvalsReviewer!=='user')
+      throw Error('Confirme as aprovações no seletor da conta de API.');
+  }
+
   async dispatch(request) {
     if (!uuid.test(request.session || '') || typeof request.task !== 'string') throw Error('Identificação da sessão inválida.');
     const project = this.store.data.projects[request.project];
@@ -234,6 +258,9 @@ class Sessions {
       }
       return { answerReceipts: existing.answerReceipts || [], messageReceipts: existing.messages || [] };
     }
+    this.checkExecutor(existing?.settings);
+    if (usesApi(existing?.settings?.provider) && (request.ticket || ['preview-recovery','check-recovery'].includes(request.action)))
+      throw changed();
     if (request.action === 'preview-recovery') {
       if (!existing) throw changed();
       return this.recovery.preview(existing,await this.accountAt(existing.settings.acct),request.after);
@@ -290,13 +317,15 @@ class Sessions {
     const job = existing || {
       project: project.key, task: request.task, token: request.session, sequence: 0, events: [],
       profileId:prior?.profileId, previousTurn:prior?.turnLog?.at(-1)?.source?.turnId,
-      settings: prior?.settings || request.models?.project || null, providerSession: prior?.providerSession || null,
+      settings: prior ? prior.settings : request.models?.project || null, providerSession: prior?.providerSession || null,
       answers: [], messages: [], running: false, checkpoints: prior?.checkpoints?.slice() || [],
       entry: prior?.entry || request.entry, options: prior?.options || request.options, skill: prior?.skill || request.entry?.skill,
       nativeTask: prior?.nativeTask || request.externalTask, version: prior?.version || null,
       workRefs: prior?.workRefs?.slice() || [],
       dispatched: prior?.dispatched ?? Boolean(prior?.providerSession), retryInput: prior?.retryInput, pendingPush: prior?.pendingPush
     };
+    if ((prior || existing) && !job.settings) throw Error('A seleção anterior de conta e modelo não está disponível.');
+    this.checkExecutor(job.settings);
     if (!existing && !prior && job.nativeTask && job.task.startsWith('arquivo/')) {
       if (job.task !== 'arquivo/' + job.nativeTask) throw Error('Esta tarefa pertence a outro registro.');
       await this.exclusive(project, () => validateStart(project, job.nativeTask, job.skill));
@@ -306,7 +335,7 @@ class Sessions {
     const selected = this.store.data.accounts?.[job.settings.acct];
     if (selected?.provider==='openai' && !selected.disconnected && !valid(selected.profileId)) throw Error(loginNeeded);
     if (!job.providerSession && !job.settings.approvalsReviewer) {
-      job.settings = {...job.settings,approvalsReviewer:'auto_review'};
+      job.settings = {...job.settings,approvalsReviewer:usesApi(job.settings.provider)?'user':'auto_review'};
     }
     let attachment;
     if (request.action === 'attachments') {
@@ -389,16 +418,39 @@ class Sessions {
   signals(job) {
     const stages = new Map();
     let last;
+    const checkTurn = (project,control) => {
+      if (!project || !control || control !== this.controls.get(job.token) || !job.running ||
+          project !== this.store.data.projects[job.project] || this.running.get(this.reservedFolder(project)) !== job.token ||
+          job.awaitingApproval) throw Error('Aguarde a tarefa ou a decisão pendente.');
+      control.check();
+    };
     const signals = {
+      testGuard: async (project,settings,driver) => {
+        const control = this.controls.get(job.token);
+        const localTest = settings.acct===local.id;
+        const check = () => {
+          checkTurn(project,control);
+          if (control.update || job.settings.approvalsReviewer!=='user' ||
+              Object.entries(settings).some(([k,v])=>job.settings[k]!==v)) throw changed();
+          if (localTest) {
+            // The picker identifies Ollama by its reserved account, even without a provider field.
+            if (driver?.account!==local || driver!==this.live.get(job.token) || driver.project!==project ||
+                !driver.session || driver.session!==job.providerSession || this.store.data.sessions[job.token]!==job ||
+                !settings.model || driver.model!==settings.model || driver.closed) throw changed();
+          } else if (!usesApi(job.settings.provider)) throw changed();
+          this.checkExecutor(job.settings);
+        };
+        check();
+        if (!await projectDocumented(project,await readState(project)) && !await this.featureReviews.verify(project,job))
+          throw Error('A documentação completa deste projeto está pendente.');
+        if (localTest) await checkLocalModel(settings.model,true);
+        check();
+        return check;
+      },
       update: async args => {
         const control = this.controls.get(job.token);
         const project = this.store.data.projects[job.project];
-        const check = () => {
-          if (!project || !control || control !== this.controls.get(job.token) || !job.running ||
-              project !== this.store.data.projects[job.project] || this.running.get(this.reservedFolder(project)) !== job.token ||
-              job.awaitingApproval) throw Error('Aguarde a tarefa ou a decisão pendente.');
-          control.check();
-        };
+        const check = () => checkTurn(project,control);
         check();
         if (control.update) throw Error('Já existe uma verificação em andamento.');
         control.update = requestUpdate(this.updates, project, args, signals.ask, check);
@@ -596,11 +648,21 @@ class Sessions {
     if (!driver.suggest || !input) return;
     const controller = new AbortController();
     this.observers.set(job.token, controller);
+    const event = job.events.findLast(item => item.type === 'question' && item.id === id);
+    const metadata = questionMetadata(job, event);
     // Never delay or fail a session because the optional observer is unavailable.
-    void resolveAssistant(this, 'interpreter', job).then(config => driver.suggest(input, config, controller.signal)).then(async interaction => {
+    void resolveAssistant(this, 'interpreter', job).then(config => driver.suggest({ ...input, metadata }, config, controller.signal)).then(async interaction => {
       if (!allowedSuggestion(interaction) || controller.signal.aborted || job.awaitingApproval || lastDecision(job)?.id !== id) return;
       await this.publish(job, { type: 'interaction', question: id, interaction });
-    }).catch(() => {}).finally(() => {
+    }).catch(error => {
+      const settings=this.store.data.assistantModels?.interpreter || job.settings;
+      if (settings?.provider==='openrouter' && !controller.signal.aborted && lastDecision(job)?.id===id)
+        this.signals(job).message(error.message);
+      if (settings?.provider==='anthropic' && !controller.signal.aborted && lastDecision(job)?.id===id)
+        this.signals(job).message(error.message);
+      if (settings?.acct===local.id && !controller.signal.aborted && lastDecision(job)?.id===id)
+        this.signals(job).message('Interpretação local indisponível. '+error.message);
+    }).finally(() => {
       if (this.observers.get(job.token) === controller) this.observers.delete(job.token);
     });
   }
@@ -613,6 +675,7 @@ class Sessions {
       const previous = lastDecision(job);
       delete job.lastProgress;
       await this.publish(job, { type: 'busy', scope: 'session' });
+      this.checkExecutor(job.settings);
       if (request.action === 'review' && job.documentReviewQuestion) {
         await this.publish(job, { type: 'question_closed', id: job.documentReviewQuestion });
         delete job.documentReviewQuestion;
@@ -620,7 +683,12 @@ class Sessions {
       if (request.action === 'attachments' && job.retryInput?.answerQuestion) {
         await this.publish(job, { type: 'question_closed', id: job.retryInput.answerQuestion });
       }
-      const account = await this.accountAt(job.settings.acct);
+      const account = job.settings.acct===local.id ? local : job.settings.acct===antigravity.id ? antigravity : await this.accountAt(job.settings.acct);
+      if ((usesApi(job.settings.provider)||usesApi(account?.provider)) &&
+          (account?.provider!==job.settings.provider||account.id!==job.settings.acct)) throw changed();
+      if (account?.provider==='google' && account!==antigravity) {
+        throw Error('Escolha Google com a conta gerida pelo Antigravity.');
+      }
       control.check();
       if (!account) throw Error('A conta selecionada foi desconectada. Vincule a conta novamente ou inicie com outra.');
       const codex = account.provider==='openai';
@@ -644,15 +712,17 @@ class Sessions {
           throw Error('A documentação ativa mudou. Confira a aba Documentação antes de iniciar uma nova revisão.');
         }
       }
-      if (documentationRequired.has(job.skill) && !await projectDocumented(project, before)) {
-        throw Error('A documentação completa deste projeto está pendente.');
+      let reviewedVersion;
+      if ((documentationRequired.has(job.skill) || job.skill === 'reversa-add') && !await projectDocumented(project, before)) {
+        reviewedVersion = await this.featureReviews.verify(project, job);
+        if (!reviewedVersion) throw Error('A documentação completa deste projeto está pendente.');
       }
       if (documentationSkills.has(job.skill) && !job.turns && !request.previousSession) {
         job.checkpoints = Object.entries(before?.checkpoints || {}).map(([name, value]) => name + ':' + JSON.stringify(value));
       }
       control.check();
       if (!job.version) {
-        job.version = await installLocal(project.folder, request.questionMode);
+        job.version = reviewedVersion || await installLocal(project.folder, request.questionMode);
         await this.store.save();
       }
       control.check();
@@ -664,6 +734,17 @@ class Sessions {
         driver = null;
       }
       if (driver && point) throw changed();
+      if (account===antigravity) {
+        if (!job.providerSession && (job.dispatched || job.turns))
+          throw Error('Falta a conversa original do Antigravity. Nenhuma nova sessão foi aberta.');
+        if (driver && (driver.account!==antigravity || driver.id!==job.providerSession))
+          throw Error('A sessão ativa não corresponde à conversa do Antigravity.');
+      }
+      if (usesApi(account.provider)) {
+        if (!job.providerSession && (job.dispatched || job.turns)) throw changed();
+        if (driver && (driver.session!==job.providerSession || driver.account?.id!==account.id ||
+            driver.account.provider!==account.provider || driver.task!==job.task || driver.project!==project)) throw changed();
+      } else if (driver && usesApi(driver.account?.provider)) throw changed();
       if (!driver && !restored) {
         if (codex) {
           if (!valid(account.profileId)) throw Error(loginNeeded);
@@ -685,7 +766,8 @@ class Sessions {
         }
         const factory = driverFor[account.provider];
         if (!factory) throw Error('O provedor selecionado está indisponível.');
-        driver = new factory(project, this.signals(job), account, this.store.folder);
+        driver = new factory(project, this.signals(job), account, this.store.folder,
+          usesApi(account.provider)?{api:this[account.provider],store:this.store,task:job.task}:undefined);
         try {
           await driver.connect();
           control.check();
@@ -742,6 +824,9 @@ class Sessions {
         text = input.text ?? Object.values(input.value || {}).flat().map(String).join('\n');
       } else if (native) text = taskText({ entry, options: entry.type==='custom' ? job.options : request.options || job.options, questionMode });
       else text = 'Quero continuar o trabalho que deixei para depois. Use a conversa original e o último checkpoint salvo pelo Reversa.';
+      if (native && reviewedVersion) {
+        text += '\n\nA pessoa confirmou a cobertura de _reversa_sdd para esta tarefa. Leia as especificações e lacunas existentes. Preserve as fases da descoberta e as permissões. Se faltar cobertura para o pedido, pare e explique a lacuna.';
+      }
       if (!point?.hash && !native && !input?.review && questionMode && questionMode !== job.questionMode) {
         text += '\n\nConfiguração do projeto para este trabalho. ' + questionPolicy(questionMode);
       }
@@ -750,7 +835,9 @@ class Sessions {
       measurements.initial = priorRecords;
       const result = restored || await driver.turn({ text, entry: native ? entry : null, config: job.settings, images: input?.images, control,
         onProgress: (method, data) => observeExecutor(measurements, method, data),
-        onDispatch: async () => {
+        onDispatch: async change => {
+          if(change && (!usesApi(account.provider)||typeof change!=='function'))throw changed();
+          if(change)control.check();
           if (point) {
             await this.recovery.verify(job, project, point);
             control.check();
@@ -759,7 +846,7 @@ class Sessions {
           const queued = job.retryInput;
           const wasDispatched = job.dispatched;
           const previousMode = job.questionMode;
-          if (!point && wasDispatched && !queued && previousMode === questionMode) return;
+          if (!change && !point && wasDispatched && !queued && previousMode === questionMode) return;
           const oldProfile = job.profileId;
           if (point) {
             job.transfer = {...point, target, sent:digest(text)};
@@ -769,7 +856,7 @@ class Sessions {
           job.dispatched = true;
           if (!input?.review) job.questionMode = questionMode;
           delete job.retryInput;
-          try { await this.store.save(); control.check(); }
+          try { await this.store.save(change); if(!change)control.check(); }
           catch (error) {
             if (point) {
               job.providerSession = point.source;
@@ -856,7 +943,7 @@ class Sessions {
       }
       if (error.code==='TURN_INTERRUPTED' || error.code==='BEFORE_DISPATCH') {
         const reason = error.code==='BEFORE_DISPATCH' ? 'O próximo pedido ficou guardado para a retomada.' :
-          'O Codex confirmou a interrupção. Alterações já feitas foram mantidas. A etapa em curso pode estar incompleta.';
+          'O executor confirmou a interrupção. Alterações já feitas foram mantidas. A etapa em curso pode estar incompleta.';
         await this.publish(job,{type:'paused',scope:'work',title:'Trabalho interrompido',
           detail:reason+' Ao retomar, o Reversa usa a conversa e os pontos que já conseguiu salvar.'});
         return;

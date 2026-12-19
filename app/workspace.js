@@ -210,10 +210,14 @@ const bugControls={
  gated:['Aprovar mudanças (padrão)','O Reversa investiga por conta própria e pede sua aprovação antes de aplicar mudanças no projeto.'],
  autonomous:['Automático','O Reversa avança nas etapas permitidas pelo projeto. Decisões como mudar o comportamento especificado ou reparar dados exigem sua aprovação.']
 };
+const antigravityAccount={id:'antigravity-personal',name:'Conta gerida pelo Antigravity',provider:'google'};
+const ollamaAccount={id:'ollama-local',name:'Neste computador',provider:'ollama'};
 const accountProviders={
+ ollama:{name:'Ollama',billing:'Apenas modelos locais instalados · sem download automático',projectOnly:true},
  openai:{name:'OpenAI',billing:'Cota da conta ChatGPT no Codex'},
- google:{name:'Google',billing:'Cota da conta Google no Antigravity',planned:true},
- openrouter:{name:'OpenRouter',billing:'API do OpenRouter · modelos gratuitos e pagos',planned:true}
+ google:{name:'Google',billing:'O Antigravity gerencia o login, a conta ativa e a cota.',projectOnly:true},
+ openrouter:{name:'OpenRouter',billing:'Cobrança separada pelo OpenRouter · modelos gratuitos e pagos'},
+ anthropic:{name:'Claude',billing:'API da Anthropic'}
 };
 const effortNames={none:'Sem raciocínio extra',minimal:'Mínimo',low:'Baixo',medium:'Médio',high:'Alto',xhigh:'Extra alto',max:'Máximo'};
 const demoCatalogs={
@@ -233,7 +237,7 @@ const demoCatalogs={
 };
 function storedProvider(value){
  const provider=value===0||value==='0'?'openai':value===1||value==='1'?'google':value;
- if(!Object.hasOwn(accountProviders,provider)||desktop&&accountProviders[provider].planned)return null;
+ if(!Object.hasOwn(accountProviders,provider)||desktop&&(accountProviders[provider].planned||accountProviders[provider].projectOnly))return null;
  return provider;
 }
 const inventory=Object.fromEntries(catalog.flatMap(a=>a[4]));
@@ -1558,7 +1562,7 @@ function start(mode,finding=null,mcpDraft){const p=active();
  p.activeFinding=finding;const opts=p.flowRequests?.[mode]||{};startJourney(p,flowKinds[mode],pathFor(flowKinds[mode],opts),opts,undefined,undefined,mcpDraft);
 }
 let creatingFolder=false;
-async function startNew(name,path=projectList.join(defaultProjectFolder,name),folderKey,allowCode=false){
+async function startNew(name,path=projectList.join(defaultProjectFolder,name),folderKey,allowCode=true){
  const ref=s.pendingCreation,source=ref&&s.projects[ref.project],origin=source&&jTask(source,ref.task);
  if(ref&&(!origin||!canStartTask(origin)||workBusy(source))){if(source){s.id=ref.project;show(workBusy(source)?'Sessão':'Tarefas')}return}
  let i=1;while(s.projects['novo-'+i])i++;
@@ -1790,9 +1794,11 @@ function paintProgress(){
 function resume(){const p=active();if(!complete(p))return;trackPassage(p,p.pending,'A documentação foi conferida e você retomou o pedido guardado.','Retomada');p.purpose=p.pending;p.pending=null;delete p.specialRun;p.stage=entryStage(p,p.purpose);show('Sessão')}
 function accountLabel(account){return accountProviders[account.provider].name+' · '+account.name}
 function choice(cfg){
- const account=s.accounts.find(a=>a.id===cfg?.acct);
+ const account=[ollamaAccount,antigravityAccount,...s.accounts].find(a=>a.id===cfg?.acct);
+ if(cfg?.acct==='claude-native'||cfg?.provider==='anthropic'&&(!account||cfg.profile!=null))return 'Claude · conta indisponível';
  if(!account)return 'Sem modelo escolhido';
- const example=demoCatalogs[account.provider].find(([id])=>id===cfg.model);
+ if(desktop&&account.provider==='openrouter')return accountLabel(account)+' · '+cfg.model;
+ const example=demoCatalogs[account.provider]?.find(([id])=>id===cfg.model);
  const model=cfg.modelLabel||example?.[1]||(cfg.model===0?'Modelo A (exemplo anterior)':cfg.model===1?'Modelo B (exemplo anterior)':String(cfg.model));
  const effort=cfg.reasoningEffort?(cfg.reasoningLabel||effortNames[cfg.reasoningEffort]||cfg.reasoningEffort):'Padrão do modelo';
  return [accountLabel(account),model,effort,cfg.speedLabel&&'Velocidade '+cfg.speedLabel.toLowerCase()].filter(Boolean).join(' · ');
@@ -1821,7 +1827,7 @@ function refreshProjectStatus(){
  }
 }
 function addProjectRow(parent,id,name,path){
- const a=btn(parent,'',()=>openApp(id,path),'rail-project');a.dataset.projectId=id;a.dataset.name=name;a.setAttribute('aria-label','Abrir '+name);
+ const a=btn(parent,'',()=>openApp(id,path,true),'rail-project');a.dataset.projectId=id;a.dataset.name=name;a.setAttribute('aria-label','Abrir '+name);
  const folder=icon('folder');
  if(s.projects[id]?.production){
   const holder=h('span',undefined,'ssh-folder');holder.setAttribute('aria-hidden','true');
@@ -1924,7 +1930,7 @@ function navDraw(){
  ]:[];
  for(const [label,page,ico,match] of tabs){const b=btn(nav,'',()=>{if(page==='Modelos'&&s.page==='Modelos')followCurrentRoom(s.id);show(page==='Projeto'&&active().stage?'Sessão':page)},'work-tab');b.append(icon(ico),h('span',label));if(match.includes(s.page))b.setAttribute('aria-current','page')}
 }
-function openApp(id,folder){
+function openApp(id,folder,manual=false){
  if(!s.projects[id]){
   const path=folder||projectList.join(defaultProjectFolder,id.slice(6));
   s.projects[id]=project(path.split('\\').pop(),path,'local');
@@ -1939,6 +1945,15 @@ function openApp(id,folder){
  if(desktop&&s.projects[id].path){
   const p=s.projects[id],alreadyBound=desktopBindings.has(id);
   void bindProject(p).then(async()=>{
+   if(manual&&s.id===id&&s.projects[id]===p&&p.kind==='local'){
+    try{
+     await desktop['open-edit-policy'](id);
+    }catch(error){
+     if(s.id===id&&s.projects[id]===p)note('Permissão de edição',error.message);
+     return;
+    }
+    if(s.id!==id||s.projects[id]!==p)return;
+   }
    if(alreadyBound&&!['Documentação','Tarefas'].includes(page))await updateNativeProject(p);
    if(s.id!==id||p.journey)return;
    const result=await offerGithub(p,!!p.pendingProjectCreation);
@@ -2143,7 +2158,7 @@ function localFolders(){
 }
 function localProjectForm(){
  const creating=s.page==='Criar',draft=s.formDrafts[s.page]||{};
- pageHead(creating?flowNames.new:'Abrir projeto existente',creating?'Dê um nome ao app e escolha onde guardar a pasta dele.':'Selecione a pasta principal do seu app ou cole o caminho completo.');
+ pageHead(creating?flowNames.new:'Abrir projeto existente',creating?'Dê um nome ao app e escolha onde guardar a pasta dele.':'Selecione a pasta principal do app. Sem uma regra de edição, o Reversa poderá editar código só nessa pasta.');
  const name=creating?field('Nome do app'):null;
  if(name){name.placeholder='Nome do projeto';name.value=draft['Nome do app']||s.formDrafts.Novo?.['Nome do app']||''}
  const folder=field(creating?'Criar a pasta do projeto em':'Pasta do projeto');
@@ -2267,7 +2282,7 @@ function localProjectForm(){
   if(choice.groupBase)p.groupBase=choice.groupBase;else delete p.groupBase;
   if(key)p.folderKey=key;
   delete s.formDrafts.Abrir;
-  openApp(choice.id);
+  openApp(choice.id,selected,true);
  });
  if(creating)flowPreview(content,'new','new');
  else detectedNotice();
@@ -2853,7 +2868,7 @@ function assistantPreferences(){
  ]){
   const row=h('div',undefined,'account-row'),label=h('div',undefined,'account-title');
   const cfg=assistantModels[role];
-  const selected=!cfg?'Usar o modelo da tarefa':s.accounts.some(a=>a.id===cfg.acct)?choice(cfg):'Conta desconectada. Reconecte ou escolha outra conta.';
+  const selected=!cfg?'Usar o modelo da tarefa':[ollamaAccount,...s.accounts].some(a=>a.id===cfg.acct)?choice(cfg):'Conta desconectada. Reconecte ou escolha outra conta.';
   label.append(h('strong',title),h('small',purpose),h('span',selected));
   row.append(label);section.append(row);
   const change=btn(row,'Configurar',()=>{
@@ -2896,35 +2911,45 @@ function connections(){
   });
  }
  if(s.addAccount){
-  if(!desktop){
-   const providers=Object.entries(accountProviders).map(([id,provider])=>[id,provider.name]);
-   select('Provedor',providers,s.provider,value=>{s.provider=value;show('Conexões')});
-  }
-  info(accountProviders[s.provider].billing);
+  const providers=Object.entries(accountProviders).filter(([id,p])=>desktop?!p.projectOnly&&!p.planned:id!=='ollama'&&id!=='anthropic').map(([id,p])=>[id,p.name]);
+  const providerField=select('Provedor',providers,s.provider,value=>{s.provider=value;show('Conexões')});
+  const router=desktop&&s.provider==='openrouter';
+  const claude=desktop&&s.provider==='anthropic';
+  info(claude?'Usa a cota da API da Anthropic e pode gerar cobrança. Não usa a assinatura Claude.':accountProviders[s.provider].billing);
   const alias=field('Nome para identificar a conta');alias.placeholder='Ex.: Trabalho';
+  const password=claude?field('Chave de API da Anthropic'):router?field('Chave de API do OpenRouter'):null;
+  if(password){
+   password.type='password';password.id=claude?'rs-anthropic-key':'rs-openrouter-key';password.dataset.private='true';password.autocomplete='off';
+   alias.dataset.private='true';alias.autocomplete='off';
+  }
   const add=h('div',undefined,'rr-grid'),loginError=h('p');
   loginError.setAttribute('role','alert');loginError.hidden=true;
   content.append(add,loginError);
-  btn(add,desktop?'Conectar conta':'Simular login',async event=>{
+  const connect=btn(add,desktop?'Conectar conta':'Simular login',async event=>{
    if(!alias.value.trim()){fieldError(alias,'Dê um nome à conta para identificá-la nos projetos.');return}
    if(desktop){
     const button=event.currentTarget;
     if(formLogin)return;
     const login={id:crypto.randomUUID(),cancelled:false};formLogin=login;
-    button.disabled=true;button.textContent='Aguardando o login…';loginError.hidden=true;
+    button.disabled=true;button.textContent=claude?'Conectando…':'Aguardando o login…';loginError.hidden=true;
     try{
-     const account=await desktop['connect-account']({provider:s.provider,name:alias.value.trim(),attempt:login.id});
+     providerField.disabled=true;
+     const details={name:alias.value.trim(),attempt:login.id};
+     const account=claude?await desktop.registerAnthropic(details):router?await desktop.registerOpenRouter(details):await desktop['connect-account']({provider:s.provider,...details});
      s.accounts=s.accounts.filter(item=>item.id!==account.id).concat(account);
      if(button.isConnected){delete s.formDrafts.Conexões;s.addAccount=false;finishConnection()}else save();
     }catch(error){if(!login.cancelled){loginError.textContent=error.message;loginError.hidden=false;button.textContent='Conectar conta';button.disabled=false}}
-    finally{if(formLogin===login)formLogin=null}
+    finally{providerField.disabled=false;if(password)password.value='';if(formLogin===login)formLogin=null}
     return;
    }
    let n=s.accounts.length;while(s.accounts.some(a=>a.id==='conta-'+n))n++;
    s.accounts.push({id:'conta-'+n,name:alias.value.trim(),provider:s.provider});
    delete s.formDrafts.Conexões;s.addAccount=false;finishConnection();
   },'rr-primary');
+  if(claude)connect.id='rs-register-anthropic';
+  if(router)connect.id='rs-register-openrouter';
   btn(add,'Cancelar',async event=>{
+   if(password)password.value='';
    const pending=formLogin;
    if(desktop&&pending){
     const button=event.currentTarget;button.disabled=true;
@@ -2941,7 +2966,7 @@ function connections(){
   for(const provider of Object.values(accountProviders).filter(item=>item.planned)){
    const row=h('li');row.append(h('span',provider.name),h('small','A implementar'));roadmap.append(row);
   }
-  content.append(roadmap);
+  if(roadmap.childElementCount)content.append(roadmap);
   assistantPreferences();
  }
  const repo=h('div',undefined,'account-section');repo.append(h('h3','GitHub'));content.append(repo);
@@ -3151,12 +3176,15 @@ async function environmentDialog(p){
  await bindProject(p);
  if(active()!==p)return;
  const state=await desktop.environment(key);
+ const policy=await desktop['edit-policy'](key).catch(()=>null);
  if(active()!==p)return;
  const dlg=roomDialog('Ambiente e produção',el('rs-environments'));
  const status=h('p',state.lastTest?.error||state.lastTest?.output||p.environmentNotice||'', 'rr-minor rs-environment-status');
  status.setAttribute('role','status');
  dlg.append(h('h4','Desenvolvimento no PC'),h('p',p.path,'rr-minor'));
  btn(dlg,'Espaço no PC',()=>{dlg.close();window.reversaStorage({root,desktop,key,h,btn,roomDialog,opener:el('rs-environments')})});
+ const scope={project:'Toda a pasta do projeto',limited:'Somente caminhos escolhidos',blocked:'Apenas planejamento e documentação'};
+ dlg.append(h('p','Edição de código · '+(scope[policy?.mode]||'Confira a permissão de edição'),'rr-minor'));
  btn(dlg,'Permissão de edição',()=>{dlg.close();editPermission(p,el('rs-environments'))});
  if(state.source==='project')dlg.append(h('p','Receita do projeto · .reversaship/compose.yaml','rr-minor'));
  const localActions=h('div',undefined,'cm-model-actions');dlg.append(localActions,status);
@@ -3616,11 +3644,17 @@ function modelPicker(dlg,current,loadCatalog,actions){
   'Você decide quando o Codex pede permissão. As opções variam conforme a operação.':
   'O Codex avalia os pedidos compatíveis e pode autorizar ou recusar. As decisões do Reversa continuam com você.'};
  reviewer.onchange();
- accountField.add(new Option(actions.inherit||(s.accounts.length?'Escolha uma conta':'Nenhuma conta vinculada'),''));
- for(const account of s.accounts)accountField.add(new Option(accountLabel(account),account.id));
- accountField.value=current?.acct??'';
+ const accounts=desktop?[...s.accounts.filter(a=>a.provider!=='google'),...(project?[antigravityAccount]:[]),ollamaAccount]:s.accounts;
+ accountField.add(new Option(actions.inherit||(accounts.length?'Escolha uma conta':'Nenhuma conta vinculada'),''));
+ for(const account of accounts)accountField.add(new Option(accountLabel(account),account.id));
+ const missingClaude=desktop&&(current?.acct==='claude-native'||current?.provider==='anthropic'&&
+  (current.profile!=null||!accounts.some(a=>a.id===current.acct&&a.provider==='anthropic')));
+ if(missingClaude)accountField.add(new Option('Claude · conta indisponível','missing-claude'));
+ const missingRouter=desktop&&current?.provider==='openrouter'&&!accounts.some(a=>a.id===current.acct&&a.provider==='openrouter');
+ if(missingRouter)accountField.add(new Option('OpenRouter · conta indisponível','missing-openrouter'));
+ accountField.value=missingClaude?'missing-claude':missingRouter?'missing-openrouter':current?.acct??'';
  if(accountField.selectedIndex<0)accountField.value='';
- accountField.disabled=!s.accounts.length;
+ accountField.disabled=!accounts.length;
  const message=h('p',undefined,'cm-model-current');message.setAttribute('aria-live','polite');dlg.append(message);
  const controls=h('div',undefined,'cm-model-actions');dlg.append(controls);
  const linkAccount=btn(controls,'Vincular conta de IA',()=>{dlg.close('vincular');actions.link()});
@@ -3631,6 +3665,7 @@ function modelPicker(dlg,current,loadCatalog,actions){
   const model=models.find(m=>m.id===modelField.value);
   const effort=effortField.value;
   return model?{acct:account.id,model:model.originalId??model.id,modelLabel:model.label,
+   ...(desktop&&['anthropic','openrouter','google'].includes(account.provider)?{provider:account.provider}:{}),
    ...(project?{approvalsReviewer:reviewer.value}:{}),
    ...(speedField.value?{serviceTier:speedField.value,speedLabel:speedField.selectedOptions[0].textContent}:{}),
    ...(effort?{reasoningEffort:effort,reasoningLabel:effortField.selectedOptions[0].textContent}:{})}:null;
@@ -3666,7 +3701,8 @@ function modelPicker(dlg,current,loadCatalog,actions){
  }
  async function readCatalog(selectedAccount,model=null){
   if(loadCatalog){
-   const catalog=await loadCatalog({account:selectedAccount.id,provider:selectedAccount.provider,model});
+   const catalog=await loadCatalog({account:selectedAccount.id,provider:selectedAccount.provider,model,
+    ...(selectedAccount===ollamaAccount||selectedAccount.provider==='anthropic'||selectedAccount.provider==='openrouter'?{auxiliary:!project}:{})});
    if(!Array.isArray(catalog))throw Error('Catálogo indisponível');
    return catalog;
   }
@@ -3684,9 +3720,17 @@ function modelPicker(dlg,current,loadCatalog,actions){
   if(loadCatalog&&efforts===undefined){
    setEfforts('Consultando níveis…');commit.disabled=true;
    try{
-    efforts=(await readCatalog(account,model.id)).find(m=>m.id===model.id)?.efforts;
-   }catch{
+    const selected=(await readCatalog(account,model.id)).find(m=>m.id===model.id);
+    if(!selected&&account===antigravityAccount)throw Error('Modelo indisponível no Antigravity. Recarregue o catálogo.');
+    efforts=selected?.efforts;
+   }catch(error){
     if(version!==request||!dlg.open)return;
+    if(account===antigravityAccount){
+     setEfforts('Indisponível');
+     message.textContent=error.message||'O Antigravity não confirmou o modelo.';
+     retryCatalog.hidden=false;
+     return;
+    }
     message.textContent='Não foi possível consultar os níveis. Você pode usar o padrão do modelo.';
    }
    if(version!==request||!dlg.open)return;
@@ -3705,29 +3749,57 @@ function modelPicker(dlg,current,loadCatalog,actions){
   const version=++request;
   preferred=previousChoice;
   retryCatalog.hidden=true;
-  account=s.accounts.find(a=>a.id===accountField.value);
-  reviewer.disabled=!account;
+  account=accounts.find(a=>a.id===accountField.value);
+  const google=account===antigravityAccount;
+  linkAccount.hidden=google;
+  const local=account===ollamaAccount;
+  const api=['anthropic','openrouter'].includes(account?.provider);
+  reviewer.disabled=!account||google||local||api;
+  if(api){
+   reviewer.value='user';
+   reviewHint.textContent='Você decide as gravações no projeto. Comandos de terminal estão indisponíveis.';
+  }else if(local){
+   reviewer.value='user';
+   reviewHint.textContent='Codex com Ollama local · ferramentas e contexto de 64K exigidos. Você decide as aprovações.';
+  }else if(google){
+   reviewer.value='user';
+   reviewHint.textContent='Antigravity pede autorização por operação. Comandos e permissões permanentes são recusados.';
+  }else reviewer.onchange();
   setSpeeds(!account&&actions.inherit?'Conforme a tarefa':'Escolha um modelo');
   models=[];modelField.disabled=true;commit.disabled=!!account||!current;
   commit.textContent='Salvar';
+  if(missingClaude&&accountField.value==='missing-claude'){
+   commit.disabled=true;
+   modelField.replaceChildren(new Option('Conta indisponível',''));
+   setEfforts('Indisponível');
+   message.textContent='Selecione uma conta Claude válida e escolha o modelo.';
+   return;
+  }
+  if(missingRouter&&accountField.value==='missing-openrouter'){
+   commit.disabled=true;
+   modelField.replaceChildren(new Option('Conta indisponível',''));
+   setEfforts('Indisponível');
+   message.textContent='A conta OpenRouter selecionada não está disponível. Confira Contas conectadas.';
+   return;
+  }
   if(!account&&actions.inherit){
    modelField.replaceChildren(new Option('Conforme a tarefa',''));
    setEfforts('Conforme a tarefa');
    message.textContent='Cada consulta acompanha a conta, o modelo, o raciocínio e a velocidade da tarefa. '+
-    (s.accounts.length?'Escolha uma conta para definir outra configuração.':'Vincule uma conta de IA para definir outra configuração.');
+    'Escolha Ollama local ou uma conta conectada para definir outra configuração.';
    return;
   }
   modelField.replaceChildren(new Option(account?'Consultando modelos…':s.accounts.length?'Escolha uma conta':'Aguardando uma conta',''));
   setEfforts('Escolha um modelo');
   if(!account){
-   message.textContent=s.accounts.length?'Escolha uma conta para ver os modelos.':'Vincule uma conta de IA para escolher o modelo deste projeto.';
+   message.textContent=accounts.length?'Escolha uma conta para ver os modelos.':'Vincule uma conta de IA para escolher o modelo deste projeto.';
    if(current){
     commit.textContent='Remover modelo';
     message.textContent+=' Se remover o modelo salvo, será preciso escolher outro antes de iniciar um trabalho.';
    }
    return;
   }
-  message.textContent='Consultando os modelos desta conta…';
+  message.textContent=google?'Consultando os modelos do Antigravity…':'Consultando os modelos desta conta…';
   try{
    const catalog=await readCatalog(account);
    if(version!==request||!dlg.open)return;
@@ -3735,7 +3807,10 @@ function modelPicker(dlg,current,loadCatalog,actions){
    const previous=account.id===preferred?.acct?preferred.model:undefined;
    if(!loadCatalog&&(previous===0||previous===1))models.push({id:String(previous),originalId:previous,label:previous===0?'Modelo A (exemplo anterior)':'Modelo B (exemplo anterior)'});
    modelField.replaceChildren(new Option(models.length?'Selecione um modelo':'Nenhum modelo disponível',''));
-   for(const {id,label} of models)modelField.add(new Option(label||id,id));
+   for(const {id,label} of models){
+    const display=google&&label&&label!==id?label+' · '+id:label||id;
+    modelField.add(new Option(display,id));
+   }
    modelField.disabled=!models.length;
    if(models.some(m=>m.id===String(previous)))modelField.value=String(previous);
    message.textContent=previous!==undefined&&!modelField.value?'O modelo salvo saiu do catálogo. Escolha um modelo disponível.':
@@ -3745,12 +3820,12 @@ function modelPicker(dlg,current,loadCatalog,actions){
   }catch(error){
    if(version!==request||!dlg.open)return;
    modelField.replaceChildren(new Option('Catálogo indisponível',''));
-   message.textContent=error.message||'O Codex não retornou o catálogo da conta.';
+   message.textContent=error.message||'O cliente não retornou o catálogo da conta.';
    retryCatalog.hidden=false;
   }
  }
  accountField.onchange=()=>void fillModels();modelField.onchange=fillEfforts;
- root.append(dlg);dlg.showModal();void fillModels();(s.accounts.length?accountField:linkAccount).focus();
+ root.append(dlg);dlg.showModal();void fillModels();(accounts.length?accountField:linkAccount).focus();
 }
 function finishConnection(){
  const back=s.roomReturn;delete s.roomReturn;
@@ -3929,7 +4004,7 @@ function draftLocation(){
 }
 function draftable(node){
  // These forms own drafts by task, question and branch, never by caption.
- if(node?.dataset?.question||node?.closest?.('.work-response,.work-review-form,.work-followup')||
+ if(node?.dataset?.private||node?.dataset?.question||node?.closest?.('.work-response,.work-review-form,.work-followup')||
    s.page==='Sessão'&&active().journey&&node?.closest?.('.journey-fields'))return false;
  if(!node?.matches('textarea,input[type="text"],select'))return false;
  if(!['Sessão','Criar','Abrir','SSH','Conexões'].includes(s.page))return false;
@@ -5179,7 +5254,7 @@ function dispatchObservedLaunch(p,run,onLaunch){
   const draft=mcpRunIntake.get(run);if(draft)void reportMcpDraft(draft,'bind',run.token);
  });
 }
-function startJourney(p,kind,path,opts={},record,onLaunch,mcpDraft){
+function startJourney(p,kind,path,opts={},record,onLaunch,mcpDraft,reviewed=false){
  if(!workAvailable(p))return;
  if(desktop){
   if(!p.path){editProduction(p);return}
@@ -5190,7 +5265,7 @@ function startJourney(p,kind,path,opts={},record,onLaunch,mcpDraft){
    return;
   }
   if(!projectSessions.has(id)){
-   void bindProject(p).then(()=>{if(active()===p)startJourney(p,kind,path,opts,record,onLaunch,mcpDraft);else if(mcpDraft)void reportMcpDraft(mcpDraft,'cancel')})
+   void bindProject(p).then(()=>{if(active()===p)startJourney(p,kind,path,opts,record,onLaunch,mcpDraft,reviewed);else if(mcpDraft)void reportMcpDraft(mcpDraft,'cancel')})
     .catch(error=>{if(mcpDraft)void reportMcpDraft(mcpDraft,'cancel');note('Não foi possível iniciar',error.message)});
    return;
   }
@@ -5213,7 +5288,8 @@ function startJourney(p,kind,path,opts={},record,onLaunch,mcpDraft){
    show('Sessão');sendToSession(p,'reconnect',{after:run.sequence});
    return;
   }
-  if(source==='session'&&needsCoverage(flowKinds.indexOf(kind),path)&&p.sessionDocumented!==true){
+  const reviewedFeature=reviewed&&kind==='feature'&&record&&jTask(p,record.id)===record;
+  if(source==='session'&&needsCoverage(flowKinds.indexOf(kind),path)&&p.sessionDocumented!==true&&!reviewedFeature){
    if(mcpDraft)void reportMcpDraft(mcpDraft,'blocked');
    const ledger=journal(p),pending=record||ledger.find(t=>!t.archivedAt&&t.source==='session'&&t.kind===kind&&t.path===path&&t.status==='Bloqueada')||
     {id:jId(p),source,kind,path,type:'Fluxo iniciado por você',name:opts.subject||journeyLabel(kind,path),at:Date.now()};
@@ -5892,7 +5968,7 @@ function interruptControl(p,run){
  const stop=btn(bar,run.stopping?'Interrompendo…':'Interromper trabalho',()=>{
   if(!current())return;
   const dlg=roomDialog('Interromper trabalho?',stop);
-  dlg.append(h('p',p.name+' · '+jTask(p,run.id).name),h('p','O Codex vai parar o turno atual. Alterações já feitas ficam no projeto. A etapa pode ficar incompleta e processos externos já iniciados podem continuar.'));
+ dlg.append(h('p',p.name+' · '+jTask(p,run.id).name),h('p','O executor vai parar o turno atual. Alterações já feitas ficam no projeto. A etapa pode ficar incompleta e processos externos já iniciados podem continuar.'));
   const actions=h('div',undefined,'cm-model-actions');dlg.append(actions);
   btn(actions,'Manter em execução',()=>dlg.close());
   btn(actions,'Interromper agora',async()=>{
@@ -5908,7 +5984,7 @@ function interruptControl(p,run){
   root.append(dlg);dlg.showModal();
  },'cm-tool');
  stop.disabled=!!run.stopping;
- if(run.stopping||run.stopError)bar.append(h('small',run.stopError||'Aguardando confirmação do Codex. O projeto continua ocupado.'));
+ if(run.stopping||run.stopError)bar.append(h('small',run.stopError||'Aguardando confirmação do executor. O projeto continua ocupado.'));
  content.append(bar);
 }
 function renderJourneyWork(p){
@@ -6080,8 +6156,8 @@ function ledgerCard(p,t,parent){
  const flow=journeyLabel(t.kind,t.path);
  row.append(h('small',(flow===t.name?'Registro':flow)+' · '+new Date(t.at).toLocaleString('pt-BR')));
  showCheckpoint(t,row);
- if(t.toProject&&s.projects[t.toProject])btn(row,'Abrir projeto vinculado',()=>{openApp(t.toProject);show('Tarefas')});
- if(t.fromProject&&s.projects[t.fromProject])btn(row,'Abrir projeto de origem',()=>{openApp(t.fromProject);show('Tarefas')});
+ if(t.toProject&&s.projects[t.toProject])btn(row,'Abrir projeto vinculado',()=>{openApp(t.toProject,undefined,true);show('Tarefas')});
+ if(t.fromProject&&s.projects[t.fromProject])btn(row,'Abrir projeto de origem',()=>{openApp(t.fromProject,undefined,true);show('Tarefas')});
  if(t.status==='Para continuar'){
   if(t.lastObserved)row.append(h('p','Última etapa registrada · '+t.lastObserved.title));
   if(t.checkpoint)row.append(h('p','Ponto salvo pelo Reversa · '+t.checkpoint.title+' · '+t.checkpoint.reference));
@@ -6120,6 +6196,9 @@ function ledgerCard(p,t,parent){
  else if(t.type==='Pergunta para depois'&&t.status==='Pendente'){if(!workBusy(p))btn(row,'Responder em Trabalho',()=>openRecordedTask(p,t))}
  else if(t.source==='session'&&canStartTask(t)&&!workBusy(p)&&needsCoverage(flowKinds.indexOf(t.kind),t.path)&&!complete(p)){
   row.append(h('p','A documentação precisa estar completa para continuar este trabalho. A tarefa fica guardada aqui.'));
+  if(t.kind==='feature'&&desktop?.['review-feature-docs']&&p.reviewTarget){
+   btn(row,'Revisar documentação existente',()=>reviewFeatureTask(p,t));
+  }
   btn(row,'Preparar documentação',()=>{
    if(!workAvailable(p))return;
    const menu=p.workChooser??={};
@@ -6255,7 +6334,18 @@ function workAvailable(p){
  return true;
 }
 function canStartTask(t){return window.reversaWork.canStart(t)}
-function openRecordedTask(p,t){
+const reviewingFeatures=new WeakSet();
+async function reviewFeatureTask(p,t){
+ if(reviewingFeatures.has(t)||!workAvailable(p)||!canStartTask(t)||jTask(p,t.id)!==t)return;
+ reviewingFeatures.add(t);
+ try{
+  const approved=await desktop['review-feature-docs']({key:projectKey(p),task:t.id});
+  if(approved===true&&active()===p&&t.kind==='feature')openRecordedTask(p,t,true);
+ }catch(error){
+  if(active()===p)note('A tarefa continua guardada',error.message);
+ }finally{reviewingFeatures.delete(t)}
+}
+function openRecordedTask(p,t,reviewed=false){
  if(!workAvailable(p)||!canStartTask(t)||jTask(p,t.id)!==t)return;
  if(p.pending!=null)parkPending(p);
  if(t.type==='Pergunta para depois'&&t.source!=='session'){
@@ -6269,7 +6359,7 @@ function openRecordedTask(p,t){
  if(t.member&&t.kind==='migrate'&&t.path==='rebuild')opts.buildTask=t.name;
  if(!checkpoint&&t.member&&t.kind==='feature'&&t.path==='standard')opts.featureName=t.name;
  if(t.kind==='bug'&&t.path==='standard'&&!opts.bugName)opts.bugName=t.name;
- startJourney(p,t.kind,t.path,opts,t);
+ startJourney(p,t.kind,t.path,opts,t,undefined,undefined,reviewed);
 }
 
 function restore(snapshot){

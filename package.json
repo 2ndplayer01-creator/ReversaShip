@@ -1,6 +1,6 @@
 {
   "name": "reversaship",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Interface desktop para trabalhar com o Reversa e preparar entregas",
   "productName": "ReversaShip",
   "private": true,

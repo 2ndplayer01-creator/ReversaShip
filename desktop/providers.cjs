@@ -5,9 +5,11 @@ const { profileEnvironment, loginNeeded } = require('./codex-profile.cjs');
 const { codexBinary } = require('./codex-runtime.cjs');
 const { isApproval, askApproval } = require('./codex-approvals.cjs');
 const { projectFiles, legacyEditInstructions, readProject } = require('./projects.cjs');
+const { lookup } = require('./reversa-guidance.cjs');
 const { observe, observerInput } = require('./interpreter/semantic.cjs');
 const { outcome, TurnMessages } = require('./interpreter/turn-messages.cjs');
 const { version } = require('../package.json');
+const ollama = require('./ollama.cjs');
 
 const effortLabels = { none: 'Sem raciocínio extra', minimal: 'Mínimo', low: 'Baixo', medium: 'Médio', high: 'Alto', xhigh: 'Extra alto', max: 'Máximo' };
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -30,7 +32,12 @@ function documentationPolicy(folder) {
     '. Ao revisar ou aprofundar, atualize no mesmo lugar, preserve respostas e decisões e guarde a anterior apenas em backup. ' +
     'Não crie uma extração paralela. Antes de concluir, valide o nível, os arquivos e os pontos de retomada dessa documentação.';
 }
-const structuredInstruction = reporting + ' Termine a resposta com um bloco JSON com as chaves kind, title e text. Coloque a mensagem destinada à pessoa em text.';
+const structuredInstruction = '\nUse as ferramentas necessárias antes de responder. A resposta final deve conter apenas um objeto JSON válido, sem Markdown ou texto ao redor. Escreva toda a mensagem destinada à pessoa no campo text. Siga este esquema na resposta final.\n' + JSON.stringify(resultSchema);
+function validLocalResult(value) {
+  return Object.keys(value).length===resultSchema.required.length &&
+    resultSchema.required.every(key=>Object.hasOwn(value,key) && typeof value[key]==='string') &&
+    resultSchema.properties.kind.enum.includes(value.kind);
+}
 const { updateTool } = require('./work-update.cjs');
 const stageTool = {
   name: 'reversaship_etapa', description: 'Informe uma etapa real do Reversa em início ou fim. Use antes de começar um especialista e ao entregar a etapa.',
@@ -97,6 +104,11 @@ class Codex {
     if (desktopDockerHost) env.DOCKER_HOST = desktopDockerHost;
     await prepareWindowsPython(env);
     const sandboxPreference = process.platform === 'win32' ? ['-c', 'features.prefer_mxc=true'] : [];
+    if (this.local) {
+      for (const key of Object.keys(env)) if (/^(?:OPENAI_|OLLAMA_|HTTP_PROXY$|HTTPS_PROXY$|ALL_PROXY$)/i.test(key)) delete env[key];
+      env.NO_PROXY='127.0.0.1,localhost';
+      sandboxPreference.push(...ollama.providerArgs);
+    }
     this.rpc = new JsonRpc(await codexBinary(), [...sandboxPreference, 'app-server', '--listen', 'stdio://'], {
       cwd: this.project.folder, env
     });
@@ -140,7 +152,7 @@ class Codex {
     const readiness = process.platform === 'win32'
       ? await this.rpc.call('windowsSandbox/readiness', null, 3000).catch(() => null)
       : null;
-    const fileTools = readiness?.status === 'updateRequired'
+    const fileTools = this.local ? ' Use reversaship_arquivos para operações de arquivos. Não execute comandos.' : readiness?.status === 'updateRequired'
       ? ' O Codex informou que o sandbox do Windows precisa de atualização. Use reversaship_arquivos para ler e gravar neste trabalho. Informe a indisponibilidade se alguma etapa exigir executar comandos.'
       : ' Use as ferramentas nativas do Codex para listar, ler, editar e testar enquanto o executor local estiver disponível.' +
         ' Se o executor local falhar por indisponibilidade técnica, use reversaship_arquivos para as leituras e gravações do restante desse trabalho. Isso inclui documentação e arquivos de retomada. Evite repetir a tentativa nativa enquanto a falha persistir.';
@@ -153,16 +165,21 @@ class Codex {
       ' Respeite recusas de acesso e aprovações pendentes. Confira o estado do arquivo antes de repetir uma gravação que possa ter sido executada.' +
       ' Desenvolva e teste no workspace local. Use .reversaship/compose.yaml quando disponível. Projetos mais antigos podem usar .reversaship-local/compose.yaml. Se a pessoa pedir uma atualização de servidor, use exclusivamente reversaship_atualizacao. O ReversaShip executa o procedimento cadastrado e recolhe cada autorização. Não acesse SSH diretamente, não invente comprovantes nem altere a receita para liberar a operação. Se a ferramenta não estiver disponível ou o app bloquear, explique o motivo e pare.' +
       '\n\nSiga a política nativa do Reversa também ao usar as ferramentas do Codex. Preserve as aprovações que a skill em execução exige.\n\n' +
-      await legacyEditInstructions();
+      await legacyEditInstructions() + (this.local ? structuredInstruction : '');
     const result = await this.rpc.call(previous ? 'thread/resume' : 'thread/start', {
       ...(previous ? {threadId:previous} : {
         cwd:this.project.folder, sandbox:'workspace-write', approvalPolicy:'on-request',
         ...(config?.model ? {model:config.model,allowProviderModelFallback:false} : {}),
-        dynamicTools:[stageTool,filesTool,...(this.project.production && this.signals.update ? [updateTool] : [])]
+        dynamicTools:[stageTool,filesTool,...(this.local && this.settings ? [testTool] : []),
+          ...(this.project.production && this.signals.update ? [updateTool] : [])]
       }),
       ...(!previous || config?.approvalsReviewer ? {approvalsReviewer:config?.approvalsReviewer==='user'?'user':'auto_review'} : {}),
-      ...(config?.serviceTier ? {serviceTier:config.serviceTier} : {}), developerInstructions
+      ...(config?.serviceTier ? {serviceTier:config.serviceTier} : {}), developerInstructions,
+      ...(this.local ? {modelProvider:ollama.provider,model:config.model,allowProviderModelFallback:false,
+        cwd:this.project.folder,sandbox:'workspace-write',approvalPolicy:'on-request',approvalsReviewer:'user'} : {})
     });
+    if (this.local && (result.modelProvider!==ollama.provider || result.model!==config.model ||
+        previous && result.thread.id!==previous)) throw Error('O Codex não confirmou o modelo ou a sessão do Ollama local.');
     if (config?.serviceTier && result.serviceTier !== undefined && (result.serviceTier || 'default') !== config.serviceTier) {
       throw Error('O Codex não confirmou a velocidade escolhida. Recarregue os modelos na Casa de máquinas.');
     }
@@ -170,16 +187,14 @@ class Codex {
     return this.session;
   }
 
-  async suggest(input, config, signal) {
-    if (!skillName.test(input.skill) || signal.aborted) return null;
-    const source = await readProject(this.project, '.agents/skills/' + input.skill + '/SKILL.md');
-    return observe({ workspace:this.workspace, binary: await codexBinary(), account: config.account, model: config.model, effort: config.effort, serviceTier:config.serviceTier,
-      input: observerInput(input.text, input.skill, source || ''), signal });
-  }
+  suggest(input,config,signal) { return suggest.call(this,input,config,signal); }
 
   async turn({ text, entry, config, onDispatch, onProgress, control, images = [] }) {
     await this.requireAccount();
-    const params = { threadId: this.session, input: [{ type: 'text', text }], outputSchema: resultSchema };
+    const params = { threadId: this.session, input: [{ type: 'text', text }] };
+    // Ollama applies the grammar to tool calls too. Validate the final object
+    // locally, before TurnMessages can normalize missing or extra fields.
+    if (!this.local) params.outputSchema=resultSchema;
     for (const image of images) params.input.push({ type: 'localImage', path: image });
     if (config?.reasoningEffort) params.effort = config.reasoningEffort;
     if (config?.serviceTier) params.serviceTier = config.serviceTier;
@@ -188,7 +203,8 @@ class Codex {
     control?.check();
     if (onDispatch) await onDispatch();
     return new Promise((resolve, reject) => {
-      const pending = this.pending = { resolve, reject, onProgress, messages:new TurnMessages(this.signals.message), early:[] };
+      const messages=new TurnMessages(this.signals.message,this.local ? validLocalResult : undefined);
+      const pending = this.pending = { resolve, reject, onProgress, messages, control, early:[] };
       pending.ready = this.rpc.call('turn/start', params).then(reply => {
         if (this.pending !== pending) return;
         pending.id = reply?.turn?.id;
@@ -197,6 +213,7 @@ class Codex {
         for (const [method,data] of queued) this.event(method,data);
       }).catch(error => { if (this.pending===pending) this.finish(error); });
       control?.attach(async () => {
+        pending.test?.abort();
         await pending.ready;
         if (this.pending!==pending) return;
         if (!pending.id) throw Error('O Codex ainda não identificou o turno. Tente interromper novamente.');
@@ -220,6 +237,10 @@ class Codex {
   finish(error,turn) {
     const pending = this.pending;
     if (!pending) return;
+    if (pending.test) {
+      pending.test.abort();
+      error ??= Error('Turno encerrado durante a verificação.');
+    }
     this.pending = null;
     try {
       const result=pending.messages.finish(turn,!!error,pending.id);
@@ -315,8 +336,78 @@ class Codex {
     throw Error('O Codex fez um pedido ainda indisponível nesta integração.');
   }
 
-  close() { this.rpc?.close(); }
+  close() { this.pending?.test?.abort(); this.rpc?.close(); }
 }
 
-const driverFor = { openai: Codex };
-module.exports = { driverFor, codexBinary, taskText, outcome, questionPolicy };
+class Ollama extends Codex {
+  get local() { return true; }
+  async requireAccount() {
+    if (this.account!==ollama.local) throw Error('Selecione Ollama local no projeto.');
+  }
+  async start(config,previous,context) {
+    ollama.checkSelection(config);
+    if (config.acct!==ollama.local.id) throw Error('Selecione Ollama local no projeto.');
+    await ollama.check(config.model,true);
+    this.model=config.model;
+    this.settings=this.signals.testGuard && this.signals.ask && config.approvalsReviewer==='user'
+      ? Object.freeze({acct:config.acct,provider:config.provider,model:config.model}) : null;
+    return super.start({...config,serviceTier:null,approvalsReviewer:'user'},previous,context);
+  }
+  async serverRequest(method,data) {
+    const pending=this.pending;
+    if (pending?.test) throw Error('Já existe uma verificação em andamento.');
+    if (method!=='item/tool/call' || data.tool!==testTool.name) {
+      if (!pending) return super.serverRequest(method,data);
+      pending.requests=(pending.requests||0)+1;
+      try { return await super.serverRequest(method,data); }
+      finally { pending.requests--; }
+    }
+    if (pending?.ready) await pending.ready;
+    const check=()=>{
+      if (!this.settings || this.closed || this.account!==ollama.local ||
+          !this.session || this.session!==data.threadId || !pending?.id || pending!==this.pending ||
+          pending.id!==data.turnId || pending.requests || typeof data.callId!=='string' || !data.callId)
+        throw Error('Pedido fora da tarefa atual.');
+    };
+    check();
+    if (!matches(testTool.inputSchema,data.arguments) || pending.test || pending.testCalls?.has(data.callId))
+      throw Error('Pedido de teste inválido ou repetido.');
+    (pending.testCalls ??= new Set()).add(data.callId);
+    const controller=pending.test=new AbortController();
+    try {
+      const text=await runRevision(this,controller.signal,check);
+      return {success:true,contentItems:[{type:'inputText',text}]};
+    } catch (error) {
+      if (error.code==='TURN_INTERRUPTED' && !controller.signal.aborted && pending===this.pending) {
+        const control=pending.control;
+        if (control) await control.request(control.sequence);
+      }
+      return {success:false,contentItems:[{type:'inputText',text:testFailure(error)}]};
+    } finally { delete pending.test; }
+  }
+  async turn(options) {
+    ollama.checkSelection(options.config);
+    if(options.config.acct!==ollama.local.id)throw Error('Confira a conta do Ollama local.');
+    const caps=await ollama.check(this.model,true);
+    if (options.config.model!==this.model) throw Error('O modelo local mudou. Inicie outra tarefa.');
+    if (options.images?.length && !caps.includes('vision')) throw Error('Este modelo Ollama não suporta imagens.');
+    const result=await super.turn({...options,config:{model:this.model}}).catch(error=>{
+      if (error.code) throw error;
+      throw Error('Falha do Codex com Ollama local. Confira o serviço e o suporte a Responses e ferramentas. '+error.message);
+    });
+    if (!['json','fenced'].includes(result.source.format)) throw Error('O modelo Ollama não devolveu um resultado estruturado para a tarefa.');
+    return result;
+  }
+}
+async function suggest(input, config, signal) {
+    if (!skillName.test(input.skill) || signal.aborted) return null;
+    const source = await readProject(this.project, '.agents/skills/' + input.skill + '/SKILL.md');
+    const data = observerInput(input.text, input.skill, source || '');
+    if (data) Object.assign(data, lookup(input.metadata ?? { origin:input.skill }));
+    return observe({ workspace:this.workspace, binary: ['anthropic','openrouter'].includes(config.account.provider)?undefined:await codexBinary(), account: config.account, model: config.model, effort: config.effort, serviceTier:config.serviceTier,
+      input: data, signal });
+  }
+
+const {ApiSession,testTool,runRevision,testFailure,matches}=require('./api-session.cjs');
+const driverFor = { anthropic:ApiSession, openrouter:ApiSession, openai: Codex, ollama: Ollama, google: require('./antigravity.cjs').Antigravity };
+module.exports = { stageTool,filesTool,updateTool,reporting,documentationPolicy,suggest,driverFor, codexBinary, taskText, outcome, questionPolicy };

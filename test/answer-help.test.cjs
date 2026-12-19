@@ -69,7 +69,8 @@ test('a ajuda lê só o campo escolhido, usa o modelo da tarefa e não grava nem
   assert.equal(call.model,job.settings.model);
   assert.equal(call.effort,'high');
   assert.deepEqual(call.input,{fluxo:'reversa',campo:'Sua resposta',contexto:'Agenda\nQual horário?',
-    rascunho:request.draft,sugestaoAnterior:''});
+    rascunho:request.draft,sugestaoAnterior:'',
+    referenciaReversaSomenteLeitura:{origem:'reversa',papelDaOrigem:'Coordenação da análise e documentação de sistemas existentes.'}});
   await helper.suggest({...request,id:'nova',draft:'E aos sábados?',previous:response.sugestao});
   assert.equal(requests[1].input.sugestaoAnterior,response.sugestao);
   assert.equal(requests[1].input.rascunho,'E aos sábados?');

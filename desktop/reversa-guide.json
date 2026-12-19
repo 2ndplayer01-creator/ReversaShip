@@ -1,0 +1,313 @@
+{
+  "source": "Reversa 1.3.7 — Sandeco Macedo (MIT). Síntese de reversa-agents-help e dos metadados e descrições dos SKILL.md instalados no ReversaShip.",
+  "agents": {
+    "impeccable": {
+      "role": "Design e revisão de interfaces (Impeccable, Apache 2.0)."
+    },
+    "reversa": {
+      "role": "Coordenação da análise e documentação de sistemas existentes."
+    },
+    "reversa-add": {
+      "role": "Emendas pequenas na especificação e na implementação da tarefa ativa.",
+      "phase": "forward",
+      "stage": "add"
+    },
+    "reversa-agents-help": {
+      "role": "Orientação sobre papéis e usos dos agentes."
+    },
+    "reversa-arbiter": {
+      "role": "Comparação de alternativas e perdas para decisão humana.",
+      "stage": "arbiter"
+    },
+    "reversa-archaeologist": {
+      "role": "Análise de funções, dados e fluxos de controle por módulo.",
+      "phase": "escavacao"
+    },
+    "reversa-architect": {
+      "role": "Síntese da arquitetura, dados e integrações em diagramas.",
+      "phase": "interpretacao"
+    },
+    "reversa-arquitetura-3d": {
+      "role": "Visualização tridimensional da arquitetura."
+    },
+    "reversa-audit": {
+      "role": "Auditoria de consistência entre requisitos, plano e ações.",
+      "phase": "forward",
+      "stage": "audit"
+    },
+    "reversa-autonomous": {
+      "role": "Coordenação da extração em modo autônomo."
+    },
+    "reversa-brainstorm": {
+      "role": "Exploração de uma ideia antes da implementação."
+    },
+    "reversa-challenger": {
+      "role": "Análise de possíveis falhas das alternativas.",
+      "stage": "challenger"
+    },
+    "reversa-clarify": {
+      "role": "Esclarecimento de dúvidas nos requisitos.",
+      "phase": "forward",
+      "stage": "clarify"
+    },
+    "reversa-code-express": {
+      "role": "Especificação e implementação de pequenas mudanças com registro de impacto.",
+      "phase": "forward",
+      "stage": "express"
+    },
+    "reversa-coding": {
+      "role": "Implementação das ações e registro de progresso e impacto.",
+      "phase": "forward",
+      "stage": "coding"
+    },
+    "reversa-curator": {
+      "role": "Seleção do escopo de migração."
+    },
+    "reversa-data-master": {
+      "role": "Documentação do banco de dados."
+    },
+    "reversa-debugger": {
+      "role": "Registro, triagem e identificação de bugs repetidos.",
+      "phase": "maintenance"
+    },
+    "reversa-debugger-debate": {
+      "role": "Comparação de hipóteses de correção entre especialistas.",
+      "phase": "maintenance"
+    },
+    "reversa-debugger-fix": {
+      "role": "Reprodução, diagnóstico e correção de bugs.",
+      "phase": "maintenance"
+    },
+    "reversa-debugger-graph": {
+      "role": "Visualização dos registros de bugs.",
+      "phase": "maintenance"
+    },
+    "reversa-decouple": {
+      "role": "Redução do acoplamento entre componentes.",
+      "phase": "maintenance"
+    },
+    "reversa-depth-inspection": {
+      "role": "Inspeção da relação entre especificações, código, testes e dados.",
+      "phase": "maintenance"
+    },
+    "reversa-design-system": {
+      "role": "Inventário de padrões visuais e componentes da interface."
+    },
+    "reversa-designer": {
+      "role": "Topologia e especificações do novo sistema com rastreabilidade ao legado."
+    },
+    "reversa-detective": {
+      "role": "Investigação de regras de negócio implícitas e decisões históricas.",
+      "phase": "interpretacao"
+    },
+    "reversa-docs": {
+      "role": "Coordenação do site da documentação.",
+      "phase": "visual-rendering"
+    },
+    "reversa-docs-analyst": {
+      "role": "Páginas de dados quantitativos da documentação.",
+      "phase": "quantitative-data"
+    },
+    "reversa-docs-mapper": {
+      "role": "Representação espacial da estrutura do sistema.",
+      "phase": "spatial-structure"
+    },
+    "reversa-docs-publisher": {
+      "role": "Integração e índice do site da documentação.",
+      "phase": "integration-publish"
+    },
+    "reversa-docs-storyteller": {
+      "role": "Glossário e narrativa de introdução ao projeto.",
+      "phase": "narrative-onboarding"
+    },
+    "reversa-drafter": {
+      "role": "Síntese dos requisitos do produto no PRD.",
+      "stage": "drafter"
+    },
+    "reversa-especialista-d3": {
+      "role": "Visualização de dados com D3."
+    },
+    "reversa-explorer": {
+      "role": "Exploração de alternativas para o problema.",
+      "stage": "explorer"
+    },
+    "reversa-extract-soul": {
+      "role": "Síntese executiva do propósito, entidades e decisões do legado.",
+      "phase": "reconhecimento"
+    },
+    "reversa-forward": {
+      "role": "Identificação do estágio da tarefa de evolução pelas especificações.",
+      "phase": "forward"
+    },
+    "reversa-forward-autonomous": {
+      "role": "Coordenação autônoma da implementação de funcionalidades.",
+      "phase": "forward"
+    },
+    "reversa-framer": {
+      "role": "Delimitação do problema e distinção entre necessidade e solução.",
+      "stage": "framer"
+    },
+    "reversa-highcharts-visualizer": {
+      "role": "Visualização interativa de dados com Highcharts."
+    },
+    "reversa-ideator": {
+      "role": "Entrevista sobre a ideia do produto novo.",
+      "stage": "ideator"
+    },
+    "reversa-image-prompt-json": {
+      "role": "Descrição estruturada de imagens em JSON."
+    },
+    "reversa-inspector": {
+      "role": "Definição de evidências para validar a migração."
+    },
+    "reversa-migrate": {
+      "role": "Coordenação do planejamento da migração do legado."
+    },
+    "reversa-modularize": {
+      "role": "Separação do código em módulos coesos.",
+      "phase": "maintenance"
+    },
+    "reversa-n8n": {
+      "role": "Tradução de fluxos n8n em especificações.",
+      "phase": "traducao"
+    },
+    "reversa-new": {
+      "role": "Coordenação da definição de produto novo, PRD e especificações."
+    },
+    "reversa-optimize": {
+      "role": "Melhoria de desempenho e consumo de recursos.",
+      "phase": "maintenance"
+    },
+    "reversa-paradigm-advisor": {
+      "role": "Identificação do paradigma do legado para a migração."
+    },
+    "reversa-plan": {
+      "role": "Planejamento técnico da mudança sobre o sistema existente.",
+      "phase": "forward",
+      "stage": "plan"
+    },
+    "reversa-pre-spec": {
+      "role": "Registro da decisão em uma especificação inicial.",
+      "stage": "pre-spec"
+    },
+    "reversa-pricing": {
+      "role": "Coordenação da análise de preços de software.",
+      "phase": "pricing"
+    },
+    "reversa-pricing-advisor": {
+      "role": "Entrevista sobre o software e sua comercialização.",
+      "phase": "pricing",
+      "stage": "advisor"
+    },
+    "reversa-pricing-estimate": {
+      "role": "Estimativa de preço por perfil de cobrança e tamanho da mudança.",
+      "phase": "pricing",
+      "stage": "estimate"
+    },
+    "reversa-pricing-product": {
+      "role": "Cálculo do ponto de equilíbrio do produto.",
+      "phase": "pricing",
+      "stage": "product"
+    },
+    "reversa-pricing-profile": {
+      "role": "Levantamento do perfil de cobrança.",
+      "phase": "pricing",
+      "stage": "profile"
+    },
+    "reversa-pricing-research": {
+      "role": "Pesquisa de referências de preço no mercado.",
+      "phase": "pricing",
+      "stage": "research"
+    },
+    "reversa-pricing-size": {
+      "role": "Medição do tamanho estrutural da mudança.",
+      "phase": "pricing",
+      "stage": "size"
+    },
+    "reversa-principles": {
+      "role": "Registro dos princípios duradouros do projeto.",
+      "phase": "forward",
+      "stage": "principles"
+    },
+    "reversa-prune": {
+      "role": "Identificação e remoção de código comprovadamente morto.",
+      "phase": "maintenance"
+    },
+    "reversa-quality": {
+      "role": "Revisão de clareza dos requisitos.",
+      "phase": "forward",
+      "stage": "quality"
+    },
+    "reversa-reconstructor": {
+      "role": "Planejamento da reconstrução a partir das especificações."
+    },
+    "reversa-refactor": {
+      "role": "Inventário e priorização de melhorias de qualidade do código.",
+      "phase": "maintenance"
+    },
+    "reversa-requirements": {
+      "role": "Definição de requisitos e critérios de aceitação da mudança.",
+      "phase": "forward",
+      "stage": "requirements"
+    },
+    "reversa-researcher": {
+      "role": "Pesquisa de público, personas e jornadas.",
+      "stage": "researcher"
+    },
+    "reversa-restructure": {
+      "role": "Reorganização interna de métodos e classes.",
+      "phase": "maintenance"
+    },
+    "reversa-resume": {
+      "role": "Retomada de uma tarefa pausada.",
+      "phase": "forward",
+      "stage": "resume"
+    },
+    "reversa-reviewer": {
+      "role": "Revisão das especificações, confiança das evidências e dúvidas para validação humana.",
+      "phase": "revisao"
+    },
+    "reversa-scout": {
+      "role": "Inventário inicial de linguagens, frameworks, módulos e dependências.",
+      "phase": "reconhecimento"
+    },
+    "reversa-screen-translator": {
+      "role": "Tradução de telas para a migração."
+    },
+    "reversa-selo-generativo": {
+      "role": "Criação de selos visuais generativos."
+    },
+    "reversa-simplify": {
+      "role": "Simplificação da lógica dos algoritmos.",
+      "phase": "maintenance"
+    },
+    "reversa-spec-sdd": {
+      "role": "Decomposição do PRD em especificações de desenvolvimento.",
+      "stage": "spec-sdd"
+    },
+    "reversa-standardize": {
+      "role": "Aplicação de convenções de código.",
+      "phase": "maintenance"
+    },
+    "reversa-strategist": {
+      "role": "Proposta de estratégia de migração."
+    },
+    "reversa-sync": {
+      "role": "Registro da mudança implementada na documentação existente.",
+      "phase": "forward",
+      "stage": "sync"
+    },
+    "reversa-to-do": {
+      "role": "Decomposição do plano em ações rastreáveis.",
+      "phase": "forward",
+      "stage": "to-do"
+    },
+    "reversa-visor": {
+      "role": "Documentação da interface por capturas de tela."
+    },
+    "reversa-writer": {
+      "role": "Produção de especificações, contratos e histórias com rastreabilidade ao código.",
+      "phase": "geracao"
+    }
+  }
+}

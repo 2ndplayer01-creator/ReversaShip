@@ -6,6 +6,10 @@ const { version } = require('../../package.json');
 
 async function isolatedTurn({ workspace, binary, account, model, input, signal, instructions, schema, client, effort, serviceTier, timeout }, Rpc = JsonRpc) {
   if (!input || signal?.aborted) return null;
+  if (account?.provider==='openrouter'||account?.provider==='anthropic')
+    return account.consult({input,signal,instructions,schema,timeout});
+  if (account===require('../ollama.cjs').local)
+    return require('../ollama.cjs').chat({model,input,signal,instructions,schema,timeout});
   const lease = await temporary.open(workspace);
   const {cwd}=lease;
   let rpc, timer, cancel, exit, finished=false;

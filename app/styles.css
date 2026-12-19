@@ -636,3 +636,5 @@ body{margin:0;padding:12px 16px}
 #rr-sessions .sdd-file-group button.sdd-link:hover{background:var(--soft)}
 #rr-sessions .sdd-file-group small{display:block;color:var(--muted);font-size:.76rem;font-weight:400}
 #rr-sessions .sdd-nav .sdd-file-folder{margin-inline-start:14px}
+#rr-sessions #rs-app-update:not([hidden]){display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 20px;background:#e6efff;color:#173864;font-size:14px}
+#rr-sessions #rs-app-update button{font:inherit;color:inherit;background:white;border:1px solid #b6c7df;border-radius:6px;padding:5px 9px;cursor:pointer}

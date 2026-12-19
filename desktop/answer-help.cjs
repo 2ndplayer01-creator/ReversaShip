@@ -1,6 +1,7 @@
 const { codexBinary } = require('./providers.cjs');
 const { resolveAssistant } = require('./assistant-models.cjs');
 const { isolatedTurn } = require('./interpreter/isolated-turn.cjs');
+const { lookup, questionMetadata } = require('./reversa-guidance.cjs');
 const { lastDecision } = require('./interpreter/index.cjs');
 const { readDocumentationReview } = require('./documentation-review.cjs');
 const { readState } = require('./projects.cjs');
@@ -113,7 +114,7 @@ async function questionFor(sessions, req) {
   // Do not copy raw shell commands, working directories or push destinations to the helper.
   const contexto=sensitive ? [current.title,...(field?.options||[]).map(([,label])=>label)].join('\n')
     : req.followup || [current.title,current.detail,field?.header].filter(Boolean).join('\n');
-  return {job,campo:caption,contexto,mode,choice:mode==='choice'?choice:undefined};
+  return {job,event:current,campo:caption,contexto,mode,choice:mode==='choice'?choice:undefined};
 }
 
 // Before a job exists the draft is the entire context. Never borrow another task's conversation.
@@ -152,16 +153,19 @@ class AnswerHelp {
       const config = await resolveAssistant(this.sessions,'answers',job || context);
       const input = { rascunho:req.draft, sugestaoAnterior:req.previous || '' };
       if (context.mode==='tunnel') input.campo='O que você deseja utilizar para o túnel de acesso externo?';
-      if (job) Object.assign(input,{fluxo:job.skill,campo,contexto});
+      if (job) Object.assign(input,{fluxo:job.skill,campo,contexto}, lookup(questionMetadata(job, context.event)));
       if (choice) {
         input.opcoes=choice.options.map(([id,label],i)=>({numero:i+1,nome:label,
           descricao:choice.descriptions?.[i],marcada:Array.isArray(req.selected)&&req.selected.includes(id)}));
       }
       let reply;
       try {
-        reply = await this.turn({ workspace:this.sessions.store.folder, client:'reversaship_answer_help', binary:await this.binary(),
+        reply = await this.turn({ workspace:this.sessions.store.folder, client:'reversaship_answer_help', binary:['anthropic','openrouter'].includes(config.account.provider)?undefined:await this.binary(),
           ...config, ...formatFor(context), input, signal:controller.signal });
-      } catch { throw invalid(); }
+      } catch (error) {
+        if (['ollama','anthropic','openrouter'].includes(config.account?.provider)) throw error;
+        throw invalid();
+      }
       if (controller.signal.aborted) throw invalid();
       if (compose) {
         if (composeContext(this.sessions,req).project!==context.project) throw changed();

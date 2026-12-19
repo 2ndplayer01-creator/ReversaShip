@@ -2,13 +2,14 @@
 // answer can own controls. Older messages are still useful to the reader.
 const kinds = new Set(['question','message','completed','paused','github_push']);
 
-function decode(text) {
+function decode(text, validate) {
   const raw = typeof text==='string' ? text : '';
   const clean = raw.trim();
   const fence = clean.match(/^(\x60{3,}|~{3,})(?:json)?\s*(\{[\s\S]*\})\s*\1$/i);
   try {
     const result = JSON.parse(fence?.[2] || clean);
-    if (kinds.has(result?.kind) && typeof result.text==='string' && result.text.trim()) {
+    if (kinds.has(result?.kind) && typeof result.text==='string' && result.text.trim() &&
+        (!validate || validate(result))) {
       return { format:fence?'fenced':'json', result:{
         kind:result.kind, title:typeof result.title==='string'?result.title:'', text:result.text
       }};
@@ -22,8 +23,9 @@ function outcome(text) {
 }
 
 class TurnMessages {
-  constructor(report) {
+  constructor(report,validateFinal) {
     this.report=report;
+    this.validateFinal=validateFinal;
     this.seen=new Set();
     this.answers=[];
   }
@@ -49,7 +51,7 @@ class TurnMessages {
     for (const answer of this.answers) {
       if (answer!==final || interrupted) this.report?.(outcome(answer.text).text,'context');
     }
-    const {result,format}=decode(final?.text);
+    const {result,format}=decode(final?.text,this.validateFinal);
     const source={format,phase:final?.phase||'missing',answers:this.answers.length};
     const id=turn?.id ?? startedId;
     if (typeof id==='string') source.turnId=id;

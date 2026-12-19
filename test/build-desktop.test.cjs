@@ -3,18 +3,17 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs/promises');
-const path=require('node:path'), os=require('node:os');
+const path=require('node:path');
+const fixture=require('./artifact-fixture.cjs');
 const { randomUUID }=require('node:crypto');
-const { packageDesktop, pruneStale, floor, desktopTarget }=require('../scripts/build-desktop.cjs');
+const { packageDesktop, floor, desktopTarget }=require('../scripts/build-desktop.cjs');
 
 async function sandbox(t) {
-  const output=await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(),'rs-pack-test-')));
-  t.after(()=>fs.rm(output,{recursive:true,force:true}));
-  return output;
+  return (await fixture(t)).output;
 }
 
 const filename='ReversaShip Setup 0.1.41.exe';
-const options=output=>({output,version:'0.1.41',checkFree:async()=>floor,verify:async()=>{},note:()=>{}});
+const options=output=>({output,base:path.join(path.dirname(output),'managed'),probe:async()=>true,version:'0.1.41',checkFree:async()=>floor,verify:async()=>{},note:()=>{}});
 const build=async dir=>{
   await fs.mkdir(path.join(dir,'win-unpacked'));
   await fs.writeFile(path.join(dir,'win-unpacked','ReversaShip.exe'),'build descartável');
@@ -31,15 +30,41 @@ test('publica só instalador, mapa e SHA após a conferência, preservando itens
     assert.equal(await fs.readFile(setup,'utf8'),'instalador verificado');
   }});
   assert.equal(path.dirname(r.file),output);
+  assert.deepEqual(await fs.readdir(options(output).base),['registry.json']);
   assert.equal((await fs.readFile(r.file+'.sha256','utf8')).trim(),r.hash);
   assert.deepEqual((await fs.readdir(output)).sort(),[filename,filename+'.blockmap',filename+'.sha256','backup-existente.txt','win-unpacked'].sort());
 });
 
-test('falha na verificação descarta apenas o próprio preparo, sem entregar executável incompleto',async t=>{
+test('falha na verificação preserva o preparo incerto, sem entregar executável incompleto',async t=>{
   const output=await sandbox(t);
   await fs.writeFile(path.join(output,'voltar-anterior.exe'),'ponto de volta');
   await assert.rejects(packageDesktop({...options(output),build,verify:async()=>{throw Error('pacote truncado');}}),/truncado/);
   assert.deepEqual(await fs.readdir(output),['voltar-anterior.exe']);
+  assert.ok((await fs.readdir(options(output).base)).some(n=>n.endsWith('.owner')));
+});
+
+test('segundo destino sem espaço não cria release nem laboratório',async t=>{
+  const {base,root}=await fixture(t);
+  const output=path.join(base,'nova-release');
+  await fs.mkdir(root);
+  let started=false;
+  await assert.rejects(packageDesktop({...options(output),build:()=>{started=true;},
+    checkFree:async p=>p===root?floor-1:floor}),/falta 1 byte/);
+  assert.equal(started,false);
+  assert.deepEqual(await fs.readdir(root),[]);
+  await assert.rejects(fs.stat(output),{code:'ENOENT'});
+});
+
+test('um item desconhecido impede todo o descarte, mesmo com entrega válida',async t=>{
+  const output=await sandbox(t);
+  let source;
+  await packageDesktop({...options(output),build:async dir=>{
+    source=dir;
+    await build(dir);
+    await fs.writeFile(path.join(dir,'win-unpacked','nota.txt'),'pessoal');
+  }});
+  assert.equal(await fs.readFile(path.join(source,'win-unpacked','nota.txt'),'utf8'),'pessoal');
+  assert.equal(await fs.readFile(path.join(source,filename),'utf8'),'instalador verificado');
 });
 
 test('falta de espaço e versão já entregue bloqueiam antes de começar',async t=>{
@@ -52,7 +77,7 @@ test('falta de espaço e versão já entregue bloqueiam antes de começar',async
   assert.equal(await fs.readFile(path.join(output,filename),'utf8'),'anterior');
 });
 
-test('preparo interrompido só sai com marca válida, processo encerrado e carência cumprida',async t=>{
+test('marcadores legados no projeto nunca autorizam limpeza',async t=>{
   const output=await sandbox(t);
   const now=Date.now(), older=now-2*86400000;
   const mk=async(pid,at,scope)=>{
@@ -63,9 +88,9 @@ test('preparo interrompido só sai com marca válida, processo encerrado e carê
   };
   const dead=await mk(101,older,'reversaship-nsis'), live=await mk(102,older,'reversaship-nsis');
   const recent=await mk(103,now,'reversaship-nsis'), unknown=await mk(104,older,null);
-  await pruneStale(output,now,pid=>pid===102,()=>{});
-  assert.deepEqual((await fs.readdir(output)).sort(),[live,recent,unknown].sort());
-  assert(!await fs.stat(path.join(output,dead)).then(()=>true,()=>false));
+  await assert.rejects(packageDesktop({...options(output),checkFree:async()=>0}),/Espaço insuficiente/);
+  assert.deepEqual((await fs.readdir(output)).sort(),[dead,live,recent,unknown].sort());
+  assert.equal((await fs.stat(path.join(output,dead))).isDirectory(),true);
 });
 
 test('comprovante e checksum fazem parte da mesma entrega e nada alheio e sobrescrito',async t=>{
@@ -118,7 +143,7 @@ test('limpeza de AppImage não segue links e preserva preparo com link externo',
     await fs.symlink(name===inside?'real':'../exterior',path.join(dir,'link'));
   }
   await fs.writeFile(path.join(output,'exterior'),'manter');
-  await pruneStale(output,now,()=>false,()=>{});
-  assert.deepEqual((await fs.readdir(output)).sort(),[outside,'exterior'].sort());
+  await assert.rejects(packageDesktop({...options(output),checkFree:async()=>0}),/Espaço insuficiente/);
+  assert.deepEqual((await fs.readdir(output)).sort(),[inside,outside,'exterior'].sort());
   assert.equal(await fs.readFile(path.join(output,'exterior'),'utf8'),'manter');
 });

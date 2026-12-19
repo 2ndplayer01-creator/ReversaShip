@@ -91,3 +91,66 @@ test('a pasta de controle não pode apontar para outra pasta',async t=>{
   await assert.rejects(savePolicy(folder,{revision:'missing',mode:'project'}),/inválida/);
   assert.deepEqual(await fs.readdir(outside),[]);
 });
+
+test('criação usa edição por padrão, respeita false e rejeita opção inválida', async t => {
+  const {folder} = await fixture(t);
+  for (const [i, choice] of [undefined, true, false].entries()) {
+    const target = folder + i;
+    await createFolder(target, choice, async () => {});
+    assert.equal((await readPolicy(target)).mode, choice === false ? 'blocked' : 'project');
+  }
+  await assert.rejects(createFolder(folder, 'false', async () => {}));
+  await assert.rejects(fs.stat(folder), {code:'ENOENT'});
+});
+
+const {openEditPolicy} = require('../desktop/edit-policy.cjs');
+
+test('abertura migra somente ausência comprovada e respeita a decisão posterior', async t => {
+  const {folder,file} = await fixture(t);
+  await fs.mkdir(folder);
+  assert.equal((await readPolicy(folder)).revision,'missing');
+  const initial = await openEditPolicy(folder);
+  assert.equal(initial.mode,'project');
+  assert.deepEqual(await openEditPolicy(folder), initial);
+  let current = initial;
+  for (const mode of ['blocked','limited','blocked','project']) {
+    current = await savePolicy(folder,{mode,revision:current.revision,paths:['src/**']});
+    const before = await fs.readFile(file);
+    assert.deepEqual(await openEditPolicy(folder),current);
+    assert.deepEqual(await fs.readFile(file),before);
+  }
+});
+
+test('bloqueio v1 sem prova de origem permanece intacto', async t => {
+  const {folder,file} = await fixture(t);
+  await createFolder(folder,false,async()=>{});
+  const before = await fs.readFile(file);
+  assert.equal((await openEditPolicy(folder)).mode,'blocked');
+  assert.deepEqual(await fs.readFile(file),before);
+});
+
+test('abertura preserva JSON inválido e recusa links de pasta ou arquivo', async t => {
+  const {parent,folder,dir,file} = await fixture(t);
+  await fs.mkdir(dir,{recursive:true});
+  await fs.writeFile(file,'{');
+  await assert.rejects(openEditPolicy(folder),/inválida/);
+  assert.equal(await fs.readFile(file,'utf8'),'{');
+  await fs.link(file,path.join(parent,'outro'));
+  await assert.rejects(openEditPolicy(folder),/inválida/);
+  const alias=path.join(parent,'atalho');
+  await fs.symlink(folder,alias,'junction');
+  await assert.rejects(openEditPolicy(alias),/mudou|atalho/);
+});
+
+test('bloqueio gravado durante a abertura ganha da permissão padrão', async t => {
+  const {folder,dir,file} = await fixture(t);
+  await fs.mkdir(dir,{recursive:true});
+  const link=fs.link;
+  const blocked=JSON.stringify({allowLegacyEdits:false});
+  t.mock.method(fs,'link',async (src,dst)=>{
+    await fs.writeFile(file,blocked,{flag:'wx'});
+    return link(src,dst);
+  });
+  await assert.rejects(openEditPolicy(folder));
+  assert.equal(await fs.readFile(file,'utf8'),blocked);
+});

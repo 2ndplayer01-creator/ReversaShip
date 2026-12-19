@@ -2,6 +2,8 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { available, execute, desktopDockerHost } = require('./process.cjs');
+const { checkComposeSpace } = require('./build-space.cjs');
+const { dockerTrials } = require('./docker-trials.cjs');
 const { exists, folderAt, shellQuote, sshOptions, confirmRemote } = require('./projects.cjs');
 
 const projectRecipe = path.join('.reversaship', 'compose.yaml');
@@ -19,7 +21,8 @@ async function git(project, args, options = {}) {
 
 async function cleanRevision(project) {
   try {
-    const { stdout } = await git(project, ['status', '--porcelain=v2', '--branch', '--untracked-files=normal']);
+    const { stdout } = await git(project, ['status', '--porcelain=v2', '--branch', '--untracked-files=normal'],
+      { env:{ ...gitEnvironment(), GIT_OPTIONAL_LOCKS:'0' } });
     const lines = stdout.trimEnd().split(/\r?\n/);
     const commit = lines.find(line => line.startsWith('# branch.oid '))?.slice('# branch.oid '.length);
     return commitId.test(commit || '') && lines.every(line => line.startsWith('# ')) ? commit : null;
@@ -68,12 +71,22 @@ async function composeSettings(project, source) {
   return { env, options };
 }
 
-async function compose(project, source, args) {
+async function compose(project, source, args, trials) {
   const { env, options } = await composeSettings(project, source);
+  const docker = await available('docker');
+  const engine = trials && await trials.local(docker, env);
+  if (args.includes('--build') || args[0] === 'build' || (args[0] === 'up' && !args.includes('--no-build'))) {
+    await checkComposeSpace({ docker, host:localDocker, env,
+      run: (exe, argv) => {
+        const pin = engine && exe === docker && argv[0] === 'info';
+        return execute(exe, pin ? [...engine.host, ...argv] : argv, { env, windowsHide:true, timeout:9000 });
+      } });
+  }
   try {
-    return await execute(await available('docker'), [...localDocker, 'compose', ...options, ...args], {
+    const run = (command, extra = []) => execute(docker, [...(engine?.host || localDocker), 'compose', ...options, ...extra, ...command], {
       cwd: project.folder, windowsHide: true, timeout: 900000, maxBuffer: 4 * 1024 * 1024, env
     });
+    return await (engine ? trials.run(engine, run) : run(args));
   } catch (error) {
     const detail = String(error.stdout?.trim() || error.stderr?.trim() || error.message);
     throw Error(detail.split(/\r?\n/).slice(-28).join('\n'));
@@ -109,22 +122,31 @@ async function startEnvironment(project) {
   return { url, source };
 }
 
-async function testEnvironment(project, method='compose') {
+async function testEnvironment(project, method='compose', trials=dockerTrials, approval) {
   if (method==='node') {
+    const node=await available('node');
     const commit=await cleanRevision(project);
     if (!commit) throw Error('Registre as alterações antes de testar.');
+    if (approval) {
+      if (commit!==approval.commit) throw Error('A revisão aprovada mudou.');
+      approval.check();
+    }
     const env=gitEnvironment();
     for (const key of Object.keys(env)) if (/^NODE_|^ELECTRON_|TOKEN|PASSWORD|SECRET|API_KEY/i.test(key)) delete env[key];
-    const {stdout}=await execute(await available('node'),['--test','--test-reporter=tap','.reversaship/test.cjs'],
-      {cwd:project.folder,env,windowsHide:true,timeout:900000,maxBuffer:4*1024*1024});
+    const {stdout}=await execute(node,['--test','--test-reporter=tap','.reversaship/test.cjs'],
+      {cwd:project.folder,env,windowsHide:true,timeout:900000,maxBuffer:4*1024*1024,signal:approval?.signal})
+      .catch(error=>{
+        if (approval && error.code===1 && !error.killed && /^# fail [1-9]\d*\r?$/m.test(error.stdout))
+          throw Object.assign(Error('Falha no teste Node.'),{code:'NODE_TEST_FAILED'});
+        throw error;
+      });
     if (!/^# pass [1-9]\d*\r?$/m.test(stdout) || !/^# fail 0\r?$/m.test(stdout) ||
         /^# (?:cancelled|skipped|todo) [1-9]/m.test(stdout)) throw Error('Testes locais incompletos.');
     return {commit:commit===await cleanRevision(project)?commit:null,at:Date.now(),report:createHash('sha256').update(stdout).digest('hex')};
   }
   const source = await prepareRecipe(project);
-  await ensureDocker();
   const commit = await cleanRevision(project);
-  const { stdout } = await compose(project, source, ['run', '--build', '--rm', 'testes']);
+  const { stdout } = await compose(project, source, ['run', '--build'], trials);
   const tested = commit && commit === await cleanRevision(project) ? commit : null;
   return { commit: tested, at: Date.now(), report:createHash('sha256').update(stdout).digest('hex'),
     output: stdout.trim().split(/\r?\n/).slice(-12).join('\n') };

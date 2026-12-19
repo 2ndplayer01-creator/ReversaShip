@@ -184,13 +184,17 @@ async function projectFilesNamed(project, base, pattern, maxDepth) {
 async function localProjectFile(folder, relative, allowMissing = false) {
   if (typeof relative !== 'string' || path.isAbsolute(relative) || /[:\0\r\n]/.test(relative)) throw Error('Caminho inválido no projeto.');
   const root = await fs.realpath(folder);
+  if (allowMissing && path.relative(folder, root)) throw Error('A pasta do projeto mudou ou contém um atalho.');
   const parts = relative.split(/[\\/]/).filter(part => part && part !== '.');
   if (parts.some(part => part === '..' || /^(\.git|\.ssh|\.env.*)$/i.test(part))) throw Error('O caminho está fora dos arquivos disponíveis para esta operação.');
   let current = root;
   for (const part of parts) {
     current = path.join(current, part);
     try {
-      if ((await fs.lstat(current)).isSymbolicLink()) throw Error('O caminho contém um atalho.');
+      const entry = await fs.lstat(current);
+      if (entry.isSymbolicLink() || (allowMissing && entry.isFile() && entry.nlink !== 1)) {
+        throw Error('O caminho contém um atalho ou um arquivo vinculado.');
+      }
     } catch (error) {
       if (error.code !== 'ENOENT' || !allowMissing) throw error;
     }
@@ -299,4 +303,4 @@ async function collectDocuments(project, base) {
     omitted:files.length-Object.keys(documents).length };
 }
 
-module.exports = { exists, folderAt, discover, remoteSpec, sshOptions, remoteRootCommand, confirmRemote, installLocal, legacyEditInstructions, projectFile, localProjectFile, readProject, readState, outputFolder, collectDocuments, shellQuote, projectFiles, projectFilesNamed };
+module.exports = { exists, folderAt, discover, remoteSpec, sshOptions, remoteRootCommand, confirmRemote, installLocal, legacyEditInstructions, checkReversaWrite, projectFile, localProjectFile, readProject, readState, outputFolder, collectDocuments, shellQuote, projectFiles, projectFilesNamed };

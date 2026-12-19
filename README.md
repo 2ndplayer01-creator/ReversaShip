@@ -1,5 +1,7 @@
 # ReversaShip
 
+**Candidata local 0.2.3** · [Mudanças, conexões de IA e limites de validação](_reversa_sdd/adendo-0.2.3.md). Os links de download e o exemplo de Linux abaixo continuam referentes à versão publicada.
+
 **Do “por onde eu começo?” ao projeto entregue.**
 
 Crie um projeto do zero ou abra um que já existe. Documente o código, acompanhe os agentes na **Casa de Máquinas** e prepare a próxima entrega sem coordenar tudo pelo terminal.
