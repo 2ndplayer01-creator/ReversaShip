@@ -34,7 +34,7 @@ Na primeira abertura, a pasta padrão dos projetos é `C:\Projetos` no Windows e
 
 **Contas conectadas** é o ponto de partida. Na **Casa de Máquinas**, escolha o modelo da tarefa. A interpretação de perguntas e a sugestão de respostas podem usar modelos próprios, sem mudar o modelo escolhido para executar o trabalho.
 
-- **Codex** é a referência do fluxo de tarefas.
+- **Recomendado para começar:** Codex, com modelos da OpenAI, é a conexão mais testada na interface e a referência dos fluxos do app. É onde esperamos a experiência mais estável.
 - **Ollama** roda localmente, sem troca automática para um serviço na nuvem.
 - **Claude** usa a API oficial da Anthropic, não a assinatura Claude. Pode gerar cobrança por uso.
 - **OpenRouter** usa a conexão e o modelo selecionados. **Google Antigravity** gerencia conta e cota na própria CLI; o ReversaShip confere o modelo escolhido.
